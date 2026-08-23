@@ -23,12 +23,12 @@ from wallet_backend import WalletBackend, create_backend, Colors, format_time_ag
 # ============================================================
 # VERSION
 # ============================================================
-VERSION = "0.10.2b"
+VERSION = "0.11.0"
 __version__ = VERSION
 
 
 # ============================================================
-# PRINT FUNCTIONS WITH COLORS (USING Colors FROM BACKEND)
+# PRINT FUNCTIONS WITH COLORS (USES Colors FROM BACKEND)
 # ============================================================
 
 def print_green(msg): print(f"{Colors.GREEN}{msg}{Colors.RESET}")
@@ -40,7 +40,7 @@ def print_bold(msg): print(f"{Colors.BOLD}{msg}{Colors.RESET}")
 
 
 # ============================================================
-# UTILITY (frontend specific)
+# UTILITIES (frontend specific only)
 # ============================================================
 
 def format_address(address: str, length: int = 25) -> str:
@@ -68,7 +68,7 @@ class PaxWalletCLI:
     # ============================================================
     
     def _unlock(self) -> bool:
-        """Ask for password and initialize backend"""
+        """Asks for password and initializes the backend"""
         print("\n" + "=" * 60)
         print("  🔐 PAX WALLET - UNLOCK")
         print("=" * 60)
@@ -78,7 +78,7 @@ class PaxWalletCLI:
         has_encrypted = temp_backend._has_encrypted_files()
         
         if has_encrypted:
-            print("   Enter your password to unlock the wallet.")
+            print("   Enter the password to unlock the wallet.")
             print("")
             max_attempts = 3
             attempts = 0
@@ -101,7 +101,7 @@ class PaxWalletCLI:
                 
                 attempts += 1
                 remaining = max_attempts - attempts
-                print_red(f"❌ Wrong password. Attempts remaining: {remaining}")
+                print_red(f"❌ Incorrect password. Attempts remaining: {remaining}")
                 
                 if remaining == 0:
                     print_red("❌ Too many failed attempts.")
@@ -133,9 +133,9 @@ class PaxWalletCLI:
     # ============================================================
     
     def run(self):
-        """Start the main loop"""
+        """Starts the main loop"""
         if not self._unlock():
-            print_red("❌ Cannot start PAX Wallet")
+            print_red("❌ Unable to start PAX Wallet")
             return
         
         print_bold("\n" + "=" * 60)
@@ -161,7 +161,7 @@ class PaxWalletCLI:
         print_green("👋 Goodbye!")
     
     def _cleanup(self):
-        """Clean up on exit"""
+        """Cleanup on exit"""
         if self.backend and self.backend.reticulum:
             try:
                 if self.backend.metrics:
@@ -180,7 +180,7 @@ class PaxWalletCLI:
     # ============================================================
     
     def _show_main_menu(self):
-        """Show main menu"""
+        """Shows the main menu"""
         active = self.backend.get_active_wallet() if self.backend else {}
         status = self.backend.get_status() if self.backend else {}
         
@@ -211,7 +211,7 @@ class PaxWalletCLI:
         print("-" * 40)
     
     def _handle_main_choice(self, choice: str):
-        """Handle main menu choices"""
+        """Handles main menu choices"""
         if choice == '0':
             self._running = False
         elif choice == '1':
@@ -266,14 +266,14 @@ class PaxWalletCLI:
                     address = w.get("address", "unknown")
                     print(f"    {i}. {marker} {w['name']:<15} ({w['crypto']} - {w['network']}) {address}")
             else:
-                print("    ❌ No wallets saved")
+                print("    ❌ No saved wallets")
             
             print("\n" + "-" * 50)
             print("  1) Create wallet")
             print("  2) Import wallet")
             print("  3) Remove wallet")
             print("  4) Switch wallet")
-            print("  0) Back to main menu")
+            print("  0) Return to main menu")
             print("-" * 50)
             
             sub = input("\nChoice: ").strip()
@@ -296,18 +296,18 @@ class PaxWalletCLI:
     # ============================================================
     
     def _cmd_create(self):
-        """Create a new wallet with strength and passphrase support"""
+        """Creates a new wallet with support for strength and passphrase"""
         name = input("Name (default): ").strip() or "default"
         crypto = input("Crypto (XRP/XLM): ").strip().upper() or "XRP"
         network = input("Network (testnet/mainnet): ").strip().lower() or "testnet"
         
-        print("\n   🔐 Choose the number of words:")
+        print("\n   🔐 Choose word count:")
         print("      1) 12 words (standard)")
         print("      2) 24 words (maximum security)")
         choice = input("   Choice (1 or 2, default 2): ").strip()
         strength = 128 if choice == "1" else 256
         
-        print("\n   🔐 Passphrase (optional, press Enter to skip):")
+        print("\n   🔐 Passphrase (optional, Enter to skip):")
         print("      If you forget it, the wallet is unrecoverable.")
         passphrase = getpass.getpass("   Passphrase: ").strip()
         if passphrase:
@@ -336,7 +336,7 @@ class PaxWalletCLI:
             print_red(f"❌ Error: {result.get('error', 'Unknown error')}")
     
     def _cmd_import(self):
-        """Import a wallet with passphrase support"""
+        """Imports a wallet with support for passphrase"""
         seed = input("Enter seed/mnemonic/numbers: ").strip()
         if not seed:
             return
@@ -346,7 +346,7 @@ class PaxWalletCLI:
         
         passphrase = ""
         if is_mnemonic:
-            print("\n   🔐 Passphrase (optional, press Enter to skip):")
+            print("\n   🔐 Passphrase (optional, Enter to skip):")
             print("      Enter the passphrase if the wallet was created with one.")
             passphrase = getpass.getpass("   Passphrase: ").strip()
             if passphrase:
@@ -369,13 +369,13 @@ class PaxWalletCLI:
             print_red(f"❌ Error: {result.get('error', 'Unknown error')}")
     
     def _cmd_remove(self):
-        """Remove a wallet"""
+        """Removes a wallet"""
         wallets = self.backend.list_wallets()
         if not wallets:
-            print_red("❌ No wallets saved")
+            print_red("❌ No saved wallets")
             return
         
-        print("\n🗑️  REMOVE WALLET")
+        print("\n🗑️ REMOVE WALLET")
         for i, w in enumerate(wallets, 1):
             marker = "▶" if w.get("is_active") else " "
             print(f"  {i}. {marker} {w['name']} ({w['crypto']} - {w['network']})")
@@ -399,10 +399,10 @@ class PaxWalletCLI:
                     print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_switch(self):
-        """Switch active wallet"""
+        """Switches active wallet"""
         wallets = self.backend.list_wallets()
         if not wallets:
-            print_red("❌ No wallets saved")
+            print_red("❌ No saved wallets")
             return
         
         print("\n🔄 SWITCH WALLET")
@@ -420,7 +420,7 @@ class PaxWalletCLI:
             name = wallets[idx]["name"]
             result = self.backend.switch_wallet(name)
             if result.get("success"):
-                print_green(f"✅ Switched to wallet: {name}")
+                print_green(f"✅ Wallet switched to: {name}")
                 print_yellow(f"   Network: {result.get('network', 'testnet').upper()} | Crypto: {result.get('crypto', 'XRP')}")
             else:
                 print_red(f"❌ {result.get('message', 'Error')}")
@@ -430,7 +430,7 @@ class PaxWalletCLI:
     # ============================================================
     
     def _cmd_balance(self):
-        """Show balance"""
+        """Shows balance"""
         result = self.backend.get_balance()
         if result.get("success"):
             print_green(f"💰 Balance: {result.get('balance', 0):.6f} {result.get('crypto', 'XRP')}")
@@ -438,7 +438,7 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_address(self):
-        """Show address"""
+        """Shows address"""
         result = self.backend.get_address()
         if result.get("success"):
             print_green(f"📤 Address: {result.get('address', 'N/A')}")
@@ -446,7 +446,7 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_derive(self):
-        """Derive addresses - TABLE FORMAT"""
+        """Derives addresses - FORMATTED IN TABLE"""
         keyword = input("Keyword (default): ").strip() or "default"
         count = int(input("Number (5): ").strip() or "5")
         
@@ -459,7 +459,7 @@ class PaxWalletCLI:
         addresses = result.get("addresses", [])
         
         if not addresses:
-            print_yellow("❌ No addresses derived.")
+            print_yellow("❌ No derived addresses.")
             return
         
         print_bold(f"\n📤 DERIVED ADDRESSES ({keyword}: 0-{len(addresses)-1})")
@@ -480,14 +480,14 @@ class PaxWalletCLI:
             print(f"{idx:<6} {address:<40} {priv_display:<35} {pub_display}")
         
         print("-" * 120)
-        print(f"Total: {len(addresses)} addresses derived")
+        print(f"Total: {len(addresses)} derived addresses")
         print("=" * 120)
     
     def _cmd_send(self):
-        """Send XRP/XLM payment with plain text memo"""
-        to_addr = input("Recipient address: ").strip()
+        """Sends XRP/XLM payment with plaintext memo"""
+        to_addr = input("Destination address: ").strip()
         if not to_addr:
-            print_red("❌ Recipient address is required")
+            print_red("❌ Destination address is required")
             return
 
         try:
@@ -503,10 +503,10 @@ class PaxWalletCLI:
         encrypt = False
 
         if memo:
-            print_yellow("ℹ️ Memo sent in plain text (not encrypted)")
+            print_yellow("ℹ️ Memo sent in plaintext (not encrypted)")
 
         if memo and len(memo) > 700 and self.backend.wallet._xrp_manager.crypto_type == "XRP":
-            print_yellow("⚠️ Memo is very long (over 700 chars). Make sure it's under 1KB.")
+            print_yellow("⚠️ Very long memo (over 700 characters). Make sure it's under 1KB.")
             if not input("   Continue? (y/N): ").strip().lower() == 'y':
                 return
 
@@ -552,7 +552,7 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_history(self, args=None):
-        """Show transaction history - supports XRP and XLM"""
+        """Shows transaction history - supports XRP and XLM"""
         if not self.backend:
             print("❌ Backend not initialized")
             return
@@ -579,9 +579,9 @@ class PaxWalletCLI:
             return
         
         print(f"\n📜 TRANSACTION HISTORY ({crypto})")
-        print("=" * 150)
-        print(f"{'#':<4} {'Date/Time':<20} {'Type':<12} {'Amount':<22} {'Fee':<12} {'From/To':<70}")
-        print("-" * 150)
+        print("=" * 170)
+        print(f"{'#':<4} {'Date/Time':<20} {'Type':<12} {'Amount':<22} {'Fee':<12} {'From/To':<70} {'Memo':<28}")
+        print("-" * 170)
         
         if crypto == "XLM":
             for idx, tx_data in enumerate(transactions, 1):
@@ -669,14 +669,15 @@ class PaxWalletCLI:
                         da_a = f"{from_acct} → {to_acct}"
                 
                 memo_str = tx_data.get('memo', '')[:28]
-                print(f"{idx:<4} {date_str[:19]:<20} {direction:<12} {amount_str:<22} {fee_str:<12} {da_a:<70}")
+                print(f"{idx:<4} {date_str[:19]:<20} {direction:<12} {amount_str:<22} {fee_str:<12} {da_a:<70} {memo_str:<28}")
         
-        else:
+        else:  # XRP
             for idx, tx_data in enumerate(transactions, 1):
                 tx = tx_data.get("tx_json", {})
                 if not tx:
                     continue
                 
+                tx_type = tx.get("TransactionType", "Unknown")
                 date_str = "N/A"
                 if "date" in tx:
                     try:
@@ -693,39 +694,80 @@ class PaxWalletCLI:
                     except:
                         pass
                 
-                amount = tx.get("Amount", tx.get("DeliverMax", "0"))
-                if isinstance(amount, dict):
-                    token_value = amount.get('value', '0')
-                    token_currency = amount.get('currency', '???')
-                    try:
-                        amount_str = f"{float(token_value):.6f} {token_currency}"
-                    except:
-                        amount_str = f"{token_value[:8]} {token_currency}"
-                else:
-                    try:
-                        amount_xrp = int(amount) / 1_000_000
-                        amount_str = f"{amount_xrp:.6f} XRP"
-                    except:
-                        amount_str = f"{amount}"
-                
                 fee_drops = tx.get("Fee", "0")
                 try:
                     fee_str = f"{int(fee_drops) / 1_000_000:.6f}"
                 except:
                     fee_str = str(fee_drops)
                 
-                sender = tx.get("Account", "unknown")
-                destination = tx.get("Destination", "unknown")
-                if destination == address:
-                    direction = "RECEIVED"
-                    da_a = f"From: {sender}"
-                elif sender == address:
-                    direction = "SENT"
-                    da_a = f"To: {destination}"
-                else:
-                    direction = "OTHER"
-                    da_a = f"{sender} → {destination}"
+                direction = tx_type
+                amount_str = ""
+                da_a = ""
                 
+                if tx_type == "Payment":
+                    amount = tx.get("Amount", tx.get("DeliverMax", "0"))
+                    if isinstance(amount, dict):
+                        token_value = amount.get('value', '0')
+                        token_currency = amount.get('currency', '???')
+                        # Decode currency hex if needed
+                        if len(token_currency) > 3:
+                            try:
+                                bytes_data = bytes.fromhex(token_currency)
+                                while bytes_data and bytes_data[-1] == 0:
+                                    bytes_data = bytes_data[:-1]
+                                decoded = bytes_data.decode('utf-8', errors='ignore').strip()
+                                if decoded and all(32 <= ord(c) <= 126 for c in decoded):
+                                    token_currency = decoded
+                            except:
+                                pass
+                        try:
+                            amount_str = f"{float(token_value):.6f} {token_currency}"
+                        except:
+                            amount_str = f"{token_value[:8]} {token_currency}"
+                    else:
+                        try:
+                            amount_xrp = int(amount) / 1_000_000
+                            amount_str = f"{amount_xrp:.6f} XRP"
+                        except:
+                            amount_str = str(amount)
+                    
+                    sender = tx.get("Account", "unknown")
+                    destination = tx.get("Destination", "unknown")
+                    if destination == address:
+                        direction = "RECEIVED"
+                        da_a = f"From: {sender}"
+                    elif sender == address:
+                        direction = "SENT"
+                        da_a = f"To: {destination}"
+                    else:
+                        direction = "OTHER"
+                        da_a = f"{sender} → {destination}"
+                
+                elif tx_type == "TrustSet":
+                    limit = tx.get("LimitAmount", {})
+                    currency = limit.get("currency", "")
+                    issuer = limit.get("issuer", "")
+                    value = limit.get("value", "0")
+                    # Decode currency
+                    if len(currency) > 3:
+                        try:
+                            bytes_data = bytes.fromhex(currency)
+                            while bytes_data and bytes_data[-1] == 0:
+                                bytes_data = bytes_data[:-1]
+                            decoded = bytes_data.decode('utf-8', errors='ignore').strip()
+                            if decoded and all(32 <= ord(c) <= 126 for c in decoded):
+                                currency = decoded
+                        except:
+                            pass
+                    amount_str = f"{value} {currency}"
+                    direction = "TRUSTLINE"
+                    da_a = f"Issuer: {issuer}"
+                
+                elif tx_type == "AccountSet":
+                    direction = "ACCOUNT SET"
+                    da_a = "Account flag modification"
+                
+                # Extract memo
                 memo_str = ""
                 memos = tx.get("Memos", [])
                 if memos:
@@ -748,9 +790,9 @@ class PaxWalletCLI:
                     except:
                         pass
                 
-                print(f"{idx:<4} {date_str[:19]:<20} {direction:<12} {amount_str:<22} {fee_str:<12} {da_a:<70}")
+                print(f"{idx:<4} {date_str[:19]:<20} {direction:<12} {amount_str:<22} {fee_str:<12} {da_a:<70} {memo_str:<28}")
         
-        print("=" * 150)
+        print("=" * 170)
         print(f"📊 Total: {len(transactions)} transactions shown")
         
         if crypto == "XLM":
@@ -765,12 +807,12 @@ class PaxWalletCLI:
                 print(f"🔗 https://testnet.xrpl.org/accounts/{address}")
     
     def _print_transactions(self, transactions: List, address: str) -> None:
-        """Print transactions in table format - UI ONLY"""
+        """Prints transactions in table format - UI ONLY"""
         import base64
         from datetime import datetime
         
         print("\n┌────┬─────────────────────┬────────────┬──────────────────┬────────────┬──────────────────────────────────────────────────┬────────────────────┐")
-        print(f"│ #  │ Date/Time           │ Type       │ Amount           │ Fee        │ From/To                                           │ Memo               │")
+        print(f"│ #  │ Date/Time          │ Type       │ Amount           │ Fee        │ From/To                                           │ Memo               │")
         print("├────┼─────────────────────┼────────────┼──────────────────┼────────────┼──────────────────────────────────────────────────┼────────────────────┤")
         
         for idx, tx_data in enumerate(transactions, 1):
@@ -904,7 +946,7 @@ class PaxWalletCLI:
         """Change password"""
         old = getpass.getpass("Current password: ")
         if old != self._password:
-            print_red("❌ Wrong password")
+            print_red("❌ Incorrect password")
             return
         new = getpass.getpass("New password: ")
         confirm = getpass.getpass("Confirm password: ")
@@ -923,14 +965,27 @@ class PaxWalletCLI:
     # ============================================================
     
     def _menu_trustline(self):
-        """Trustline submenu"""
+        """Trustline submenu - WITH ADVANCED ISSUER FUNCTIONS"""
         while True:
-            print("\n🔗 TRUSTLINE MANAGEMENT")
+            print("\n TRUSTLINE MANAGEMENT")
             print("  1) Show trustlines")
             print("  2) Create trustline")
             print("  3) Remove trustline")
             print("  4) Trustline info")
-            print("  0) Back to main menu")
+            print("  5) Authorize issuer")
+            print("  6) Revoke issuer authorization")
+            print("  7) Block rippling")
+            print("  8) Allow rippling")
+            print("  9) Modify limit")
+            print(" 10) Check status")
+            print(" 11) Freeze trustline (XRP)")
+            print(" 12) Unfreeze trustline (XRP)")
+            print(" 13) Allow Trustor (Issuer)")
+            print(" 14) Revoke Trustor (Issuer)")
+            print(" 15) Set Issuer Flag")
+            print(" 16) Get Issuer Flags")
+            print(" 17) Issuer Info")
+            print("  0) Return to main menu")
             
             sub = input("\nChoice: ").strip()
             
@@ -944,66 +999,97 @@ class PaxWalletCLI:
                 self._cmd_trustline_remove()
             elif sub == '4':
                 self._cmd_trustline_info()
+            elif sub == '5':
+                self._cmd_trustline_authorize()
+            elif sub == '6':
+                self._cmd_trustline_unauthorize()
+            elif sub == '7':
+                self._cmd_trustline_no_ripple()
+            elif sub == '8':
+                self._cmd_trustline_clear_no_ripple()
+            elif sub == '9':
+                self._cmd_trustline_modify_limit()
+            elif sub == '10':
+                self._cmd_trustline_check_status()
+            elif sub == '11':
+                self._cmd_trustline_freeze()
+            elif sub == '12':
+                self._cmd_trustline_unfreeze()
+            elif sub == '13':
+                self._cmd_trustline_allow_trustor()
+            elif sub == '14':
+                self._cmd_trustline_revoke_trustor()
+            elif sub == '15':
+                self._cmd_trustline_set_issuer_flag()
+            elif sub == '16':
+                self._cmd_trustline_get_issuer_flags()
+            elif sub == '17':
+                self._cmd_trustline_issuer_info()
             else:
                 print_red("❌ Invalid choice")
     
     def _cmd_trustlines(self):
-        """Show trustlines - TABLE FORMAT"""
+        """Shows trustlines - WITH FULL ADDRESSES AND RIPPLING STATUS"""
         result = self.backend.get_trustlines()
-        if result.get("success"):
-            trustlines = result.get("trustlines", [])
-            if not trustlines:
-                print_yellow("❌ No trustlines found")
-                return
-            
-            network = "MAINNET" if self.backend.wallet._xrp_manager.network == "mainnet" else "TESTNET"
-            crypto = self.backend.wallet._xrp_manager.crypto_type
-            
-            print_bold(f"\n🔗 TRUSTLINES ({crypto}) on {network}")
-            print("=" * 100)
-            print(f"{'#':<4} {'Asset':<12} {'Issuer':<36} {'Balance':<16} {'Limit':<14} {'Status'}")
-            print("-" * 100)
-            
-            for i, tl in enumerate(trustlines, 1):
-                asset = tl.get('currency', tl.get('asset_code', '???'))
-                issuer = tl.get('issuer', tl.get('asset_issuer', 'N/A'))
-                balance = tl.get('balance', 0)
-                limit = tl.get('limit', 0)
-                is_active = tl.get('is_active', False)
-                
-                try:
-                    bal_str = f"{float(balance):.6f}".rstrip('0').rstrip('.')
-                    if not bal_str:
-                        bal_str = "0"
-                except:
-                    bal_str = str(balance)
-                
-                try:
-                    lim_str = f"{float(limit):.6f}".rstrip('0').rstrip('.')
-                    if not lim_str:
-                        lim_str = "0"
-                except:
-                    lim_str = str(limit)
-                
-                if is_active:
-                    status = "✅ Active"
-                elif balance > 0:
-                    status = "⚠️ Has balance"
-                else:
-                    status = "⏳ Pending"
-                
-                issuer_display = issuer if len(issuer) <= 34 else issuer[:32] + "..."
-                
-                print(f"{i:<4} {asset:<12} {issuer_display:<36} {bal_str:<16} {lim_str:<14} {status}")
-            
-            print("=" * 100)
-            print(f"Total: {len(trustlines)} trustlines")
-            print("=" * 100)
-        else:
+        if not result.get("success"):
             print_red(f"❌ {result.get('message', 'Error')}")
+            return
+        
+        trustlines = result.get("trustlines", [])
+        if not trustlines:
+            print_yellow("❌ No trustlines found")
+            return
+        
+        network = "MAINNET" if self.backend.wallet._xrp_manager.network == "mainnet" else "TESTNET"
+        crypto = self.backend.wallet._xrp_manager.crypto_type
+        
+        # Calculate DYNAMIC widths - DOES NOT TRUNCATE ANYTHING!
+        max_asset = max(len(tl.get('currency', tl.get('asset_code', '???'))) for tl in trustlines)
+        max_issuer = max(len(tl.get('issuer', tl.get('asset_issuer', 'N/A'))) for tl in trustlines)
+        max_balance = max(len(f"{tl.get('balance', 0):.6f}".rstrip('0').rstrip('.')) for tl in trustlines)
+        max_limit = max(len(f"{tl.get('limit', 0):.0f}") for tl in trustlines)
+        
+        max_asset = max(max_asset, 10)
+        max_issuer = max(max_issuer, 35)
+        max_balance = max(max_balance, 10)
+        max_limit = max(max_limit, 10)
+        
+        print_bold(f"\n🔗 TRUSTLINES ({crypto}) on {network}")
+        print("=" * (max_asset + max_issuer + max_balance + max_limit + 45))
+        print(f"{'#':<4} {'Asset':<{max_asset+2}} {'Issuer':<{max_issuer+2}} {'Balance':<{max_balance+4}} {'Limit':<{max_limit+4}} {'Ripple':<12} {'Status'}")
+        print("-" * (max_asset + max_issuer + max_balance + max_limit + 45))
+        
+        for i, tl in enumerate(trustlines, 1):
+            asset = tl.get('currency', tl.get('asset_code', '???'))
+            issuer = tl.get('issuer', tl.get('asset_issuer', 'N/A'))  # FULL ADDRESS!
+            balance = tl.get('balance', 0)
+            limit = tl.get('limit', 0)
+            is_active = tl.get('is_active', False)
+            no_ripple = tl.get('no_ripple', False)
+            
+            bal_str = f"{balance:.6f}".rstrip('0').rstrip('.')
+            if not bal_str:
+                bal_str = "0"
+            
+            lim_str = f"{limit:.0f}"
+            
+            if is_active:
+                status = "✅ Active"
+            elif balance > 0:
+                status = "⚠️ Has balance"
+            else:
+                status = "⏳ Pending"
+            
+            ripple_status = "🔒 Blocked" if no_ripple else "🔓 Active"
+            
+            print(f"{i:<4} {asset:<{max_asset+2}} {issuer:<{max_issuer+2}} {bal_str:<{max_balance+4}} {lim_str:<{max_limit+4}} {ripple_status:<12} {status}")
+        
+        print("=" * (max_asset + max_issuer + max_balance + max_limit + 45))
+        print(f"Total: {len(trustlines)} trustlines")
+        print("=" * (max_asset + max_issuer + max_balance + max_limit + 45))
     
     def _cmd_trustline_create(self):
-        """Create trustline"""
+        """Creates trustline"""
         asset = input("Asset (e.g. RLUSD): ").strip()
         issuer = input("Issuer address: ").strip()
         try:
@@ -1018,7 +1104,7 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_trustline_remove(self):
-        """Remove trustline"""
+        """Removes trustline"""
         asset = input("Asset: ").strip()
         issuer = input("Issuer address: ").strip()
         result = self.backend.remove_trustline(asset, issuer)
@@ -1028,49 +1114,504 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_trustline_info(self):
-        """Trustline info"""
+        """Trustline info - SHOWS ADDITIONAL DETAILS WITH RIPPLING"""
         asset = input("Asset: ").strip()
         issuer = input("Issuer (optional): ").strip() or None
         result = self.backend.get_trustline_info(asset, issuer)
+        
         if result.get("success"):
+            no_ripple = result.get('no_ripple', False)
+            
             print_bold(f"\n📊 TRUSTLINE INFO {asset}")
             print("=" * 60)
-            print(f"   Asset: {result.get('asset', 'N/A')}")
-            print(f"   Issuer: {result.get('issuer', 'N/A')}")
-            print(f"   Balance: {result.get('balance', 0):.6f}")
-            print(f"   Limit: {result.get('limit', 0):.6f}")
-            print(f"   Status: {'✅ Active' if result.get('is_active') else '⏳ Pending'}")
+            print(f"   Asset:        {result.get('asset', 'N/A')}")
+            print(f"   Issuer:       {result.get('issuer', 'N/A')}")
+            print(f"   Balance:      {result.get('balance', 0):.6f}")
+            print(f"   Limit:        {result.get('limit', 0):.6f}")
+            print(f"   Status:       {'✅ Active' if result.get('is_active') else '⏳ Pending'}")
+            
+            # ✅ ADDITIONAL DETAILS
+            if result.get('authorized'):
+                print(f"   Authorized:   ✅ Yes")
+            else:
+                print(f"   Authorized:   ❌ No")
+            
+            if result.get('peer_authorized'):
+                print(f"   Peer Auth:    ✅ Yes")
+            else:
+                print(f"   Peer Auth:    ❌ No")
+            
+            # ✅ RIPPLING STATUS
+            if no_ripple:
+                print(f"   Ripple:       🔒 Blocked (No Ripple)")
+            else:
+                print(f"   Ripple:       🔓 Active (Ripple OK)")
+            
+            print("=" * 60)
         else:
             print_red(f"❌ {result.get('message', 'Error')}")
     
+    def _cmd_trustline_authorize(self):
+        """Authorizes issuer"""
+        asset = input("Asset: ").strip()
+        issuer = input("Issuer: ").strip()
+        result = self.backend.authorize_trustline(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ {result.get('message', 'Operation completed')}")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            error = result.get('error', result.get('message', 'Unknown error'))
+            print_red(f"❌ {error}")
+
+    def _cmd_trustline_unauthorize(self):
+        """Revokes issuer authorization"""
+        asset = input("Asset: ").strip()
+        issuer = input("Issuer: ").strip()
+        result = self.backend.unauthorize_trustline(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ Authorization revoked for {asset}!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_no_ripple(self):
+        """Blocks rippling - WITH INTERACTIVE SELECTION"""
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ No trustlines found")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Select trustline:")
+        for i, tl in enumerate(trustlines, 1):
+            print(f"  {i}. {tl.get('currency', '???')} - {tl.get('issuer', 'N/A')}")
+        
+        choice = input("\n👉 Number: ").strip()
+        if not choice.isdigit():
+            print_red("❌ Invalid number")
+            return
+        
+        idx = int(choice) - 1
+        if idx < 0 or idx >= len(trustlines):
+            print_red("❌ Invalid index")
+            return
+        
+        tl = trustlines[idx]
+        asset = tl.get('currency', '')
+        issuer = tl.get('issuer', '')
+        
+        if tl.get('no_ripple', False):
+            print_yellow(f"⚠️ Ripple already blocked for {asset}")
+            return
+        
+        result = self.backend.set_no_ripple(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ Ripple blocked for {asset}!")
+            print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_clear_no_ripple(self):
+        """Allows rippling - WITH INTERACTIVE SELECTION"""
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ No trustlines found")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Select trustline:")
+        for i, tl in enumerate(trustlines, 1):
+            print(f"  {i}. {tl.get('currency', '???')} - {tl.get('issuer', 'N/A')}")
+        
+        choice = input("\n👉 Number: ").strip()
+        if not choice.isdigit():
+            print_red("❌ Invalid number")
+            return
+        
+        idx = int(choice) - 1
+        if idx < 0 or idx >= len(trustlines):
+            print_red("❌ Invalid index")
+            return
+        
+        tl = trustlines[idx]
+        asset = tl.get('currency', '')
+        issuer = tl.get('issuer', '')
+        
+        if not tl.get('no_ripple', False):
+            print_yellow(f"⚠️ Ripple already active for {asset}")
+            return
+        
+        result = self.backend.clear_no_ripple(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ Ripple allowed for {asset}!")
+            print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_modify_limit(self):
+        """Modifies limit"""
+        asset = input("Asset: ").strip()
+        issuer = input("Issuer: ").strip()
+        try:
+            new_limit = float(input("New limit: ").strip())
+        except:
+            print_red("❌ Invalid limit")
+            return
+        result = self.backend.modify_trustline_limit(asset, issuer, new_limit)
+        if result.get("success"):
+            print_green(f"✅ Limit modified for {asset}!")
+            print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_check_status(self):
+        """Checks status - WITH RIPPLING"""
+        asset = input("Asset: ").strip()
+        issuer = input("Issuer: ").strip()
+        result = self.backend.check_trustline_status(asset, issuer)
+        if result.get("success"):
+            print_bold(f"\n📊 TRUSTLINE STATUS {asset}")
+            print("=" * 60)
+            print(f"   Balance:      {result.get('balance', 0):.6f}")
+            print(f"   Limit:        {result.get('limit', 0):.6f}")
+            print(f"   Available:    {result.get('available', 0):.6f}")
+            print(f"   Authorized:   {'✅' if result.get('authorized') else '❌'}")
+            print(f"   Peer Auth:    {'✅' if result.get('peer_authorized') else '❌'}")
+            print(f"   Ripple:       {result.get('rippling_status', '🔓 Active')}")
+            print(f"   Status:       {result.get('message', 'N/A')}")
+            print("=" * 60)
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_freeze(self):
+        """❄Freezes trustline (XRP only)"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet not loaded")
+            return
+        
+        if self.backend.wallet._xrp_manager.crypto_type != "XRP":
+            print_red("❌ Operation available only for XRP")
+            return
+        
+        # Show available trustlines
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ No trustlines found")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Select trustline to freeze:")
+        for i, tl in enumerate(trustlines, 1):
+            print(f"  {i}. {tl.get('currency', '???')} - {tl.get('issuer', 'N/A')}")
+        
+        choice = input("\n👉 Number: ").strip()
+        if not choice.isdigit():
+            print_red("❌ Invalid number")
+            return
+        
+        idx = int(choice) - 1
+        if idx < 0 or idx >= len(trustlines):
+            print_red("❌ Invalid index")
+            return
+        
+        tl = trustlines[idx]
+        asset = tl.get('currency', '')
+        issuer = tl.get('issuer', '')
+        
+        result = self.backend.freeze_trustline(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ Trustline {asset} frozen!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_unfreeze(self):
+        """Unfreezes trustline (XRP only)"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet not loaded")
+            return
+        
+        if self.backend.wallet._xrp_manager.crypto_type != "XRP":
+            print_red("❌ Operation available only for XRP")
+            return
+        
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ No trustlines found")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Select trustline to unfreeze:")
+        for i, tl in enumerate(trustlines, 1):
+            print(f"  {i}. {tl.get('currency', '???')} - {tl.get('issuer', 'N/A')}")
+        
+        choice = input("\n👉 Number: ").strip()
+        if not choice.isdigit():
+            print_red("❌ Invalid number")
+            return
+        
+        idx = int(choice) - 1
+        if idx < 0 or idx >= len(trustlines):
+            print_red("❌ Invalid index")
+            return
+        
+        tl = trustlines[idx]
+        asset = tl.get('currency', '')
+        issuer = tl.get('issuer', '')
+        
+        result = self.backend.unfreeze_trustline(asset, issuer)
+        if result.get("success"):
+            print_green(f"Trustline {asset} unfrozen!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_allow_trustor(self):
+        """Issuer: authorizes a trustor"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet not loaded")
+            return
+        
+        print("\nALLOW TRUSTOR (Issuer)")
+        print("   Note: you must be the token issuer!")
+        print("")
+        
+        asset = input("Asset code: ").strip()
+        if not asset:
+            print_red("❌ Asset required")
+            return
+        
+        issuer = input("Issuer (your address): ").strip()
+        if not issuer:
+            print_red("❌ Issuer address required")
+            return
+        
+        trustor = input("Trustor address (holder's address): ").strip()
+        if not trustor:
+            print_red("❌ Trustor address required")
+            return
+        
+        result = self.backend.allow_trust_issuer(asset, issuer, trustor)
+        if result.get("success"):
+            print_green(f"Trustor authorized for {asset}!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_revoke_trustor(self):
+        """❌ Issuer: revokes authorization"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet not loaded")
+            return
+        
+        print("\n❌ REVOKE TRUSTOR (Issuer)")
+        print("   Note: on XRP direct revocation is not supported,")
+        print("   the trustor must remove the trustline.")
+        print("   On XLM revocation is possible.")
+        print("")
+        
+        asset = input("Asset code: ").strip()
+        if not asset:
+            print_red("❌ Asset required")
+            return
+        
+        issuer = input("Issuer (your address): ").strip()
+        if not issuer:
+            print_red("❌ Issuer address required")
+            return
+        
+        trustor = input("Trustor address: ").strip()
+        if not trustor:
+            print_red("❌ Trustor address required")
+            return
+        
+        result = self.backend.revoke_trust_issuer(asset, issuer, trustor)
+        if result.get("success"):
+            print_green(f"✅ Authorization revoked for {asset}!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_set_issuer_flag(self):
+        """🏳️ Sets/removes flags to become issuer"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet not loaded")
+            return
+        
+        manager = self.backend.wallet._xrp_manager
+        
+        print("\n🏳️ SET ISSUER FLAG")
+        print("=" * 50)
+        
+        if manager.crypto_type == "XRP":
+            print("   Available flags:")
+            print("   1. RequireAuth - Require authorization for trustlines")
+            print("   2. RequireDest - Require destination tag for payments")
+            print("   3. DisallowXRP - Don't allow sending XRP to your account")
+            print("")
+            choice = input("   Choose flag (1-3): ").strip()
+            
+            flag_map = {
+                "1": "RequireAuth",
+                "2": "RequireDest",
+                "3": "DisallowXRP"
+            }
+            
+            if choice not in flag_map:
+                print_red("❌ Invalid choice")
+                return
+            
+            flag_name = flag_map[choice]
+        else:
+            print("   Available flags:")
+            print("   1. auth_required - Require authorization for trustlines")
+            print("   2. auth_revocable - Allow authorization revocation")
+            print("   3. auth_clawback_enabled - Allow clawback")
+            print("")
+            choice = input("   Choose flag (1-3): ").strip()
+            
+            flag_map = {
+                "1": "auth_required",
+                "2": "auth_revocable",
+                "3": "auth_clawback_enabled"
+            }
+            
+            if choice not in flag_map:
+                print_red("❌ Invalid choice")
+                return
+            
+            flag_name = flag_map[choice]
+        
+        enable_str = input(f"   Enable {flag_name}? (y/N): ").strip().lower()
+        enable = enable_str == 'y'
+        
+        result = self.backend.set_issuer_flag(flag_name, enable)
+        if result.get("success"):
+            print_green(f"✅ Flag {flag_name} {'enabled' if enable else 'disabled'}!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_get_issuer_flags(self):
+        """📊 Shows issuer flag status"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet not loaded")
+            return
+        
+        result = self.backend.get_issuer_flags()
+        if result.get("success"):
+            flags = result.get("flags", {})
+            
+            print_bold("\n📊 ISSUER FLAGS STATUS")
+            print("=" * 50)
+            for flag_name, is_enabled in flags.items():
+                status = "✅ ON" if is_enabled else "❌ OFF"
+                print(f"   {flag_name:<25} {status}")
+            print("=" * 50)
+        else:
+            print_red(f"❌ {result.get('message', 'Error')}")
+
+    def _cmd_trustline_issuer_info(self):
+        """Shows information about a trustline's issuer or a specific address"""
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ No trustlines found")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Select trustline to see issuer info:")
+        for i, tl in enumerate(trustlines, 1):
+            asset = tl.get('currency', tl.get('asset_code', '???'))
+            issuer = tl.get('issuer', tl.get('asset_issuer', 'N/A'))
+            print(f"  {i}. {asset} - {issuer}")
+        
+        print("  0. Enter address manually")
+        choice = input("\n👉 Number: ").strip()
+        
+        if choice == '0':
+            issuer_address = input("Issuer address: ").strip()
+            if not issuer_address:
+                return
+        elif choice.isdigit():
+            idx = int(choice) - 1
+            if idx < 0 or idx >= len(trustlines):
+                print_red("❌ Invalid index")
+                return
+            issuer_address = trustlines[idx].get('issuer', trustlines[idx].get('asset_issuer', ''))
+        else:
+            print_red("❌ Invalid choice")
+            return
+        
+        # Call backend for issuer info
+        info = self.backend.get_issuer_info(issuer_address)
+        if info.get("success"):
+            print_bold(f"\nℹ️ ISSUER INFO: {issuer_address}")
+            print("=" * 60)
+            print(f"   Balance XRP: {info.get('balance_xrp', 0):.6f}")
+            print(f"   Sequence:    {info.get('sequence', 'N/A')}")
+            print(f"   Flags:")
+            for flag, enabled in info.get("flags", {}).items():
+                print(f"      {flag:<20} {'✅ ON' if enabled else '❌ OFF'}")
+            print("=" * 60)
+        else:
+            print_red(f"❌ {info.get('message', 'Error')}")
+
+    
+
     # ============================================================
     # TOKEN
     # ============================================================
     
-    def _cmd_send_token(self):
-        """Send token"""
-        to_addr = input("Recipient address: ").strip()
+    def _cmd_send(self):
+        """Sends XRP/XLM payment with memo and destination tag"""
+        to_addr = input("Destination address: ").strip()
         if not to_addr:
+            print_red("❌ Destination address is required")
             return
-        token = input("Token name (e.g. Arg0): ").strip()
-        if not token:
-            return
+
         try:
             amount = float(input("Amount: ").strip())
+            if amount <= 0:
+                print_red("❌ Amount must be greater than zero")
+                return
         except ValueError:
-            print_red("❌ Invalid amount")
+            print_red("❌ Invalid amount (use dot as decimal separator)")
             return
-        issuer = input("Issuer (optional): ").strip() or None
+
+        memo = input("Memo (optional): ").strip()
         
-        dest_tag_input = input("Destination Tag (optional, number): ").strip()
-        dest_tag = int(dest_tag_input) if dest_tag_input else None
-        
-        result = self.backend.send_token(to_addr, token, amount, issuer, dest_tag)
+        # ✅ NEW: Ask for Destination Tag (XRP only)
+        destination_tag = None
+        if self.backend.wallet._xrp_manager.crypto_type == "XRP":
+            tag_input = input("Destination Tag (optional, number): ").strip()
+            if tag_input:
+                try:
+                    destination_tag = int(tag_input)
+                except:
+                    print_red("❌ Invalid Destination Tag (must be an integer)")
+                    return
+
+        result = self.backend.send_payment(to_addr, amount, memo, encrypt_memo=False, destination_tag=destination_tag)
+
         if result.get("success"):
-            print_green(f"✅ {amount} {token} sent!")
+            print_green(f"✅ Payment sent!")
             print(f"   Hash: {result.get('tx_hash', 'N/A')}")
+            if result.get("tx_hash"):
+                network = self.backend.wallet._xrp_manager.network
+                if network == "mainnet":
+                    explorer = f"https://xrpscan.com/tx/{result['tx_hash']}"
+                else:
+                    explorer = f"https://testnet.xrpl.org/transactions/{result['tx_hash']}"
+                print(f"   🔗 {explorer}")
         else:
-            print_red(f"❌ {result.get('message', 'Error')}")
+            print_red(f"❌ {result.get('message', 'Unknown error')}")
     
     # ============================================================
     # RETICULUM
@@ -1187,7 +1728,7 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_gateway_start(self):
-        """Start gateway"""
+        """Starts gateway"""
         result = self.backend.start_gateway()
         if result.get("success"):
             print_green("✅ Gateway started")
@@ -1195,7 +1736,7 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_gateway_stop(self):
-        """Stop gateway"""
+        """Stops gateway"""
         result = self.backend.stop_gateway()
         if result.get("success"):
             print_green("✅ Gateway stopped")
@@ -1203,7 +1744,7 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_discover_gateways(self):
-        """Discover gateways - TABLE FORMAT"""
+        """Discover gateways - FORMATTED AS BEFORE"""
         result = self.backend.discover_gateways()
         
         if not result.get("success"):
@@ -1234,7 +1775,7 @@ class PaxWalletCLI:
         print("=" * 100)
 
     def _cmd_discover_wallets(self):
-        """Discover wallets - TABLE FORMAT"""
+        """Discover wallets - FORMATTED AS BEFORE"""
         result = self.backend.discover_wallets()
         
         if not result.get("success"):
@@ -1265,7 +1806,7 @@ class PaxWalletCLI:
         print("=" * 100)
     
     def _cmd_peer_metrics(self):
-        """Show peer metrics - CLI VERSION"""
+        """Shows peer metrics - CLI VERSION"""
         result = self.backend.get_peer_metrics()
         
         if not result.get("success"):
@@ -1286,7 +1827,7 @@ class PaxWalletCLI:
         
         print_bold(f"\n📊 PEER METRICS ({len(peers)} peers)")
         print("=" * 280)
-        print(f"{'#':<3} {'Name':<22} {'Score':<6} {'Rel':<6} {'Rep':<4} {'Hops':<5} {'RTT':<8} {'XRP':<14} {'Stellar':<14} {'Internet':<9} {'TOR':<6} {'Last Seen':<15} {'ID':<36} {'Assets'}")
+        print(f"{'#':<3} {'Name':<22} {'Score':<6} {'Rel':<6} {'Rep':<4} {'Hops':<5} {'RTT':<8} {'XRP':<14} {'Stellar':<14} {'Internet':<9} {'TOR':<6} {'Last seen':<15} {'ID':<36} {'Assets'}")
         print("-" * 280)
         
         for idx, p in enumerate(peers, 1):
@@ -1369,7 +1910,7 @@ class PaxWalletCLI:
                 print(f"   Assets: {', '.join(b.get('assets', []))}")
     
     def _cmd_best_gateway(self):
-        """Best gateway - SHOW ALL INFO"""
+        """Best gateway - SHOWS ALL INFO"""
         asset = input("Asset (e.g. RLUSD): ").strip()
         if not asset:
             print_red("❌ Specify an asset")
@@ -1426,7 +1967,7 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Error')}")
     
     def _cmd_request_info(self):
-        """Request info from a specific gateway - uses discover_gateways()"""
+        """Request info from a specific gateway - USES discover_gateways()"""
         if not self.backend.metrics:
             print_red("❌ Metrics not available")
             return
@@ -1485,10 +2026,10 @@ class PaxWalletCLI:
             print_red("❌ Enter a valid number")
     
     def _cmd_test_gateways(self):
-        """Test all active gateways"""
-        print("\n📡 Testing all active gateways...")
+        """Tests all active gateways"""
+        print("\n📡 Testing all active gateways in progress...")
         print("   This will update peer data in the database.")
-        print("   To see the ranking, use '6) Peer metrics'.\n")
+        print("   To see rankings, use '6) Peer metrics'.\n")
         
         result = self.backend.test_all_gateways()
         
@@ -1525,7 +2066,7 @@ class PaxWalletCLI:
         print("\n📌 Legend:")
         print("   Reticulum: ✅ ONLINE = reachable via Reticulum network")
         print("   Internet:  🌐 YES = gateway has internet access")
-        print("   Internet:  📡 NO  = gateway has NO internet access")
+        print("   Internet:  📡 NO  = gateway does NOT have internet access")
         print("   TOR:       🧅✅  = TOR active and reachable")
         print("   TOR:       🧅❌  = TOR active but not reachable")
         print("   TOR:       —      = TOR not active")
@@ -1533,7 +2074,7 @@ class PaxWalletCLI:
         print_green("\n✅ Data updated! Use '6) Peer metrics' to see the complete ranking.")
 
     def _cmd_remove_gateway(self):
-        """Remove a gateway manually from announce_cache and gateway_peers"""
+        """Removes a gateway manually from announce_cache and gateway_peers"""
         print("\n🗑️ REMOVE GATEWAY MANUALLY")
         print("=" * 60)
         print("   This operation removes the gateway from:")
@@ -1657,7 +2198,7 @@ class PaxWalletCLI:
             print("  📇 ADDRESS BOOK")
             print("=" * 50)
             print(f"  Total contacts: {stats.get('total', 0)}")
-            print(f"  Manual: {stats.get('manual', 0)} | Auto: {stats.get('auto', 0)}")
+            print(f"  Manual: {stats.get('manual', 0)} | Automatic: {stats.get('auto', 0)}")
             print(f"  Favorites: {stats.get('favorites', 0)}")
             print(f"  XRP: {stats.get('xrp', 0)} | XLM: {stats.get('xlm', 0)}")
             print("")
@@ -1668,7 +2209,7 @@ class PaxWalletCLI:
             print("  4) Edit contact")
             print("  5) Delete contact")
             print("  6) Toggle favorite")
-            print("  0) Back to main menu")
+            print("  0) Return to main menu")
             print("-" * 50)
             
             sub = input("\nChoice: ").strip()
@@ -1708,7 +2249,7 @@ class PaxWalletCLI:
         
         print_bold(f"\n📇 ADDRESS BOOK ({len(contacts)} contacts)")
         print("=" * 140)
-        print(f"{'#':<4} {'⭐':<3} {'Name':<22} {'Address':<40} {'Crypto':<6} {'Source':<8} {'TX':<6} {'Last used'}")
+        print(f"{'#':<4} {'⭐':<3} {'Name':<22} {'Address':<40} {'Crypto':<6} {'Type':<8} {'TX':<6} {'Last used'}")
         print("-" * 140)
         
         for i, c in enumerate(contacts, 1):
@@ -1747,7 +2288,7 @@ class PaxWalletCLI:
         
         print_bold(f"\n🔍 RESULTS FOR '{query}' ({len(contacts)} contacts)")
         print("=" * 140)
-        print(f"{'#':<4} {'⭐':<3} {'Name':<22} {'Address':<40} {'Crypto':<6} {'Source':<8} {'TX':<6} {'Last used'}")
+        print(f"{'#':<4} {'⭐':<3} {'Name':<22} {'Address':<40} {'Crypto':<6} {'Type':<8} {'TX':<6} {'Last used'}")
         print("-" * 140)
         
         for i, c in enumerate(contacts, 1):
@@ -1768,7 +2309,7 @@ class PaxWalletCLI:
         """Add manual contact"""
         address = input("Address: ").strip()
         if not address:
-            print_red("❌ Address is required")
+            print_red("❌ Address required")
             return
         
         # Check if already exists
@@ -1812,7 +2353,7 @@ class PaxWalletCLI:
         
         print_bold("\n📇 SELECT CONTACT TO EDIT")
         print("=" * 120)
-        print(f"{'#':<4} {'Name':<22} {'Address':<40} {'Crypto':<6} {'Source':<8}")
+        print(f"{'#':<4} {'Name':<22} {'Address':<40} {'Crypto':<6} {'Type':<8}")
         print("-" * 120)
         
         for i, c in enumerate(contacts, 1):
@@ -1883,7 +2424,7 @@ class PaxWalletCLI:
         
         print_bold("\n🗑️ SELECT CONTACT TO DELETE")
         print("=" * 120)
-        print(f"{'#':<4} {'Name':<22} {'Address':<40} {'Crypto':<6} {'Source':<8}")
+        print(f"{'#':<4} {'Name':<22} {'Address':<40} {'Crypto':<6} {'Type':<8}")
         print("-" * 120)
         
         for i, c in enumerate(contacts, 1):

@@ -579,9 +579,9 @@ class PaxWalletCLI:
             return
         
         print(f"\n📜 STORICO TRANSAZIONI ({crypto})")
-        print("=" * 150)
-        print(f"{'#':<4} {'Data/Ora':<20} {'Tipo':<12} {'Importo':<22} {'Fee':<12} {'Da/A':<70}")
-        print("-" * 150)
+        print("=" * 170)
+        print(f"{'#':<4} {'Data/Ora':<20} {'Tipo':<12} {'Importo':<22} {'Fee':<12} {'Da/A':<70} {'Memo':<28}")
+        print("-" * 170)
         
         if crypto == "XLM":
             for idx, tx_data in enumerate(transactions, 1):
@@ -669,14 +669,15 @@ class PaxWalletCLI:
                         da_a = f"{from_acct} → {to_acct}"
                 
                 memo_str = tx_data.get('memo', '')[:28]
-                print(f"{idx:<4} {date_str[:19]:<20} {direction:<12} {amount_str:<22} {fee_str:<12} {da_a:<70}")
+                print(f"{idx:<4} {date_str[:19]:<20} {direction:<12} {amount_str:<22} {fee_str:<12} {da_a:<70} {memo_str:<28}")
         
-        else:
+        else:  # XRP
             for idx, tx_data in enumerate(transactions, 1):
                 tx = tx_data.get("tx_json", {})
                 if not tx:
                     continue
                 
+                tx_type = tx.get("TransactionType", "Unknown")
                 date_str = "N/A"
                 if "date" in tx:
                     try:
@@ -693,39 +694,80 @@ class PaxWalletCLI:
                     except:
                         pass
                 
-                amount = tx.get("Amount", tx.get("DeliverMax", "0"))
-                if isinstance(amount, dict):
-                    token_value = amount.get('value', '0')
-                    token_currency = amount.get('currency', '???')
-                    try:
-                        amount_str = f"{float(token_value):.6f} {token_currency}"
-                    except:
-                        amount_str = f"{token_value[:8]} {token_currency}"
-                else:
-                    try:
-                        amount_xrp = int(amount) / 1_000_000
-                        amount_str = f"{amount_xrp:.6f} XRP"
-                    except:
-                        amount_str = f"{amount}"
-                
                 fee_drops = tx.get("Fee", "0")
                 try:
                     fee_str = f"{int(fee_drops) / 1_000_000:.6f}"
                 except:
                     fee_str = str(fee_drops)
                 
-                sender = tx.get("Account", "unknown")
-                destination = tx.get("Destination", "unknown")
-                if destination == address:
-                    direction = "RICEVUTO"
-                    da_a = f"Da: {sender}"
-                elif sender == address:
-                    direction = "INVIATO"
-                    da_a = f"A: {destination}"
-                else:
-                    direction = "ALTRO"
-                    da_a = f"{sender} → {destination}"
+                direction = tx_type
+                amount_str = ""
+                da_a = ""
                 
+                if tx_type == "Payment":
+                    amount = tx.get("Amount", tx.get("DeliverMax", "0"))
+                    if isinstance(amount, dict):
+                        token_value = amount.get('value', '0')
+                        token_currency = amount.get('currency', '???')
+                        # Decodifica currency hex se necessario
+                        if len(token_currency) > 3:
+                            try:
+                                bytes_data = bytes.fromhex(token_currency)
+                                while bytes_data and bytes_data[-1] == 0:
+                                    bytes_data = bytes_data[:-1]
+                                decoded = bytes_data.decode('utf-8', errors='ignore').strip()
+                                if decoded and all(32 <= ord(c) <= 126 for c in decoded):
+                                    token_currency = decoded
+                            except:
+                                pass
+                        try:
+                            amount_str = f"{float(token_value):.6f} {token_currency}"
+                        except:
+                            amount_str = f"{token_value[:8]} {token_currency}"
+                    else:
+                        try:
+                            amount_xrp = int(amount) / 1_000_000
+                            amount_str = f"{amount_xrp:.6f} XRP"
+                        except:
+                            amount_str = str(amount)
+                    
+                    sender = tx.get("Account", "unknown")
+                    destination = tx.get("Destination", "unknown")
+                    if destination == address:
+                        direction = "RICEVUTO"
+                        da_a = f"Da: {sender}"
+                    elif sender == address:
+                        direction = "INVIATO"
+                        da_a = f"A: {destination}"
+                    else:
+                        direction = "ALTRO"
+                        da_a = f"{sender} → {destination}"
+                
+                elif tx_type == "TrustSet":
+                    limit = tx.get("LimitAmount", {})
+                    currency = limit.get("currency", "")
+                    issuer = limit.get("issuer", "")
+                    value = limit.get("value", "0")
+                    # Decodifica currency
+                    if len(currency) > 3:
+                        try:
+                            bytes_data = bytes.fromhex(currency)
+                            while bytes_data and bytes_data[-1] == 0:
+                                bytes_data = bytes_data[:-1]
+                            decoded = bytes_data.decode('utf-8', errors='ignore').strip()
+                            if decoded and all(32 <= ord(c) <= 126 for c in decoded):
+                                currency = decoded
+                        except:
+                            pass
+                    amount_str = f"{value} {currency}"
+                    direction = "TRUSTLINE"
+                    da_a = f"Issuer: {issuer}"
+                
+                elif tx_type == "AccountSet":
+                    direction = "ACCOUNT SET"
+                    da_a = "Modifica flag account"
+                
+                # Estrai memo
                 memo_str = ""
                 memos = tx.get("Memos", [])
                 if memos:
@@ -748,9 +790,9 @@ class PaxWalletCLI:
                     except:
                         pass
                 
-                print(f"{idx:<4} {date_str[:19]:<20} {direction:<12} {amount_str:<22} {fee_str:<12} {da_a:<70}")
+                print(f"{idx:<4} {date_str[:19]:<20} {direction:<12} {amount_str:<22} {fee_str:<12} {da_a:<70} {memo_str:<28}")
         
-        print("=" * 150)
+        print("=" * 170)
         print(f"📊 Totale: {len(transactions)} transazioni mostrate")
         
         if crypto == "XLM":
@@ -923,13 +965,26 @@ class PaxWalletCLI:
     # ============================================================
     
     def _menu_trustline(self):
-        """Sottomenu trustline"""
+        """Sottomenu trustline - CON FUNZIONI ISSUER AVANZATE"""
         while True:
-            print("\n🔗 GESTIONE TRUSTLINE")
+            print("\n GESTIONE TRUSTLINE")
             print("  1) Mostra trustline")
             print("  2) Crea trustline")
             print("  3) Rimuovi trustline")
             print("  4) Info trustline")
+            print("  5) Autorizza emittente")
+            print("  6) Revoca autorizzazione emittente")
+            print("  7) Blocca rippling")
+            print("  8) Permetti rippling")
+            print("  9) Modifica limite")
+            print(" 10) Verifica stato")
+            print(" 11) Freeze trustline (XRP)")
+            print(" 12) Unfreeze trustline (XRP)")
+            print(" 13) Allow Trustor (Issuer)")
+            print(" 14) Revoke Trustor (Issuer)")
+            print(" 15) Set Issuer Flag")
+            print(" 16) Get Issuer Flags")
+            print(" 17) Info Issuer")
             print("  0) Torna al menu principale")
             
             sub = input("\nScelta: ").strip()
@@ -944,63 +999,94 @@ class PaxWalletCLI:
                 self._cmd_trustline_remove()
             elif sub == '4':
                 self._cmd_trustline_info()
+            elif sub == '5':
+                self._cmd_trustline_authorize()
+            elif sub == '6':
+                self._cmd_trustline_unauthorize()
+            elif sub == '7':
+                self._cmd_trustline_no_ripple()
+            elif sub == '8':
+                self._cmd_trustline_clear_no_ripple()
+            elif sub == '9':
+                self._cmd_trustline_modify_limit()
+            elif sub == '10':
+                self._cmd_trustline_check_status()
+            elif sub == '11':
+                self._cmd_trustline_freeze()
+            elif sub == '12':
+                self._cmd_trustline_unfreeze()
+            elif sub == '13':
+                self._cmd_trustline_allow_trustor()
+            elif sub == '14':
+                self._cmd_trustline_revoke_trustor()
+            elif sub == '15':
+                self._cmd_trustline_set_issuer_flag()
+            elif sub == '16':
+                self._cmd_trustline_get_issuer_flags()
+            elif sub == '17':
+                self._cmd_trustline_issuer_info()
             else:
                 print_red("❌ Scelta non valida")
     
     def _cmd_trustlines(self):
-        """Mostra trustline - FORMATTATO COME LE ALTRE TABELLE"""
+        """Mostra trustline - CON INDIRIZZI COMPLETI E STATO RIPPLING"""
         result = self.backend.get_trustlines()
-        if result.get("success"):
-            trustlines = result.get("trustlines", [])
-            if not trustlines:
-                print_yellow("❌ Nessuna trustline trovata")
-                return
-            
-            network = "MAINNET" if self.backend.wallet._xrp_manager.network == "mainnet" else "TESTNET"
-            crypto = self.backend.wallet._xrp_manager.crypto_type
-            
-            print_bold(f"\n🔗 TRUSTLINES ({crypto}) su {network}")
-            print("=" * 100)
-            print(f"{'#':<4} {'Asset':<12} {'Issuer':<36} {'Balance':<16} {'Limit':<14} {'Status'}")
-            print("-" * 100)
-            
-            for i, tl in enumerate(trustlines, 1):
-                asset = tl.get('currency', tl.get('asset_code', '???'))
-                issuer = tl.get('issuer', tl.get('asset_issuer', 'N/A'))
-                balance = tl.get('balance', 0)
-                limit = tl.get('limit', 0)
-                is_active = tl.get('is_active', False)
-                
-                try:
-                    bal_str = f"{float(balance):.6f}".rstrip('0').rstrip('.')
-                    if not bal_str:
-                        bal_str = "0"
-                except:
-                    bal_str = str(balance)
-                
-                try:
-                    lim_str = f"{float(limit):.6f}".rstrip('0').rstrip('.')
-                    if not lim_str:
-                        lim_str = "0"
-                except:
-                    lim_str = str(limit)
-                
-                if is_active:
-                    status = "✅ Active"
-                elif balance > 0:
-                    status = "⚠️ Has balance"
-                else:
-                    status = "⏳ Pending"
-                
-                issuer_display = issuer if len(issuer) <= 34 else issuer[:32] + "..."
-                
-                print(f"{i:<4} {asset:<12} {issuer_display:<36} {bal_str:<16} {lim_str:<14} {status}")
-            
-            print("=" * 100)
-            print(f"Total: {len(trustlines)} trustlines")
-            print("=" * 100)
-        else:
+        if not result.get("success"):
             print_red(f"❌ {result.get('message', 'Errore')}")
+            return
+        
+        trustlines = result.get("trustlines", [])
+        if not trustlines:
+            print_yellow("❌ Nessuna trustline trovata")
+            return
+        
+        network = "MAINNET" if self.backend.wallet._xrp_manager.network == "mainnet" else "TESTNET"
+        crypto = self.backend.wallet._xrp_manager.crypto_type
+        
+        # Calcola larghezze DINAMICHE - NON TRONCA NULLA!
+        max_asset = max(len(tl.get('currency', tl.get('asset_code', '???'))) for tl in trustlines)
+        max_issuer = max(len(tl.get('issuer', tl.get('asset_issuer', 'N/A'))) for tl in trustlines)
+        max_balance = max(len(f"{tl.get('balance', 0):.6f}".rstrip('0').rstrip('.')) for tl in trustlines)
+        max_limit = max(len(f"{tl.get('limit', 0):.0f}") for tl in trustlines)
+        
+        max_asset = max(max_asset, 10)
+        max_issuer = max(max_issuer, 35)
+        max_balance = max(max_balance, 10)
+        max_limit = max(max_limit, 10)
+        
+        print_bold(f"\n🔗 TRUSTLINES ({crypto}) su {network}")
+        print("=" * (max_asset + max_issuer + max_balance + max_limit + 45))
+        print(f"{'#':<4} {'Asset':<{max_asset+2}} {'Issuer':<{max_issuer+2}} {'Balance':<{max_balance+4}} {'Limit':<{max_limit+4}} {'Ripple':<12} {'Status'}")
+        print("-" * (max_asset + max_issuer + max_balance + max_limit + 45))
+        
+        for i, tl in enumerate(trustlines, 1):
+            asset = tl.get('currency', tl.get('asset_code', '???'))
+            issuer = tl.get('issuer', tl.get('asset_issuer', 'N/A'))  # INDIRIZZO COMPLETO!
+            balance = tl.get('balance', 0)
+            limit = tl.get('limit', 0)
+            is_active = tl.get('is_active', False)
+            no_ripple = tl.get('no_ripple', False)
+            
+            bal_str = f"{balance:.6f}".rstrip('0').rstrip('.')
+            if not bal_str:
+                bal_str = "0"
+            
+            lim_str = f"{limit:.0f}"
+            
+            if is_active:
+                status = "✅ Active"
+            elif balance > 0:
+                status = "⚠️ Has balance"
+            else:
+                status = "⏳ Pending"
+            
+            ripple_status = "🔒 Bloccato" if no_ripple else "🔓 Attivo"
+            
+            print(f"{i:<4} {asset:<{max_asset+2}} {issuer:<{max_issuer+2}} {bal_str:<{max_balance+4}} {lim_str:<{max_limit+4}} {ripple_status:<12} {status}")
+        
+        print("=" * (max_asset + max_issuer + max_balance + max_limit + 45))
+        print(f"Total: {len(trustlines)} trustlines")
+        print("=" * (max_asset + max_issuer + max_balance + max_limit + 45))
     
     def _cmd_trustline_create(self):
         """Crea trustline"""
@@ -1028,49 +1114,504 @@ class PaxWalletCLI:
             print_red(f"❌ {result.get('message', 'Errore')}")
     
     def _cmd_trustline_info(self):
-        """Info trustline"""
+        """Info trustline - MOSTRA DETTAGLI AGGIUNTIVI CON RIPPLING"""
         asset = input("Asset: ").strip()
         issuer = input("Issuer (opzionale): ").strip() or None
         result = self.backend.get_trustline_info(asset, issuer)
+        
         if result.get("success"):
+            no_ripple = result.get('no_ripple', False)
+            
             print_bold(f"\n📊 INFO TRUSTLINE {asset}")
             print("=" * 60)
-            print(f"   Asset: {result.get('asset', 'N/A')}")
-            print(f"   Issuer: {result.get('issuer', 'N/A')}")
-            print(f"   Balance: {result.get('balance', 0):.6f}")
-            print(f"   Limit: {result.get('limit', 0):.6f}")
-            print(f"   Status: {'✅ Attiva' if result.get('is_active') else '⏳ In attesa'}")
+            print(f"   Asset:        {result.get('asset', 'N/A')}")
+            print(f"   Issuer:       {result.get('issuer', 'N/A')}")
+            print(f"   Balance:      {result.get('balance', 0):.6f}")
+            print(f"   Limit:        {result.get('limit', 0):.6f}")
+            print(f"   Status:       {'✅ Attiva' if result.get('is_active') else '⏳ In attesa'}")
+            
+            # ✅ DETTAGLI AGGIUNTIVI
+            if result.get('authorized'):
+                print(f"   Authorized:   ✅ Sì")
+            else:
+                print(f"   Authorized:   ❌ No")
+            
+            if result.get('peer_authorized'):
+                print(f"   Peer Auth:    ✅ Sì")
+            else:
+                print(f"   Peer Auth:    ❌ No")
+            
+            # ✅ STATO RIPPLING
+            if no_ripple:
+                print(f"   Ripple:       🔒 Bloccato (No Ripple)")
+            else:
+                print(f"   Ripple:       🔓 Attivo (Ripple OK)")
+            
+            print("=" * 60)
         else:
             print_red(f"❌ {result.get('message', 'Errore')}")
     
+    def _cmd_trustline_authorize(self):
+        """Autorizza emittente"""
+        asset = input("Asset: ").strip()
+        issuer = input("Issuer: ").strip()
+        result = self.backend.authorize_trustline(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ {result.get('message', 'Operazione completata')}")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            error = result.get('error', result.get('message', 'Errore sconosciuto'))
+            print_red(f"❌ {error}")
+
+    def _cmd_trustline_unauthorize(self):
+        """Revoca autorizzazione emittente"""
+        asset = input("Asset: ").strip()
+        issuer = input("Issuer: ").strip()
+        result = self.backend.unauthorize_trustline(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ Autorizzazione revocata per {asset}!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_no_ripple(self):
+        """Blocca rippling - CON SELEZIONE INTERATTIVA"""
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ Nessuna trustline trovata")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Seleziona trustline:")
+        for i, tl in enumerate(trustlines, 1):
+            print(f"  {i}. {tl.get('currency', '???')} - {tl.get('issuer', 'N/A')}")
+        
+        choice = input("\n👉 Numero: ").strip()
+        if not choice.isdigit():
+            print_red("❌ Numero non valido")
+            return
+        
+        idx = int(choice) - 1
+        if idx < 0 or idx >= len(trustlines):
+            print_red("❌ Indice non valido")
+            return
+        
+        tl = trustlines[idx]
+        asset = tl.get('currency', '')
+        issuer = tl.get('issuer', '')
+        
+        if tl.get('no_ripple', False):
+            print_yellow(f"⚠️ Ripple già bloccato per {asset}")
+            return
+        
+        result = self.backend.set_no_ripple(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ Ripple bloccato per {asset}!")
+            print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_clear_no_ripple(self):
+        """Permetti rippling - CON SELEZIONE INTERATTIVA"""
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ Nessuna trustline trovata")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Seleziona trustline:")
+        for i, tl in enumerate(trustlines, 1):
+            print(f"  {i}. {tl.get('currency', '???')} - {tl.get('issuer', 'N/A')}")
+        
+        choice = input("\n👉 Numero: ").strip()
+        if not choice.isdigit():
+            print_red("❌ Numero non valido")
+            return
+        
+        idx = int(choice) - 1
+        if idx < 0 or idx >= len(trustlines):
+            print_red("❌ Indice non valido")
+            return
+        
+        tl = trustlines[idx]
+        asset = tl.get('currency', '')
+        issuer = tl.get('issuer', '')
+        
+        if not tl.get('no_ripple', False):
+            print_yellow(f"⚠️ Ripple già attivo per {asset}")
+            return
+        
+        result = self.backend.clear_no_ripple(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ Ripple permesso per {asset}!")
+            print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_modify_limit(self):
+        """Modifica limite"""
+        asset = input("Asset: ").strip()
+        issuer = input("Issuer: ").strip()
+        try:
+            new_limit = float(input("Nuovo limite: ").strip())
+        except:
+            print_red("❌ Limite non valido")
+            return
+        result = self.backend.modify_trustline_limit(asset, issuer, new_limit)
+        if result.get("success"):
+            print_green(f"✅ Limite modificato per {asset}!")
+            print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_check_status(self):
+        """Verifica stato - CON RIPPLING"""
+        asset = input("Asset: ").strip()
+        issuer = input("Issuer: ").strip()
+        result = self.backend.check_trustline_status(asset, issuer)
+        if result.get("success"):
+            print_bold(f"\n📊 STATO TRUSTLINE {asset}")
+            print("=" * 60)
+            print(f"   Balance:      {result.get('balance', 0):.6f}")
+            print(f"   Limit:        {result.get('limit', 0):.6f}")
+            print(f"   Disponibile:  {result.get('available', 0):.6f}")
+            print(f"   Authorized:   {'✅' if result.get('authorized') else '❌'}")
+            print(f"   Peer Auth:    {'✅' if result.get('peer_authorized') else '❌'}")
+            print(f"   Ripple:       {result.get('rippling_status', '🔓 Attivo')}")
+            print(f"   Stato:        {result.get('message', 'N/A')}")
+            print("=" * 60)
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_freeze(self):
+        """❄Congela trustline (solo XRP)"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet non caricato")
+            return
+        
+        if self.backend.wallet._xrp_manager.crypto_type != "XRP":
+            print_red("❌ Operazione disponibile solo per XRP")
+            return
+        
+        # Mostra trustline disponibili
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ Nessuna trustline trovata")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Seleziona trustline da congelare:")
+        for i, tl in enumerate(trustlines, 1):
+            print(f"  {i}. {tl.get('currency', '???')} - {tl.get('issuer', 'N/A')}")
+        
+        choice = input("\n👉 Numero: ").strip()
+        if not choice.isdigit():
+            print_red("❌ Numero non valido")
+            return
+        
+        idx = int(choice) - 1
+        if idx < 0 or idx >= len(trustlines):
+            print_red("❌ Indice non valido")
+            return
+        
+        tl = trustlines[idx]
+        asset = tl.get('currency', '')
+        issuer = tl.get('issuer', '')
+        
+        result = self.backend.freeze_trustline(asset, issuer)
+        if result.get("success"):
+            print_green(f"✅ Trustline {asset} congelata!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_unfreeze(self):
+        """Scongela trustline (solo XRP)"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet non caricato")
+            return
+        
+        if self.backend.wallet._xrp_manager.crypto_type != "XRP":
+            print_red("❌ Operazione disponibile solo per XRP")
+            return
+        
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ Nessuna trustline trovata")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Seleziona trustline da scongelare:")
+        for i, tl in enumerate(trustlines, 1):
+            print(f"  {i}. {tl.get('currency', '???')} - {tl.get('issuer', 'N/A')}")
+        
+        choice = input("\n👉 Numero: ").strip()
+        if not choice.isdigit():
+            print_red("❌ Numero non valido")
+            return
+        
+        idx = int(choice) - 1
+        if idx < 0 or idx >= len(trustlines):
+            print_red("❌ Indice non valido")
+            return
+        
+        tl = trustlines[idx]
+        asset = tl.get('currency', '')
+        issuer = tl.get('issuer', '')
+        
+        result = self.backend.unfreeze_trustline(asset, issuer)
+        if result.get("success"):
+            print_green(f"Trustline {asset} scongelata!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_allow_trustor(self):
+        """Issuer: autorizza un trustor"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet non caricato")
+            return
+        
+        print("\nALLOW TRUSTOR (Issuer)")
+        print("   Nota: devi essere l'emittente del token!")
+        print("")
+        
+        asset = input("Asset code: ").strip()
+        if not asset:
+            print_red("❌ Asset richiesto")
+            return
+        
+        issuer = input("Issuer (il tuo indirizzo): ").strip()
+        if not issuer:
+            print_red("❌ Indirizzo issuer richiesto")
+            return
+        
+        trustor = input("Trustor address (indirizzo del detentore): ").strip()
+        if not trustor:
+            print_red("❌ Indirizzo trustor richiesto")
+            return
+        
+        result = self.backend.allow_trust_issuer(asset, issuer, trustor)
+        if result.get("success"):
+            print_green(f"Trustor autorizzato per {asset}!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_revoke_trustor(self):
+        """❌ Issuer: revoca autorizzazione"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet non caricato")
+            return
+        
+        print("\n❌ REVOKE TRUSTOR (Issuer)")
+        print("   Nota: su XRP la revoca diretta non è supportata,")
+        print("   il trustor deve rimuovere la trustline.")
+        print("   Su XLM la revoca è possibile.")
+        print("")
+        
+        asset = input("Asset code: ").strip()
+        if not asset:
+            print_red("❌ Asset richiesto")
+            return
+        
+        issuer = input("Issuer (il tuo indirizzo): ").strip()
+        if not issuer:
+            print_red("❌ Indirizzo issuer richiesto")
+            return
+        
+        trustor = input("Trustor address: ").strip()
+        if not trustor:
+            print_red("❌ Indirizzo trustor richiesto")
+            return
+        
+        result = self.backend.revoke_trust_issuer(asset, issuer, trustor)
+        if result.get("success"):
+            print_green(f"✅ Autorizzazione revocata per {asset}!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_set_issuer_flag(self):
+        """🏳️ Imposta/rimuove flag per diventare issuer"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet non caricato")
+            return
+        
+        manager = self.backend.wallet._xrp_manager
+        
+        print("\n🏳️ IMPOSTA FLAG ISSUER")
+        print("=" * 50)
+        
+        if manager.crypto_type == "XRP":
+            print("   Flag disponibili:")
+            print("   1. RequireAuth - Richiedi autorizzazione per trustline")
+            print("   2. RequireDest - Richiedi destination tag per pagamenti")
+            print("   3. DisallowXRP - Non permettere invio XRP al tuo account")
+            print("")
+            choice = input("   Scegli flag (1-3): ").strip()
+            
+            flag_map = {
+                "1": "RequireAuth",
+                "2": "RequireDest",
+                "3": "DisallowXRP"
+            }
+            
+            if choice not in flag_map:
+                print_red("❌ Scelta non valida")
+                return
+            
+            flag_name = flag_map[choice]
+        else:
+            print("   Flag disponibili:")
+            print("   1. auth_required - Richiedi autorizzazione per trustline")
+            print("   2. auth_revocable - Permetti revoca autorizzazione")
+            print("   3. auth_clawback_enabled - Permetti clawback")
+            print("")
+            choice = input("   Scegli flag (1-3): ").strip()
+            
+            flag_map = {
+                "1": "auth_required",
+                "2": "auth_revocable",
+                "3": "auth_clawback_enabled"
+            }
+            
+            if choice not in flag_map:
+                print_red("❌ Scelta non valida")
+                return
+            
+            flag_name = flag_map[choice]
+        
+        enable_str = input(f"   Attivare {flag_name}? (s/N): ").strip().lower()
+        enable = enable_str == 's'
+        
+        result = self.backend.set_issuer_flag(flag_name, enable)
+        if result.get("success"):
+            print_green(f"✅ Flag {flag_name} {'attivato' if enable else 'disattivato'}!")
+            if result.get('hash'):
+                print(f"   Hash: {result.get('hash', 'N/A')}")
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_get_issuer_flags(self):
+        """📊 Mostra stato flag issuer"""
+        if not self.backend.wallet._xrp_manager:
+            print_red("❌ Wallet non caricato")
+            return
+        
+        result = self.backend.get_issuer_flags()
+        if result.get("success"):
+            flags = result.get("flags", {})
+            
+            print_bold("\n📊 STATO FLAG ISSUER")
+            print("=" * 50)
+            for flag_name, is_enabled in flags.items():
+                status = "✅ ON" if is_enabled else "❌ OFF"
+                print(f"   {flag_name:<25} {status}")
+            print("=" * 50)
+        else:
+            print_red(f"❌ {result.get('message', 'Errore')}")
+
+    def _cmd_trustline_issuer_info(self):
+        """Mostra informazioni sull'issuer di una trustline o su un indirizzo specifico"""
+        result = self.backend.get_trustlines()
+        if not result.get("success") or not result.get("trustlines"):
+            print_red("❌ Nessuna trustline trovata")
+            return
+        
+        trustlines = result.get("trustlines")
+        print("\n📋 Seleziona trustline per vedere info issuer:")
+        for i, tl in enumerate(trustlines, 1):
+            asset = tl.get('currency', tl.get('asset_code', '???'))
+            issuer = tl.get('issuer', tl.get('asset_issuer', 'N/A'))
+            print(f"  {i}. {asset} - {issuer}")
+        
+        print("  0. Inserisci indirizzo manualmente")
+        choice = input("\n👉 Numero: ").strip()
+        
+        if choice == '0':
+            issuer_address = input("Indirizzo issuer: ").strip()
+            if not issuer_address:
+                return
+        elif choice.isdigit():
+            idx = int(choice) - 1
+            if idx < 0 or idx >= len(trustlines):
+                print_red("❌ Indice non valido")
+                return
+            issuer_address = trustlines[idx].get('issuer', trustlines[idx].get('asset_issuer', ''))
+        else:
+            print_red("❌ Scelta non valida")
+            return
+        
+        # Chiama il backend per le info issuer
+        info = self.backend.get_issuer_info(issuer_address)
+        if info.get("success"):
+            print_bold(f"\nℹ️ INFO ISSUER: {issuer_address}")
+            print("=" * 60)
+            print(f"   Balance XRP: {info.get('balance_xrp', 0):.6f}")
+            print(f"   Sequence:    {info.get('sequence', 'N/A')}")
+            print(f"   Flags:")
+            for flag, enabled in info.get("flags", {}).items():
+                print(f"      {flag:<20} {'✅ ON' if enabled else '❌ OFF'}")
+            print("=" * 60)
+        else:
+            print_red(f"❌ {info.get('message', 'Errore')}")
+
+    
+
     # ============================================================
     # TOKEN
     # ============================================================
     
-    def _cmd_send_token(self):
-        """Invia token"""
+    def _cmd_send(self):
+        """Invia pagamento XRP/XLM con memo e destination tag"""
         to_addr = input("Indirizzo destinatario: ").strip()
         if not to_addr:
+            print_red("❌ Indirizzo destinatario obbligatorio")
             return
-        token = input("Nome token (es. Arg0): ").strip()
-        if not token:
-            return
+
         try:
             amount = float(input("Ammontare: ").strip())
+            if amount <= 0:
+                print_red("❌ L'ammontare deve essere maggiore di zero")
+                return
         except ValueError:
-            print_red("❌ Ammontare non valido")
+            print_red("❌ Ammontare non valido (usa il punto come separatore decimale)")
             return
-        issuer = input("Issuer (opzionale): ").strip() or None
+
+        memo = input("Memo (opzionale): ").strip()
         
-        dest_tag_input = input("Destination Tag (opzionale, numero): ").strip()
-        dest_tag = int(dest_tag_input) if dest_tag_input else None
-        
-        result = self.backend.send_token(to_addr, token, amount, issuer, dest_tag)
+        # ✅ NUOVO: Chiedi Destination Tag (solo per XRP)
+        destination_tag = None
+        if self.backend.wallet._xrp_manager.crypto_type == "XRP":
+            tag_input = input("Destination Tag (opzionale, numero): ").strip()
+            if tag_input:
+                try:
+                    destination_tag = int(tag_input)
+                except:
+                    print_red("❌ Destination Tag non valido (deve essere un numero intero)")
+                    return
+
+        result = self.backend.send_payment(to_addr, amount, memo, encrypt_memo=False, destination_tag=destination_tag)
+
         if result.get("success"):
-            print_green(f"✅ {amount} {token} inviati!")
+            print_green(f"✅ Pagamento inviato!")
             print(f"   Hash: {result.get('tx_hash', 'N/A')}")
+            if result.get("tx_hash"):
+                network = self.backend.wallet._xrp_manager.network
+                if network == "mainnet":
+                    explorer = f"https://xrpscan.com/tx/{result['tx_hash']}"
+                else:
+                    explorer = f"https://testnet.xrpl.org/transactions/{result['tx_hash']}"
+                print(f"   🔗 {explorer}")
         else:
-            print_red(f"❌ {result.get('message', 'Errore')}")
+            print_red(f"❌ {result.get('message', 'Errore sconosciuto')}")
     
     # ============================================================
     # RETICULUM

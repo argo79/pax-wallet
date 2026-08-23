@@ -341,49 +341,64 @@ class GatewayServerHandler:
             if not message:
                 print("⚠️ Pacchetto vuoto ricevuto")
                 return
-            
-            # 🔥 SE packet è None, significa che viene da Resource
+
+            # Se packet è None, significa che viene da Resource
             is_from_resource = (packet is None)
-            
-            # 🔥 PRIMA PROVA A DECODIFICARE COME JSON
-            data = None
+
+            # Gestisci sia str che bytes
+            if isinstance(message, bytes):
+                message_str = message.decode('utf-8', errors='ignore')
+            elif isinstance(message, str):
+                message_str = message
+            else:
+                print(f"⚠️ Tipo messaggio non supportato: {type(message)}")
+                return
+
+            # Parsa JSON
             try:
-                data = json.loads(message.decode())
+                data = json.loads(message_str)
             except (json.JSONDecodeError, UnicodeDecodeError):
                 print("📥 Pacchetto non JSON, ignoro")
                 return
-            
+
             if not isinstance(data, dict):
                 print(f"⚠️ Pacchetto non è un dict: {type(data)}")
                 return
-            
+
             print(f"📥 Pacchetto ricevuto: {data.get('type', 'unknown')}")
-            
-            # 🔥 GESTISCI RICHIESTE INFO
+
+            # ============================================================
+            # GESTIONE INFO REQUEST
+            # ============================================================
             if data.get("type") == "info_request":
                 if not self.metrics:
                     print("⚠️ Metrics non disponibile, ignoro richiesta info")
                     return
-                
+
                 try:
-                    response = self.metrics.process_info_request(data, link=self.latest_link)
-                    
+                    response = self.metrics.process_info_request(data)
+
                     if response:
                         response_bytes = response.encode()
-                        
+
+                        link_to_use = self.latest_link
+                        if packet and hasattr(packet, 'link') and packet.link:
+                            link_to_use = packet.link
+
+                        # Usa SEMPRE Resource per info_request? No, Packet va bene se piccolo
                         if len(response_bytes) > 450:
-                            print(f"📤 Risposta grande ({len(response_bytes)} bytes), uso Resource...")
-                            self._send_response_as_resource(self.latest_link, response_bytes)
+                            self._send_response_as_resource(link_to_use, response_bytes)
+                            print(f"📤 Risposta info inviata via Resource ({len(response_bytes)} bytes)")
                         else:
-                            Packet(self.latest_link, response_bytes).send()
-                            print(f"📤 Risposta info inviata ({len(response_bytes)} bytes)")
-                        
+                            Packet(link_to_use, response_bytes).send()
+                            print(f"📤 Risposta info inviata via Packet ({len(response_bytes)} bytes)")
+
                         if not is_from_resource:
                             try:
-                                time.sleep(0.1)
+                                time.sleep(1.0)
                                 if packet and packet.link and packet.link.is_established():
                                     packet.link.teardown()
-                                    print("🔗 Link chiuso dopo risposta")
+                                    print("🔗 Link chiuso dopo risposta info")
                             except:
                                 pass
                     else:
@@ -393,18 +408,19 @@ class GatewayServerHandler:
                     import traceback
                     traceback.print_exc()
                 return
-            
-            # 🔥 GESTISCI RICHIESTE LEDGER RELAY
+
+            # ============================================================
+            # GESTIONE LEDGER RELAY
+            # ============================================================
             if data.get("type") == "ledger_relay":
                 if not self.metrics:
                     print("⚠️ Metrics non disponibile, ignoro richiesta ledger_relay")
                     return
-                
+
                 operation = data.get("operation")
                 payload = data.get("payload", {})
-                
                 print(f"📥 Richiesta ledger_relay: {operation}")
-                
+
                 if operation == "get_balance":
                     result = self._handle_get_balance(payload)
                 elif operation == "get_history":
@@ -415,13 +431,38 @@ class GatewayServerHandler:
                     result = self._handle_get_account_info(payload)
                 elif operation == "get_ledger_info":
                     result = self._handle_get_ledger_info(payload)
+                elif operation == "get_trustlines":
+                    result = self._handle_get_trustlines(payload)
+                elif operation == "set_no_ripple":
+                    result = self._handle_set_no_ripple(payload)
+                elif operation == "clear_no_ripple":
+                    result = self._handle_clear_no_ripple(payload)
+                elif operation == "freeze_trustline":
+                    result = self._handle_freeze_trustline(payload)
+                elif operation == "unfreeze_trustline":
+                    result = self._handle_unfreeze_trustline(payload)
+                elif operation == "authorize_trustline":
+                    result = self._handle_authorize_trustline(payload)
+                elif operation == "unauthorize_trustline":
+                    result = self._handle_unauthorize_trustline(payload)
+                elif operation == "modify_trustline_limit":
+                    result = self._handle_modify_trustline_limit(payload)
+                elif operation == "check_trustline_status":
+                    result = self._handle_check_trustline_status(payload)
+                elif operation == "allow_trust_issuer":
+                    result = self._handle_allow_trust_issuer(payload)
+                elif operation == "revoke_trust_issuer":
+                    result = self._handle_revoke_trust_issuer(payload)
+                elif operation == "set_issuer_flag":
+                    result = self._handle_set_issuer_flag(payload)
+                elif operation == "get_issuer_flags":
+                    result = self._handle_get_issuer_flags(payload)
                 else:
                     result = {"error": f"Operazione non supportata: {operation}"}
-                
-                # 🔥 COSTRUISCI RISPOSTA
+
                 use_tor = self.metrics._use_tor if hasattr(self.metrics, '_use_tor') else False
                 tor_reachable = self.metrics._tor_reachable if hasattr(self.metrics, '_tor_reachable') else False
-                
+
                 if result.get("error"):
                     response_data = {
                         "type": "ledger_relay_response",
@@ -442,69 +483,58 @@ class GatewayServerHandler:
                         "tor_enabled": use_tor,
                         "tor_reachable": tor_reachable
                     }
-                
+
                 response_bytes = json.dumps(response_data).encode()
-                
-                # 🔥 USA IL LINK CORRETTO
+
                 link_to_use = self.latest_link
                 if packet and hasattr(packet, 'link') and packet.link:
                     link_to_use = packet.link
-                
-                # 🔥 SE TROPPO GRANDE PER MTU 500, USA RESOURCE
-                if len(response_bytes) > 450:
-                    print(f"📤 Risposta ledger grande ({len(response_bytes)} bytes), uso Resource...")
-                    self._send_response_as_resource(link_to_use, response_bytes)
-                else:
-                    Packet(link_to_use, response_bytes).send()
-                    print(f"📤 Risposta ledger inviata ({len(response_bytes)} bytes)")
-                
+
+                # 🔥 IMPORTANTE: per ledger_relay usa SEMPRE Resource,
+                # perché il client si è dimostrato più affidabile nella ricezione Resource.
+                self._send_response_as_resource(link_to_use, response_bytes)
+                print(f"📤 Risposta ledger inviata via Resource ({len(response_bytes)} bytes)")
+
                 if not is_from_resource:
                     try:
-                        time.sleep(0.1)
+                        time.sleep(1.0)
                         if packet and packet.link and packet.link.is_established():
                             packet.link.teardown()
                             print("🔗 Link chiuso dopo risposta ledger")
                     except:
                         pass
                 return
-            
+
             print(f"📥 Tipo pacchetto sconosciuto: {data.get('type')}")
-                
+
         except Exception as e:
             print(f"⚠️ Errore critico elaborazione pacchetto: {e}")
             import traceback
             traceback.print_exc()
         finally:
-            # 🔥 NON CHIUDERE IL LINK SE VIENE DA RESOURCE
-            if not is_from_resource:
-                if packet and hasattr(packet, 'link') and packet.link:
-                    try:
-                        if packet.link.is_established():
-                            packet.link.teardown()
-                            print("🔗 Link chiuso (cleanup finale)")
-                    except:
-                        pass
+            # NIENTE TEARDOWN QUI: gestita esplicitamente nei rami sopra
+            pass
     
     def _send_response_as_resource(self, link, data: bytes):
         """Invia dati grandi come Resource usando un file temporaneo"""
         import tempfile
-        
+
         try:
             with tempfile.NamedTemporaryFile(mode='wb', suffix='.json', delete=False) as tmp:
                 tmp.write(data)
                 tmp_path = tmp.name
-            
+
             file_obj = open(tmp_path, 'rb')
-            
+
             resource = RNS.Resource(
                 file_obj,
                 link,
                 callback=lambda r: self._resource_sent_callback(r, tmp_path)
             )
             resource.data_size = len(data)
-            
+
             print(f"📤 Resource in invio ({len(data)} bytes, file: {tmp_path})")
-            
+
         except Exception as e:
             print(f"⚠️ Errore invio resource: {e}")
             import traceback
@@ -523,33 +553,6 @@ class GatewayServerHandler:
             print("✅ Resource inviato con successo")
         else:
             print(f"❌ Invio resource fallito: {resource.status}")
-    
-    def _handle_submit_transaction(self, payload: Dict) -> Dict:
-        tx_blob = payload.get("tx_blob")
-        network = payload.get("network", "mainnet")
-        
-        if not tx_blob:
-            return {"error": "tx_blob mancante"}
-        
-        try:
-            from xrpl.transaction import submit_and_wait
-            from xrpl.clients import JsonRpcClient
-            
-            urls = {
-                "mainnet": "https://s1.ripple.com:51234/",
-                "testnet": "https://s.altnet.rippletest.net:51234/"
-            }
-            client = JsonRpcClient(urls.get(network, urls["mainnet"]))
-            
-            response = submit_and_wait(tx_blob, client)
-            
-            return {
-                "hash": response.result.get("hash", "unknown"),
-                "result_code": response.result.get('meta', {}).get('TransactionResult', 'unknown'),
-                "ledger": response.result.get("ledger_index")
-            }
-        except Exception as e:
-            return {"error": str(e)}
 
     def _handle_get_ledger_info(self, payload: Dict) -> Dict:
         try:
@@ -625,38 +628,213 @@ class GatewayServerHandler:
             return {"error": str(e)}
     
     def _handle_get_account_info(self, payload: Dict) -> Dict:
-        try:
-            from xrpl.clients import JsonRpcClient
-            from xrpl.models.requests import AccountInfo
-            
-            address = payload.get("address")
-            network = payload.get("network", "mainnet")
-            
-            if not address:
-                return {"error": "Indirizzo mancante"}
-            
-            urls = {
-                "mainnet": "https://s1.ripple.com:51234/",
-                "testnet": "https://s.altnet.rippletest.net:51234/"
-            }
-            client = JsonRpcClient(urls.get(network, urls["mainnet"]))
-            
-            request = AccountInfo(account=address, ledger_index="validated")
-            response = client.request(request)
-            
-            account_data = response.result.get("account_data", {})
-            sequence = account_data.get("Sequence", 0)
-            balance = account_data.get("Balance", 0)
-            ledger_index = response.result.get("ledger_index", 0)
-            
-            return {
-                "sequence": sequence,
-                "balance": balance,
-                "address": address,
-                "ledger_index": ledger_index
-            }
-        except Exception as e:
-            return {"error": str(e)}
+        """
+        Interroga il ledger XRP e restituisce TUTTE le info normalizzate
+        dell'account richiesto.
+        """
+        address = payload.get("address", "")
+        crypto = payload.get("crypto", "XRP").upper()
+        network = payload.get("network", "mainnet")
+
+        if crypto == "XRP":
+            try:
+                from xrpl.clients import JsonRpcClient
+                from xrpl.models.requests import AccountInfo, AccountObjects, AccountLines
+
+                # Determina il nodo
+                if network == "testnet":
+                    node = "https://s.altnet.rippletest.net:51234/"
+                elif network == "devnet":
+                    node = "https://s.devnet.rippletest.net:51234/"
+                else:
+                    node = "https://s1.ripple.com:51234/"
+
+                client = JsonRpcClient(node)
+
+                # 1) INFO BASE ACCOUNT
+                req = AccountInfo(account=address, ledger_index="validated")
+                response = client.request(req)
+
+                if not response.is_successful():
+                    return {
+                        "success": False,
+                        "error": f"Errore AccountInfo: {response.status}"
+                    }
+
+                acct = response.result.get("account_data", {})
+
+                # Saldo in XRP
+                try:
+                    balance_drops = int(acct.get("Balance", "0"))
+                    balance_xrp = balance_drops / 1_000_000.0
+                except:
+                    balance_xrp = 0.0
+
+                # Dominio decodificato
+                domain_hex = acct.get("Domain", "")
+                domain = ""
+                if domain_hex:
+                    try:
+                        domain = bytes.fromhex(domain_hex).decode("ascii", errors="ignore").strip()
+                    except:
+                        domain = domain_hex
+
+                # Email hash decodificato
+                email_hash = acct.get("EmailHash", "")
+                if email_hash:
+                    try:
+                        email_hash = bytes.fromhex(email_hash).decode("ascii", errors="ignore").strip()
+                    except:
+                        pass
+
+                account_info = {
+                    "address": address,
+                    "balance": balance_xrp,
+                    "domain": domain,
+                    "email_hash": email_hash,
+                    "message_key": acct.get("MessageKey", ""),
+                    "sequence": int(acct.get("Sequence", 0)),
+                    "flags": int(acct.get("Flags", 0)),
+                    "owner_count": int(acct.get("OwnerCount", 0)),
+                    "previous_txn_id": acct.get("PreviousTxnID", ""),
+                    "previous_txn_lgr_seq": int(acct.get("PreviousTxnLgrSeq", 0)),
+                    "regular_key": acct.get("RegularKey", ""),
+                    "tick_size": acct.get("TickSize", ""),
+                    "transfer_rate": acct.get("TransferRate", ""),
+                    "network": network,
+                    "crypto": crypto,
+                }
+
+                # 2) OGGETTI / NFT
+                try:
+                    obj_req = AccountObjects(account=address, ledger_index="validated", limit=100)
+                    obj_resp = client.request(obj_req)
+                    if obj_resp.is_successful():
+                        objects = obj_resp.result.get("account_objects", [])
+                        type_counts = {}
+                        nft_count = 0
+                        nft_ids = []
+                        nft_uris = []
+
+                        print("DEBUG_NFT_OBJECTS:", json.dumps(objects, indent=2, default=str))
+
+                        for obj in objects:
+                            t = obj.get("LedgerEntryType", "Unknown")
+                            type_counts[t] = type_counts.get(t, 0) + 1
+
+                            if t == "NFTokenPage":
+                                for token_entry in obj.get("NFTokens", []):
+                                    nft = token_entry.get("NFToken", {})
+
+                                    nft_count += 1
+
+                                    nft_id = nft.get("NFTokenID", "")
+                                    if nft_id:
+                                        nft_ids.append(nft_id)
+
+                                    uri_hex = nft.get("URI", "")
+                                    if uri_hex:
+                                        try:
+                                            uri = bytes.fromhex(uri_hex).decode("utf-8", errors="ignore").strip()
+                                        except Exception:
+                                            uri = uri_hex
+                                        if uri:
+                                            nft_uris.append(uri)
+
+                        account_info["object_counts"] = type_counts
+                        account_info["total_objects"] = len(objects)
+                        account_info["nft_count"] = nft_count
+                        account_info["nft_ids"] = nft_ids
+                        account_info["nft_uris"] = nft_uris
+                    else:
+                        account_info["object_counts"] = {}
+                        account_info["total_objects"] = 0
+                        account_info["nft_count"] = 0
+                except:
+                    account_info["object_counts"] = {}
+                    account_info["total_objects"] = 0
+                    account_info["nft_count"] = 0
+
+                # 3) TRUSTLINES
+                try:
+                    lines_req = AccountLines(account=address, ledger_index="validated")
+                    lines_resp = client.request(lines_req)
+                    if lines_resp.is_successful():
+                        lines = lines_resp.result.get("lines", [])
+                        trustlines = []
+                        for line in lines[:10]:
+                            currency_raw = line.get("currency", "")
+                            # decodifica currency hex
+                            currency = currency_raw
+                            if currency_raw and len(currency_raw) > 3:
+                                try:
+                                    b = bytes.fromhex(currency_raw)
+                                    while b and b[-1] == 0:
+                                        b = b[:-1]
+                                    decoded = b.decode("utf-8", errors="ignore").strip()
+                                    if decoded and all(32 <= ord(c) <= 126 for c in decoded):
+                                        currency = decoded
+                                except:
+                                    pass
+                            trustlines.append({
+                                "currency": currency,
+                                "issuer": line.get("account", ""),
+                                "balance": line.get("balance", "0"),
+                                "limit": line.get("limit", "0"),
+                            })
+                        account_info["trustlines"] = trustlines
+                    else:
+                        account_info["trustlines"] = []
+                except:
+                    account_info["trustlines"] = []
+
+                return account_info
+
+            except Exception as e:
+                return {
+                    "success": False,
+                    "error": f"Errore get_account_info XRP: {e}"
+                }
+
+        elif crypto == "XLM":
+            try:
+                from stellar_sdk import Server
+
+                server_url = "https://horizon.stellar.org" if network == "mainnet" else "https://horizon-testnet.stellar.org"
+                server = Server(server_url)
+                acct = server.accounts().account_id(address).call()
+
+                balances = acct.get("balances", [{}])
+                native_balance = 0.0
+                for b in balances:
+                    if b.get("asset_type") == "native":
+                        native_balance = float(b.get("balance", 0))
+                        break
+
+                return {
+                    "address": address,
+                    "balance": native_balance,
+                    "sequence": acct.get("sequence", 0),
+                    "domain": acct.get("home_domain", ""),
+                    "signers_count": len(acct.get("signers", [])),
+                    "subentry_count": acct.get("subentry_count", 0),
+                    "last_modified_time": acct.get("last_modified_time", ""),
+                    "network": network,
+                    "crypto": "XLM",
+                    "object_counts": {},
+                    "nft_count": 0,
+                    "trustlines": [],
+                }
+            except Exception as e:
+                return {
+                    "success": False,
+                    "error": f"Errore get_account_info XLM: {e}"
+                }
+
+        return {
+            "success": False,
+            "error": f"Crypto non supportata: {crypto}"
+        }
 
     def _handle_get_history(self, payload: Dict) -> Dict:
         address = payload.get("address")
@@ -773,6 +951,238 @@ class GatewayServerHandler:
             
         except Exception as e:
             return {"error": str(e)}
+
+    def _handle_get_trustlines(self, payload: Dict) -> Dict:
+        address = payload.get("address")
+        crypto = payload.get("crypto", "XRP")
+        network = payload.get("network", "mainnet")
+        
+        if not address:
+            return {"error": "Indirizzo mancante"}
+        
+        try:
+            if crypto == "XRP":
+                from xrpl.models.requests import AccountLines
+                from xrpl.clients import JsonRpcClient
+                
+                urls = {
+                    "mainnet": "https://s1.ripple.com:51234/",
+                    "testnet": "https://s.altnet.rippletest.net:51234/",
+                    "devnet": "https://s.devnet.rippletest.net:51234/"
+                }
+                client = JsonRpcClient(urls.get(network, urls["mainnet"]))
+                request = AccountLines(account=address, limit=200)
+                response = client.request(request)
+                lines = response.result.get("lines", [])
+                
+                return {
+                    "trustlines": lines,
+                    "count": len(lines)
+                }
+            
+            elif crypto == "XLM":
+                try:
+                    from stellar_sdk import Server
+                    
+                    if network == "mainnet":
+                        server = Server("https://horizon.stellar.org")
+                    else:
+                        server = Server("https://horizon-testnet.stellar.org")
+                    
+                    account = server.accounts().account_id(address).call()
+                    trustlines = []
+                    for balance in account.get('balances', []):
+                        if balance['asset_type'] != 'native':
+                            trustlines.append({
+                                "asset_code": balance.get('asset_code', ''),
+                                "asset_issuer": balance.get('asset_issuer', ''),
+                                "balance": float(balance.get('balance', 0)),
+                                "limit": float(balance.get('limit', 0)),
+                                "is_active": True,
+                                "network": "Stellar"
+                            })
+                    
+                    return {
+                        "trustlines": trustlines,
+                        "count": len(trustlines)
+                    }
+                except ImportError:
+                    return {"error": "Stellar SDK non disponibile"}
+            
+            return {"error": f"Crypto non supportata: {crypto}"}
+        
+        except Exception as e:
+            return {"error": str(e)}
+    
+    def _handle_submit_transaction(self, payload: Dict) -> Dict:
+        tx_blob = payload.get("tx_blob")
+        network = payload.get("network", "mainnet")
+
+        if not tx_blob:
+            return {"error": "tx_blob mancante"}
+
+        try:
+            from xrpl.models.requests import SubmitOnly
+            from xrpl.models.response import ResponseStatus
+            from xrpl.clients import JsonRpcClient
+
+            urls = {
+                "mainnet": "https://s1.ripple.com:51234/",
+                "testnet": "https://s.altnet.rippletest.net:51234/",
+                "devnet": "https://s.devnet.rippletest.net:51234/"
+            }
+            client = JsonRpcClient(urls.get(network, urls["mainnet"]))
+
+            submit_request = SubmitOnly(tx_blob=tx_blob)
+            response = client.request(submit_request)
+
+            if response.status != ResponseStatus.SUCCESS:
+                return {"error": str(response.result)}
+
+            # ✅ L'hash è DENTRO tx_json, non al livello radice
+            tx_json = response.result.get("tx_json", {})
+            tx_hash = tx_json.get("hash", "unknown")
+            result_code = response.result.get(
+                "engine_result",
+                response.result.get("meta", {}).get("TransactionResult", "unknown")
+            )
+            ledger_index = response.result.get("ledger_index", 0)
+
+            print(f"✅ Transazione inviata! Hash: {tx_hash}")
+            return {
+                "hash": tx_hash,
+                "result_code": result_code,
+                "ledger": ledger_index
+            }
+        except Exception as e:
+            return {"error": str(e)}
+    
+    def _handle_set_no_ripple(self, payload: Dict) -> Dict:
+        """Il client deve firmare localmente e inviare il blob"""
+        return self._handle_trustline_with_local_sign(payload, "set_no_ripple")
+    
+    def _handle_clear_no_ripple(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "clear_no_ripple")
+    
+    def _handle_freeze_trustline(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "freeze_trustline")
+    
+    def _handle_unfreeze_trustline(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "unfreeze_trustline")
+    
+    def _handle_authorize_trustline(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "authorize_trustline")
+    
+    def _handle_unauthorize_trustline(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "unauthorize_trustline")
+    
+    def _handle_modify_trustline_limit(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "modify_trustline_limit")
+    
+    def _handle_check_trustline_status(self, payload: Dict) -> Dict:
+        address = payload.get("address")
+        asset = payload.get("asset")
+        issuer = payload.get("issuer")
+        network = payload.get("network", "mainnet")
+        
+        if not address or not asset:
+            return {"error": "Parametri mancanti"}
+        
+        try:
+            from xrpl.models.requests import AccountLines
+            from xrpl.clients import JsonRpcClient
+            
+            urls = {
+                "mainnet": "https://s1.ripple.com:51234/",
+                "testnet": "https://s.altnet.rippletest.net:51234/",
+                "devnet": "https://s.devnet.rippletest.net:51234/"
+            }
+            client = JsonRpcClient(urls.get(network, urls["mainnet"]))
+            request = AccountLines(account=address, limit=200)
+            response = client.request(request)
+            lines = response.result.get("lines", [])
+            
+            for line in lines:
+                if line.get("currency") == asset and (issuer is None or line.get("account") == issuer):
+                    return {
+                        "found": True,
+                        "asset": asset,
+                        "issuer": line.get("account"),
+                        "balance": float(line.get("balance", 0)),
+                        "limit": float(line.get("limit", 0)),
+                        "limit_peer": float(line.get("limit_peer", 0)),
+                        "authorized": line.get("authorized", False),
+                        "peer_authorized": line.get("peer_authorized", False),
+                        "no_ripple": line.get("no_ripple", False),
+                        "freeze": line.get("freeze", False)
+                    }
+            
+            return {"found": False, "error": "Trustline non trovata"}
+        
+        except Exception as e:
+            return {"error": str(e)}
+    
+    def _handle_allow_trust_issuer(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "allow_trust_issuer")
+    
+    def _handle_revoke_trust_issuer(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "revoke_trust_issuer")
+    
+    def _handle_set_issuer_flag(self, payload: Dict) -> Dict:
+        return self._handle_trustline_with_local_sign(payload, "set_issuer_flag")
+    
+    def _handle_get_issuer_flags(self, payload: Dict) -> Dict:
+        address = payload.get("address")
+        network = payload.get("network", "mainnet")
+        
+        if not address:
+            return {"error": "Indirizzo mancante"}
+        
+        try:
+            from xrpl.models.requests import AccountInfo
+            from xrpl.clients import JsonRpcClient
+            
+            urls = {
+                "mainnet": "https://s1.ripple.com:51234/",
+                "testnet": "https://s.altnet.rippletest.net:51234/",
+                "devnet": "https://s.devnet.rippletest.net:51234/"
+            }
+            client = JsonRpcClient(urls.get(network, urls["mainnet"]))
+            request = AccountInfo(account=address, ledger_index="validated")
+            response = client.request(request)
+            account_data = response.result.get("account_data", {})
+            flags = account_data.get("Flags", 0)
+            
+            return {
+                "flags_raw": flags,
+                "RequireAuth": bool(flags & 0x00010000),
+                "RequireDest": bool(flags & 0x00020000),
+                "DisallowXRP": bool(flags & 0x00080000),
+                "GlobalFreeze": bool(flags & 0x00400000),
+                "NoFreeze": bool(flags & 0x00200000)
+            }
+        
+        except Exception as e:
+            return {"error": str(e)}
+    
+    def _handle_trustline_with_local_sign(self, payload: Dict, operation: str) -> Dict:
+        """
+        Per operazioni trustline che richiedono firma:
+        Il client DEVE firmare localmente e inviare il tx_blob
+        """
+        tx_blob = payload.get("tx_blob")
+        network = payload.get("network", "mainnet")
+        
+        if not tx_blob:
+            return {
+                "error": f"Operazione {operation} richiede firma locale. Inviare tx_blob firmato."
+            }
+        
+        # Se abbiamo il tx_blob, usiamo submit_transaction
+        return self._handle_submit_transaction({
+            "tx_blob": tx_blob,
+            "network": network
+        })
 
 
 class ReticulumManager:
@@ -1061,15 +1471,19 @@ class ReticulumManager:
             if not message:
                 return
             
-            # 🔥 VERIFICA SE È UN PACCHETTO VIA LINK
             if hasattr(packet, 'link') and packet.link is not None:
-                # I pacchetti via link sono gestiti da GatewayServerHandler
                 print("📥 Pacchetto via link (gestito da GatewayServerHandler)")
                 return
             
-            # 🔥 PACCHETTI SENZA LINK (annunci, broadcast)
             try:
-                data = json.loads(message.decode())
+                if isinstance(message, bytes):
+                    message_str = message.decode('utf-8', errors='ignore')
+                elif isinstance(message, str):
+                    message_str = message
+                else:
+                    return
+                
+                data = json.loads(message_str)
                 if isinstance(data, dict):
                     print(f"📥 Pacchetto senza link: {data.get('type', 'unknown')}")
             except:

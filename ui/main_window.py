@@ -1,5 +1,5 @@
 """
-PAX Wallet - Main Window
+PAX Wallet - Main Window (COMPLETE MULTI-LANGUAGE SUPPORT)
 LOGICA: IDENTICA ALLA CLI - NESSUNA richiesta automatica!
 L'utente decide cosa fare, cliccando sui pulsanti.
 TUTTE le chiamate al backend usano gli STESSI metodi della CLI.
@@ -19,6 +19,10 @@ from .base_view import ListViewWithDetail
 from .history_view import HistoryView
 from .reticulum_view import ReticulumView
 from .address_book_view import AddressBookView
+from .trustline_view import TrustlineView
+from .send_token_view import SendTokenView
+from .settings_view import SettingsView
+from .translations import get_translation, get_available_languages, TRANSLATIONS
 
 # ============================================================
 # MAIN WINDOW
@@ -32,13 +36,17 @@ class MainWindow(QMainWindow):
         
         self.backend = None
         self._password = None
+        self.unlock_widget = None
         
+        # Carica le impostazioni PRIMA di definire la lingua
         self.settings = QSettings("HOPE", "PAX Wallet")
+        # Leggi la lingua salvata (default: inglese)
+        self.language = self.settings.value("language", "en")
         
         self.show_unlock()
     
     def show_unlock(self):
-        self.unlock_widget = UnlockWidget(self)
+        self.unlock_widget = UnlockWidget(self, language=self.language)
         self.setCentralWidget(self.unlock_widget)
         self.unlock_widget.unlock_signal.connect(self.on_unlocked)
     
@@ -46,6 +54,9 @@ class MainWindow(QMainWindow):
         self.backend = backend
         self._password = password
         self.setup_main_ui()
+        
+        saved_language = self.settings.value("language", "en")
+        self.apply_language(saved_language)
     
     def setup_main_ui(self):
         central = QWidget()
@@ -63,22 +74,30 @@ class MainWindow(QMainWindow):
         
         self.dashboard_view = DashboardView(self)
         self.send_view = SendView(self)
+        self.send_token_view = SendTokenView(self)
         self.history_view = HistoryView(self)
+        self.trustline_view = TrustlineView(self)
         self.wallet_view = WalletView(self)
         self.reticulum_view = ReticulumView(self)
         self.address_book_view = AddressBookView(self)
         self.settings_view = SettingsView(self)
         
-        self.content_stack.addWidget(self.dashboard_view)
-        self.content_stack.addWidget(self.send_view)
-        self.content_stack.addWidget(self.history_view)
-        self.content_stack.addWidget(self.wallet_view)
-        self.content_stack.addWidget(self.reticulum_view)
-        self.content_stack.addWidget(self.address_book_view)
-        self.content_stack.addWidget(self.settings_view)
+        self.content_stack.addWidget(self.dashboard_view)      # 0
+        self.content_stack.addWidget(self.send_view)           # 1
+        self.content_stack.addWidget(self.send_token_view)     # 2
+        self.content_stack.addWidget(self.history_view)        # 3
+        self.content_stack.addWidget(self.trustline_view)      # 4
+        self.content_stack.addWidget(self.wallet_view)         # 5
+        self.content_stack.addWidget(self.reticulum_view)      # 6
+        self.content_stack.addWidget(self.address_book_view)   # 7
+        self.content_stack.addWidget(self.settings_view)       # 8
         
         self.content_stack.setCurrentIndex(0)
         self.highlight_sidebar(0)
+        
+        if self.unlock_widget:
+            self.unlock_widget.deleteLater()
+            self.unlock_widget = None
     
     def create_sidebar(self):
         sidebar = QWidget()
@@ -95,7 +114,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(logo)
         layout.addSpacing(20)
         
-        self.wallet_name_label = QLabel("Nessun wallet")
+        self.wallet_name_label = QLabel(get_translation(self.language, "no_wallet"))
         self.wallet_name_label.setObjectName("wallet_name")
         self.balance_label = QLabel("--.--")
         self.balance_label.setObjectName("balance")
@@ -108,22 +127,24 @@ class MainWindow(QMainWindow):
         layout.addWidget(wallet_info)
         layout.addSpacing(20)
         
-        nav_items = [
-            ("◈ Dashboard", 0),
-            ("◈ Invia", 1),
-            ("◈ Storico", 2),
-            ("◈ Wallet", 3),
-            ("◈ Reticulum", 4),
-            ("◈ Rubrica", 5),
-            ("◈ Impostazioni", 6),
+        nav_keys = [
+            "dashboard",
+            "send",
+            "send_token",
+            "history",
+            "trustline",
+            "wallet",
+            "reticulum",
+            "address_book",
+            "settings",
         ]
         
         self.nav_buttons = []
-        for text, index in nav_items:
-            btn = QPushButton(text)
+        for i, key in enumerate(nav_keys):
+            btn = QPushButton(get_translation(self.language, key))
             btn.setObjectName("nav_button")
             btn.setCheckable(True)
-            btn.clicked.connect(lambda checked, i=index: self.switch_view(i))
+            btn.clicked.connect(lambda checked, idx=i: self.switch_view(idx))
             layout.addWidget(btn)
             self.nav_buttons.append(btn)
         
@@ -144,32 +165,98 @@ class MainWindow(QMainWindow):
         for i, btn in enumerate(self.nav_buttons):
             btn.setChecked(i == index)
     
+    def change_language(self, language: str):
+        self.language = language
+        self.settings.setValue("language", language)
+        self.apply_language(language)
+    
+    def apply_language(self, language: str):
+        self.language = language
+        
+        nav_keys = [
+            "dashboard",
+            "send",
+            "send_token",
+            "history",
+            "trustline",
+            "wallet",
+            "reticulum",
+            "address_book",
+            "settings",
+        ]
+        
+        for i, key in enumerate(nav_keys):
+            if i < len(self.nav_buttons):
+                self.nav_buttons[i].setText(get_translation(language, key))
+        
+        if hasattr(self, 'wallet_name_label'):
+            try:
+                active = self.backend.get_active_wallet() if self.backend else None
+                if active and active.get("name"):
+                    self.wallet_name_label.setText(f"{active['name']} ({active['network'].upper()})")
+                else:
+                    self.wallet_name_label.setText(get_translation(language, "no_wallet"))
+            except:
+                self.wallet_name_label.setText(get_translation(language, "no_wallet"))
+        
+        views = [
+            'dashboard_view', 'send_view', 'send_token_view', 'history_view',
+            'trustline_view', 'wallet_view', 'reticulum_view', 
+            'address_book_view', 'settings_view'
+        ]
+        for view_name in views:
+            if hasattr(self, view_name):
+                view = getattr(self, view_name)
+                if view and hasattr(view, 'update_language'):
+                    view.update_language(language)
+        
+        if hasattr(self, 'unlock_widget') and self.unlock_widget is not None:
+            try:
+                self.unlock_widget.update_language(language)
+            except RuntimeError:
+                self.unlock_widget = None
+    
     def reset_all_views(self):
+        lang = self.language
         if hasattr(self, 'dashboard_view'):
-            self.dashboard_view.balance_label.setText("--.-- XRP")
+            self.dashboard_view.balance_label.setText(f"--.-- {self.get_crypto() if self.backend else 'XRP'}")
             self.dashboard_view.address_label.setText("")
             self.dashboard_view.tx_list.clear()
-            self.dashboard_view.tx_list.addItem("Premi 'AGGIORNA' per caricare")
+            self.dashboard_view.tx_list.addItem(get_translation(lang, "click_refresh_to_load"))
+        
+        if hasattr(self, 'send_token_view'):
+            self.send_token_view.address_input.clear()
+            self.send_token_view.token_input.clear()
+            self.send_token_view.amount_input.clear()
+            self.send_token_view.issuer_input.clear()
+            self.send_token_view.dest_tag_input.clear()
+            self.send_token_view.status_label.setText("")
         
         if hasattr(self, 'history_view'):
             self.history_view.tx_list.clear()
             self.history_view.transactions = []
             self.history_view.filtered_transactions = []
-            self.history_view.tx_list.addItem("📭 Clicca 'AGGIORNA' per caricare lo storico")
+            self.history_view.tx_list.addItem(get_translation(lang, "click_refresh_to_load_history"))
             self.history_view.clear_detail()
             self.history_view.count_label.setText("")
-            self.history_view.status_label.setText("Pronto")
+            self.history_view.status_label.setText(get_translation(lang, "ready"))
+        
+        if hasattr(self, 'trustline_view'):
+            self.trustline_view.tx_list.clear()
+            self.trustline_view.tx_list.addItem(get_translation(lang, "click_refresh_to_load_trustlines"))
+            self.trustline_view.clear_detail()
+            self.trustline_view.status_label.setText("")
         
         if hasattr(self, 'reticulum_view'):
             self.reticulum_view.clear_output()
-            self.reticulum_view.output("▶ PAX WALLET - Reticulum Management")
-            self.reticulum_view.output("▶ Usa i pulsanti qui sopra per le operazioni.")
+            self.reticulum_view.output(f"▶ PAX WALLET - {get_translation(lang, 'reticulum_management')}")
+            self.reticulum_view.output(f"▶ {get_translation(lang, 'use_buttons_above')}")
             self.reticulum_view.clear_detail()
             self.reticulum_view.status_label2.setText("")
         
         if hasattr(self, 'wallet_view'):
             self.wallet_view.wallet_list.clear()
-            self.wallet_view.wallet_list.addItem("Clicca 'AGGIORNA' per caricare")
+            self.wallet_view.wallet_list.addItem(get_translation(lang, "click_refresh_to_load"))
             self.wallet_view.clear_detail()
             self.wallet_view.status_label.setText("")
         
@@ -207,10 +294,10 @@ class MainWindow(QMainWindow):
             if active.get("name"):
                 self.wallet_name_label.setText(f"{active['name']} ({active['network'].upper()})")
             else:
-                self.wallet_name_label.setText("Nessun wallet")
+                self.wallet_name_label.setText(get_translation(self.language, "no_wallet"))
                 self.balance_label.setText("--.--")
         except Exception as e:
-            self.wallet_name_label.setText("Errore")
+            self.wallet_name_label.setText(get_translation(self.language, "error"))
     
     def update_balance_label(self, balance, crypto):
         if not self.backend:
@@ -218,8 +305,16 @@ class MainWindow(QMainWindow):
         try:
             self.balance_label.setText(f"{balance:.6f} {crypto}")
         except Exception as e:
-            self.balance_label.setText(f"⚠️ Errore: {str(e)[:20]}")
-
+            self.balance_label.setText(f"⚠️ {get_translation(self.language, 'error')[:20]}")
+    
+    def get_crypto(self):
+        if self.backend:
+            try:
+                manager = self.backend.wallet._xrp_manager
+                return manager.crypto_type
+            except:
+                pass
+        return "XRP"
 
 # ============================================================
 # UNLOCK WIDGET
@@ -228,9 +323,14 @@ class MainWindow(QMainWindow):
 class UnlockWidget(QWidget):
     unlock_signal = Signal(object, object)
     
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, language="en"):
         super().__init__(parent)
+        self.language = language
         self.setup_ui()
+    
+    def t(self, key):
+        """Helper per la traduzione"""
+        return get_translation(self.language, key)
     
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -242,33 +342,82 @@ class UnlockWidget(QWidget):
         logo.setAlignment(Qt.AlignCenter)
         layout.addWidget(logo)
         
-        desc = QLabel("> INSERT PASSWORD TO UNLOCK")
-        desc.setObjectName("unlock_desc")
-        desc.setAlignment(Qt.AlignCenter)
-        layout.addWidget(desc)
+        # Descrizione
+        self.desc_label = QLabel(self.t("insert_password"))
+        self.desc_label.setObjectName("unlock_desc")
+        self.desc_label.setAlignment(Qt.AlignCenter)
+        layout.addWidget(self.desc_label)
         
+        # Campo password
         self.password_input = QLineEdit()
         self.password_input.setEchoMode(QLineEdit.Password)
-        self.password_input.setPlaceholderText("> password")
+        self.password_input.setPlaceholderText(f"> {self.t('password')}")
         self.password_input.setFixedWidth(300)
         self.password_input.returnPressed.connect(self.unlock)
         layout.addWidget(self.password_input, alignment=Qt.AlignCenter)
         
-        self.unlock_btn = QPushButton("◈ UNLOCK")
+        # Pulsante sblocco
+        self.unlock_btn = QPushButton(f"◈ {self.t('unlock').upper()}")
         self.unlock_btn.setFixedWidth(300)
         self.unlock_btn.clicked.connect(self.unlock)
         layout.addWidget(self.unlock_btn, alignment=Qt.AlignCenter)
         
+        # Selettore lingua (opzionale ma consigliato)
+        self.lang_combo = QComboBox()
+        self.lang_combo.addItems(["English", "Italiano", "Español", "Русский"])
+        lang_map = {
+            "en": "English",
+            "it": "Italiano",
+            "es": "Español",
+            "ru": "Русский"
+        }
+        current_lang_name = lang_map.get(self.language, "English")
+        self.lang_combo.setCurrentText(current_lang_name)
+        self.lang_combo.currentTextChanged.connect(self.on_language_changed)
+        layout.addWidget(self.lang_combo, alignment=Qt.AlignCenter)
+        
+        # Etichetta errore
         self.error_label = QLabel()
         self.error_label.setObjectName("error")
         self.error_label.setAlignment(Qt.AlignCenter)
         self.error_label.hide()
         layout.addWidget(self.error_label)
     
+    def update_language(self, language):
+        self.language = language
+        self.desc_label.setText(self.t("insert_password"))
+        self.password_input.setPlaceholderText(f"> {self.t('password')}")
+        self.unlock_btn.setText(f"◈ {self.t('unlock').upper()}")
+        # Aggiorna anche il combobox se presente
+        if hasattr(self, 'lang_combo'):
+            lang_map = {
+                "en": "English",
+                "it": "Italiano",
+                "es": "Español",
+                "ru": "Русский"
+            }
+            self.lang_combo.blockSignals(True)
+            self.lang_combo.setCurrentText(lang_map.get(language, "English"))
+            self.lang_combo.blockSignals(False)
+    
+    def on_language_changed(self, language_name):
+        lang_map = {
+            "English": "en",
+            "Italiano": "it",
+            "Español": "es",
+            "Русский": "ru"
+        }
+        new_lang = lang_map.get(language_name, "en")
+        self.update_language(new_lang)
+        # Salva subito la lingua nelle impostazioni
+        if self.parent() and hasattr(self.parent(), 'settings'):
+            self.parent().settings.setValue("language", new_lang)
+            self.parent().language = new_lang
+    
     def unlock(self):
         password = self.password_input.text()
         if not password:
-            self.show_error("> ERROR: PASSWORD CANNOT BE EMPTY")
+            self.show_error(f"> {self.t('error')}: {self.t('password_cannot_be_empty')}")
             return
         
         backend = create_backend(password)
@@ -279,7 +428,7 @@ class UnlockWidget(QWidget):
             self.error_label.hide()
             self.unlock_signal.emit(backend, password)
         else:
-            self.show_error("> ERROR: INCORRECT PASSWORD")
+            self.show_error(f"> {self.t('error')}: {self.t('incorrect_password')}")
             self.password_input.clear()
             self.password_input.setFocus()
     
@@ -296,7 +445,12 @@ class DashboardView(QWidget):
     def __init__(self, main_window):
         super().__init__()
         self.main = main_window
+        self.language = "en"
         self.setup_ui()
+    
+    def t(self, key):
+        """Helper per la traduzione"""
+        return get_translation(self.language, key)
     
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -304,34 +458,34 @@ class DashboardView(QWidget):
         layout.setSpacing(20)
         
         header = QHBoxLayout()
-        title = QLabel("◈ DASHBOARD")
-        title.setObjectName("view_title")
-        header.addWidget(title)
+        self.title_label = QLabel(self.t("dashboard"))
+        self.title_label.setObjectName("view_title")
+        header.addWidget(self.title_label)
         header.addStretch()
         
-        refresh_btn = QPushButton("◈ AGGIORNA")
-        refresh_btn.setObjectName("quick_action")
-        refresh_btn.clicked.connect(self.update_data)
-        header.addWidget(refresh_btn)
+        self.refresh_btn = QPushButton(self.t("refresh"))
+        self.refresh_btn.setObjectName("quick_action")
+        self.refresh_btn.clicked.connect(self.update_data)
+        header.addWidget(self.refresh_btn)
         
-        exit_btn = QPushButton("✕ ESCI")
-        exit_btn.setObjectName("exit_btn")
-        exit_btn.setFixedWidth(80)
-        exit_btn.clicked.connect(self.exit_app)
-        header.addWidget(exit_btn)
+        self.exit_btn = QPushButton(self.t("exit"))
+        self.exit_btn.setObjectName("exit_btn")
+        self.exit_btn.setFixedWidth(80)
+        self.exit_btn.clicked.connect(self.exit_app)
+        header.addWidget(self.exit_btn)
         
         layout.addLayout(header)
         
-        welcome_label = QLabel("Benvenuto in PAX Wallet. Premi 'AGGIORNA' per caricare i tuoi dati.")
-        welcome_label.setObjectName("welcome_label")
-        welcome_label.setWordWrap(True)
-        layout.addWidget(welcome_label)
+        self.welcome_label = QLabel(self.t("welcome"))
+        self.welcome_label.setObjectName("welcome_label")
+        self.welcome_label.setWordWrap(True)
+        layout.addWidget(self.welcome_label)
         
         balance_widget = QWidget()
         balance_widget.setObjectName("balance_card")
         bal_layout = QVBoxLayout(balance_widget)
         
-        self.balance_label = QLabel("--.-- XRP")
+        self.balance_label = QLabel(f"--.-- {self.main.get_crypto() if self.main else 'XRP'}")
         self.balance_label.setObjectName("big_balance")
         bal_layout.addWidget(self.balance_label)
         
@@ -342,29 +496,55 @@ class DashboardView(QWidget):
         layout.addWidget(balance_widget)
         
         actions = QHBoxLayout()
-        for text, index in [
-            ("◈ INVIA", 1),
-            ("◈ STORICO", 2),
-            ("◈ WALLET", 3),
-        ]:
-            btn = QPushButton(text)
+        action_keys = [
+            ("send", 1),
+            ("send_token", 2),
+            ("history", 3),
+            ("wallet", 5),
+        ]
+        self.action_buttons = []
+        for key, index in action_keys:
+            btn = QPushButton(self.t(key))
             btn.setObjectName("quick_action")
             btn.clicked.connect(lambda checked, i=index: self.main.switch_view(i))
             actions.addWidget(btn)
+            self.action_buttons.append(btn)
         layout.addLayout(actions)
         
-        tx_label = QLabel("◈ ULTIME TRANSAZIONI")
-        tx_label.setObjectName("section_title")
-        layout.addWidget(tx_label)
+        self.tx_label = QLabel(self.t("recent_transactions"))
+        self.tx_label.setObjectName("section_title")
+        layout.addWidget(self.tx_label)
         
         self.tx_list = QListWidget()
         self.tx_list.setObjectName("tx_list")
-        self.tx_list.addItem("Premi 'AGGIORNA' per caricare")
+        self.tx_list.addItem(self.t("click_refresh_to_load"))
         layout.addWidget(self.tx_list, 1)
+    
+    def update_language(self, language):
+        self.language = language
+        self.title_label.setText(self.t("dashboard"))
+        self.refresh_btn.setText(self.t("refresh"))
+        self.exit_btn.setText(self.t("exit"))
+        self.welcome_label.setText(self.t("welcome"))
+        self.tx_label.setText(self.t("recent_transactions"))
+        
+        action_keys = ["send", "send_token", "history", "wallet"]
+        for i, btn in enumerate(self.action_buttons):
+            if i < len(action_keys):
+                btn.setText(self.t(action_keys[i]))
+        
+        # Aggiorna il placeholder della lista
+        if self.tx_list.count() > 0:
+            first_item = self.tx_list.item(0)
+            if first_item and first_item.text() in [
+                "Press 'REFRESH' to load", "Premi 'AGGIORNA' per caricare",
+                "Presiona 'ACTUALIZAR' para cargar", "Нажмите 'ОБНОВИТЬ' для загрузки"
+            ]:
+                self.tx_list.item(0).setText(self.t("click_refresh_to_load"))
     
     def update_data(self):
         if not self.main.backend:
-            self.balance_label.setText("⚠️ Backend non disponibile")
+            self.balance_label.setText(f"⚠️ {self.t('backend_not_available')}")
             return
         
         try:
@@ -375,9 +555,9 @@ class DashboardView(QWidget):
                 self.balance_label.setText(f"{balance:.6f} {crypto}")
                 self.main.update_balance_label(balance, crypto)
             else:
-                self.balance_label.setText(f"❌ {result.get('message', 'Errore')}")
+                self.balance_label.setText(f"❌ {result.get('message', self.t('error'))}")
         except Exception as e:
-            self.balance_label.setText(f"⚠️ Errore: {str(e)[:30]}")
+            self.balance_label.setText(f"⚠️ {self.t('error')}: {str(e)[:30]}")
         
         try:
             result = self.main.backend.get_address()
@@ -391,41 +571,36 @@ class DashboardView(QWidget):
             self.tx_list.clear()
             
             if not result.get("success"):
-                self.tx_list.addItem(f"❌ {result.get('message', 'Errore')}")
+                self.tx_list.addItem(f"❌ {result.get('message', self.t('error'))}")
                 return
             
             transactions = result.get("transactions", [])
-            if not transactions:
-                self.tx_list.addItem("📭 Nessuna transazione recente")
-                return
-            
+            crypto = result.get("crypto", "XRP")
             address = result.get("address", "")
             
-            header = f"{'#':<3} {'Data/Ora':<20} {'Tipo':<10} {'Importo':<18} {'Fee':<14} {'Da/A':<70} {'Memo':<30}"
+            if not transactions:
+                self.tx_list.addItem(f"📭 {self.t('no_transactions_found')}")
+                return
+            
+            header = f"{'#':<3} {self.t('date_time'):<20} {self.t('type'):<10} {self.t('amount'):<18} {self.t('fee'):<14} {self.t('from_to'):<70} {self.t('memo'):<30}"
             self.tx_list.addItem("=" * 180)
             self.tx_list.addItem(header)
             self.tx_list.addItem("-" * 180)
             
             for idx, tx_data in enumerate(transactions, 1):
-                tx = tx_data.get("tx_json", {})
-                if not tx:
-                    continue
-                
-                date_str = self._parse_date(tx, tx_data)
-                amount_str = self._parse_amount(tx)
-                direction, da_a = self._parse_direction(tx, address)
-                fee_str = self._parse_fee(tx)
-                memo_str = self._parse_memo(tx)
-                
-                line = f"{idx:<3} {date_str[:19]:<20} {direction:<10} {amount_str:<18} {fee_str:<14} {da_a:<70} {memo_str:<30}"
-                self.tx_list.addItem(line)
+                if crypto == "XLM":
+                    self._add_xlm_transaction(idx, tx_data, address)
+                else:
+                    tx = tx_data.get("tx_json", {})
+                    if tx:
+                        self._add_xrp_transaction(idx, tx, tx_data, address)
             
             self.tx_list.addItem("=" * 180)
-            self.tx_list.addItem(f"📊 Ultime {len(transactions)} transazioni")
+            self.tx_list.addItem(f"📊 {self.t('last')} {len(transactions)} {self.t('transactions')}")
             
         except Exception as e:
             self.tx_list.clear()
-            self.tx_list.addItem(f"⚠️ Errore: {str(e)[:30]}")
+            self.tx_list.addItem(f"⚠️ {self.t('error')}: {str(e)[:30]}")
     
     def _parse_date(self, tx, tx_data):
         if "date" in tx:
@@ -461,11 +636,11 @@ class DashboardView(QWidget):
         sender = tx.get("Account", "unknown")
         destination = tx.get("Destination", "unknown")
         if destination == address:
-            return "RICEVUTO", f"Da: {sender}"
+            return self.t("received"), f"{self.t('from')}: {sender}"
         elif sender == address:
-            return "INVIATO", f"A: {destination}"
+            return self.t("sent"), f"{self.t('to')}: {destination}"
         else:
-            return "ALTRO", f"{sender} → {destination}"
+            return self.t("other"), f"{sender} → {destination}"
     
     def _parse_fee(self, tx):
         fee_drops = tx.get("Fee", "0")
@@ -496,15 +671,172 @@ class DashboardView(QWidget):
                 pass
         return ""
     
+    def _add_xlm_transaction(self, idx, tx_data, address):
+        created_at = tx_data.get('created_at', '')
+        date_str = created_at.replace('T', ' ').replace('Z', '')[:19] if created_at else 'N/A'
+        
+        amount_str = ""
+        direction = self.t("other")
+        da_a = ""
+        memo_str = tx_data.get('memo', '')[:28]
+        
+        operations = tx_data.get('_embedded', {}).get('records', [])
+        if operations:
+            op = operations[0]
+            op_type = op.get('type', '')
+            
+            if op_type == 'payment':
+                amount_raw = op.get('amount', 0)
+                try:
+                    amount = float(amount_raw) if amount_raw else 0.0
+                except:
+                    amount = 0.0
+                asset = "XLM" if op.get('asset_type') == 'native' else op.get('asset_code', '?')
+                amount_str = f"{amount:.7f} {asset}"
+                
+                from_acct = op.get('from', '')
+                to_acct = op.get('to', '')
+                if to_acct == address:
+                    direction = self.t("received")
+                    da_a = f"{self.t('from')}: {from_acct}"
+                elif from_acct == address:
+                    direction = self.t("sent")
+                    da_a = f"{self.t('to')}: {to_acct}"
+                else:
+                    da_a = f"{from_acct} → {to_acct}"
+            
+            elif op_type == 'create_account':
+                amount_raw = op.get('starting_balance', 0)
+                try:
+                    amount = float(amount_raw) if amount_raw else 0.0
+                except:
+                    amount = 0.0
+                amount_str = f"{amount:.7f} XLM"
+                
+                to_acct = op.get('account', '')
+                from_acct = op.get('funder', '')
+                if to_acct == address:
+                    direction = self.t("received")
+                    da_a = f"{self.t('from')}: {from_acct}"
+                else:
+                    direction = self.t("sent")
+                    da_a = f"{self.t('to')}: {to_acct}"
+            
+            elif op_type == 'account_merge':
+                from_acct = op.get('account', '')
+                to_acct = op.get('into', '')
+                direction = "MERGE"
+                da_a = f"{from_acct} → {to_acct}"
+                amount_str = "MERGE"
+        
+        fee_stroops = tx_data.get('fee_charged', 0)
+        try:
+            fee_xlm = int(fee_stroops) / 10_000_000
+            fee_str = f"{fee_xlm:.8f}".rstrip('0').rstrip('.')
+            if not fee_str:
+                fee_str = "0"
+        except:
+            fee_str = str(fee_stroops)
+        
+        if len(da_a) > 68:
+            da_a = da_a[:65] + "..."
+        if len(memo_str) > 28:
+            memo_str = memo_str[:25] + "..."
+        
+        line = f"{idx:<3} {date_str[:19]:<20} {direction:<10} {amount_str:<18} {fee_str:<14} {da_a:<70} {memo_str:<30}"
+        self.tx_list.addItem(line)
+
+    def _add_xrp_transaction(self, idx, tx, tx_data, address):
+        tx_type = tx.get("TransactionType", "Unknown")
+        date_str = self._parse_date(tx, tx_data)
+        fee_str = self._parse_fee(tx)
+        
+        direction = tx_type
+        amount_str = ""
+        da_a = ""
+        memo_str = self._parse_memo(tx)
+        
+        if tx_type == "Payment":
+            amount = tx.get("Amount", tx.get("DeliverMax", "0"))
+            if isinstance(amount, dict):
+                token_value = amount.get('value', '0')
+                token_currency = amount.get('currency', '???')
+                if len(token_currency) > 3:
+                    try:
+                        bytes_data = bytes.fromhex(token_currency)
+                        while bytes_data and bytes_data[-1] == 0:
+                            bytes_data = bytes_data[:-1]
+                        decoded = bytes_data.decode('utf-8', errors='ignore').strip()
+                        if decoded and all(32 <= ord(c) <= 126 for c in decoded):
+                            token_currency = decoded
+                    except:
+                        pass
+                try:
+                    amount_str = f"{float(token_value):.6f} {token_currency}"
+                except:
+                    amount_str = f"{token_value[:8]} {token_currency}"
+            else:
+                try:
+                    amount_xrp = int(amount) / 1_000_000
+                    amount_str = f"{amount_xrp:.6f} XRP"
+                except:
+                    amount_str = str(amount)
+            
+            sender = tx.get("Account", "unknown")
+            destination = tx.get("Destination", "unknown")
+            if destination == address:
+                direction = self.t("received")
+                da_a = f"{self.t('from')}: {sender}"
+            elif sender == address:
+                direction = self.t("sent")
+                da_a = f"{self.t('to')}: {destination}"
+            else:
+                direction = self.t("other")
+                da_a = f"{sender} → {destination}"
+        
+        elif tx_type == "TrustSet":
+            limit = tx.get("LimitAmount", {})
+            currency = limit.get("currency", "")
+            issuer = limit.get("issuer", "")
+            value = limit.get("value", "0")
+            if len(currency) > 3:
+                try:
+                    bytes_data = bytes.fromhex(currency)
+                    while bytes_data and bytes_data[-1] == 0:
+                        bytes_data = bytes_data[:-1]
+                    decoded = bytes_data.decode('utf-8', errors='ignore').strip()
+                    if decoded and all(32 <= ord(c) <= 126 for c in decoded):
+                        currency = decoded
+                except:
+                    pass
+            amount_str = f"{value} {currency}"
+            direction = "TRUSTLINE"
+            da_a = f"{self.t('issuer')}: {issuer}"
+        
+        elif tx_type == "AccountSet":
+            direction = "ACCOUNT SET"
+            da_a = self.t("account_flags_modified")
+        
+        if len(da_a) > 68:
+            da_a = da_a[:65] + "..."
+        if len(memo_str) > 28:
+            memo_str = memo_str[:25] + "..."
+        
+        line = f"{idx:<3} {date_str[:19]:<20} {direction:<10} {amount_str:<18} {fee_str:<14} {da_a:<70} {memo_str:<30}"
+        self.tx_list.addItem(line)
+    
     def exit_app(self):
-        reply = QMessageBox.question(
-            self, 
-            "Conferma", 
-            "Sei sicuro di voler uscire?",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No
-        )
-        if reply == QMessageBox.Yes:
+        msg_box = QMessageBox(self)
+        msg_box.setWindowTitle(self.t("confirm"))
+        msg_box.setText(self.t("are_you_sure_exit"))
+        
+        yes_button = msg_box.addButton(self.t("yes"), QMessageBox.YesRole)
+        no_button = msg_box.addButton(self.t("no"), QMessageBox.NoRole)
+        msg_box.setDefaultButton(no_button)
+        
+        msg_box.exec()
+        
+        if msg_box.clickedButton() == yes_button:
             self.main.close()
 
 
@@ -516,46 +848,60 @@ class SendView(QWidget):
     def __init__(self, main_window):
         super().__init__()
         self.main = main_window
+        self.language = "en"
         self.setup_ui()
+    
+    def t(self, key):
+        """Helper per la traduzione"""
+        return get_translation(self.language, key)
     
     def setup_ui(self):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(30, 30, 30, 30)
         layout.setSpacing(15)
         
-        title = QLabel("◈ INVIA PAGAMENTO")
-        title.setObjectName("view_title")
-        layout.addWidget(title)
+        self.title_label = QLabel(self.t("send_payment"))
+        self.title_label.setObjectName("view_title")
+        layout.addWidget(self.title_label)
         
         form = QWidget()
         form_layout = QFormLayout(form)
         form_layout.setSpacing(15)
         form_layout.setLabelAlignment(Qt.AlignRight)
         
+        self.address_label = QLabel(f"{self.t('address')}:")
+        self.amount_label = QLabel(f"{self.t('amount')}:")
+        self.memo_label = QLabel(f"{self.t('memo')}:")
+        self.dest_tag_label = QLabel(f"{self.t('dest_tag')}:")
+        
         self.address_input = QLineEdit()
-        self.address_input.setPlaceholderText("> r... o G...")
-        form_layout.addRow("ADDRESS:", self.address_input)
+        self.address_input.setPlaceholderText(f"> {self.t('address_placeholder')}")
+        form_layout.addRow(self.address_label, self.address_input)
         
         self.amount_input = QLineEdit()
         self.amount_input.setPlaceholderText("> 0.00")
-        form_layout.addRow("AMOUNT:", self.amount_input)
+        form_layout.addRow(self.amount_label, self.amount_input)
         
         self.memo_input = QLineEdit()
-        self.memo_input.setPlaceholderText("> memo (optional)")
-        form_layout.addRow("MEMO:", self.memo_input)
+        self.memo_input.setPlaceholderText(f"> {self.t('memo_optional')}")
+        form_layout.addRow(self.memo_label, self.memo_input)
         
+        self.dest_tag_input = QLineEdit()
+        self.dest_tag_input.setPlaceholderText(f"> {self.t('dest_tag_optional')}")
+        form_layout.addRow(self.dest_tag_label, self.dest_tag_input)
+
         layout.addWidget(form)
         
-        net_group = QGroupBox("◈ MODALITÀ INVIO")
-        net_layout = QHBoxLayout(net_group)
-        self.internet_radio = QRadioButton("◈ INTERNET")
-        self.reticulum_radio = QRadioButton("◈ RETICULUM")
+        self.net_group = QGroupBox(f"◈ {self.t('send_mode')}")
+        net_layout = QHBoxLayout(self.net_group)
+        self.internet_radio = QRadioButton(f"◈ {self.t('internet')}")
+        self.reticulum_radio = QRadioButton(f"◈ {self.t('reticulum')}")
         self.reticulum_radio.setChecked(True)
         net_layout.addWidget(self.internet_radio)
         net_layout.addWidget(self.reticulum_radio)
-        layout.addWidget(net_group)
+        layout.addWidget(self.net_group)
         
-        self.send_btn = QPushButton("◈ INVIA")
+        self.send_btn = QPushButton(self.t("send_btn"))
         self.send_btn.setObjectName("send_btn")
         self.send_btn.clicked.connect(self.send_payment)
         layout.addWidget(self.send_btn)
@@ -566,35 +912,76 @@ class SendView(QWidget):
         
         layout.addStretch()
     
+    def update_language(self, language):
+        self.language = language
+        self.title_label.setText(self.t("send_payment"))
+        self.send_btn.setText(self.t("send_btn"))
+        self.address_label.setText(f"{self.t('address')}:")
+        self.amount_label.setText(f"{self.t('amount')}:")
+        self.memo_label.setText(f"{self.t('memo')}:")
+        self.dest_tag_label.setText(f"{self.t('dest_tag')}:")
+        
+        self.address_input.setPlaceholderText(f"> {self.t('address_placeholder')}")
+        self.memo_input.setPlaceholderText(f"> {self.t('memo_optional')}")
+        self.dest_tag_input.setPlaceholderText(f"> {self.t('dest_tag_optional')}")
+        
+        self.net_group.setTitle(f"◈ {self.t('send_mode')}")
+        self.internet_radio.setText(f"◈ {self.t('internet')}")
+        self.reticulum_radio.setText(f"◈ {self.t('reticulum')}")
+    
     def send_payment(self):
         address = self.address_input.text().strip()
         if not address:
-            self.status_label.setText("❌ > INSERT ADDRESS")
+            self.status_label.setText(f"❌ > {self.t('insert_address')}")
             return
-        
+
         try:
             amount = float(self.amount_input.text().strip())
         except:
-            self.status_label.setText("❌ > INVALID AMOUNT")
+            self.status_label.setText(f"❌ > {self.t('invalid_amount')}")
             return
-        
+
         memo = self.memo_input.text().strip()
-        
+
+        destination_tag = None
+        tag_text = self.dest_tag_input.text().strip()
+        if tag_text:
+            try:
+                destination_tag = int(tag_text)
+            except:
+                self.status_label.setText(f"❌ > {self.t('invalid_dest_tag')}")
+                return
+
         self.send_btn.setEnabled(False)
-        self.status_label.setText("⏳ > SENDING...")
-        
+        self.status_label.setText(f"⏳ > {self.t('sending')}")
+
         try:
-            result = self.main.backend.send_payment(address, amount, memo)
+            # Forza la modalità scelta dall'utente (Internet o Reticulum)
+            use_reticulum = self.reticulum_radio.isChecked()
+            self.main.backend.use_internet = not use_reticulum
+
+            # Usa SOLO il metodo pubblico esistente, come fa la CLI
+            result = self.main.backend.send_payment(
+                address,
+                amount,
+                memo,
+                encrypt_memo=False,
+                destination_tag=destination_tag
+            )
+
             if result.get("success"):
-                self.status_label.setText(f"✅ > SENT! HASH: {result.get('tx_hash', 'N/A')[:16]}...")
+                self.status_label.setText(f"✅ > {self.t('sent')} HASH: {result.get('tx_hash', 'N/A')}")
                 self.address_input.clear()
                 self.amount_input.clear()
                 self.memo_input.clear()
+                self.dest_tag_input.clear()
             else:
-                self.status_label.setText(f"❌ > ERROR: {result.get('message', 'UNKNOWN')}")
+                self.status_label.setText(f"❌ > {self.t('error')}: {result.get('message', 'UNKNOWN')}")
         except Exception as e:
-            self.status_label.setText(f"❌ > ERROR: {str(e)[:50]}")
-        
+            import traceback
+            traceback.print_exc()
+            self.status_label.setText(f"❌ > {self.t('error')}: {str(e)}")
+
         self.send_btn.setEnabled(True)
 
 
@@ -605,6 +992,7 @@ class SendView(QWidget):
 class WalletView(ListViewWithDetail):
     def __init__(self, main_window):
         self.main = main_window
+        self.language = "en"
         super().__init__()
         self.wallets = []
         self.setup_controls()
@@ -614,48 +1002,58 @@ class WalletView(ListViewWithDetail):
         self.wallet_list.setFont(QFont("Courier New", 10))
         self.output_layout.addWidget(self.wallet_list)
         self.refresh_list()
+    
+    def t(self, key):
+        """Helper per la traduzione"""
+        return get_translation(self.language, key)
 
     def setup_controls(self):
         layout = self.controls_layout
 
-        title = QLabel("◈ GESTIONE WALLET")
-        title.setObjectName("view_title")
-        layout.addWidget(title)
+        self.title_label = QLabel(self.t("wallet_management"))
+        self.title_label.setObjectName("view_title")
+        layout.addWidget(self.title_label)
 
         row = QHBoxLayout()
-        refresh_btn = QPushButton("◈ AGGIORNA")
-        refresh_btn.clicked.connect(self.refresh_list)
-        row.addWidget(refresh_btn)
+        self.refresh_btn = QPushButton(self.t("refresh"))
+        self.refresh_btn.clicked.connect(self.refresh_list)
+        row.addWidget(self.refresh_btn)
         row.addStretch()
         layout.addLayout(row)
 
         btn_layout = QHBoxLayout()
-        for text, callback in [
-            ("◈ CREA", self.create_wallet),
-            ("◈ IMPORTA", self.import_wallet),
-            ("◈ CAMBIA", self.switch_wallet),
-            ("◈ RIMUOVI", self.remove_wallet),
-        ]:
-            btn = QPushButton(text)
-            btn.clicked.connect(callback)
-            btn_layout.addWidget(btn)
+        self.create_btn = QPushButton(self.t("create_wallet"))
+        self.create_btn.clicked.connect(self.create_wallet)
+        self.import_btn = QPushButton(self.t("import_wallet"))
+        self.import_btn.clicked.connect(self.import_wallet)
+        self.switch_btn = QPushButton(self.t("switch_wallet"))
+        self.switch_btn.clicked.connect(self.switch_wallet)
+        self.remove_btn = QPushButton(self.t("remove_wallet"))
+        self.remove_btn.clicked.connect(self.remove_wallet)
+        btn_layout.addWidget(self.create_btn)
+        btn_layout.addWidget(self.import_btn)
+        btn_layout.addWidget(self.switch_btn)
+        btn_layout.addWidget(self.remove_btn)
         layout.addLayout(btn_layout)
 
         row2 = QHBoxLayout()
-        for text, callback in [
-            ("◈ DERIVA", self.derive_addresses),
-            ("◈ INFO", self.wallet_info),
-            ("◈ FUND TESTNET", self.fund_testnet),
-            ("◈ ESPORTA", self.export_wallet),
-        ]:
-            btn = QPushButton(text)
-            btn.clicked.connect(callback)
-            row2.addWidget(btn)
+        self.derive_btn = QPushButton(self.t("derive_addresses"))
+        self.derive_btn.clicked.connect(self.derive_addresses)
+        self.info_btn = QPushButton(self.t("wallet_info"))
+        self.info_btn.clicked.connect(self.wallet_info)
+        self.fund_btn = QPushButton(self.t("fund_testnet"))
+        self.fund_btn.clicked.connect(self.fund_testnet)
+        self.export_btn = QPushButton(self.t("export_wallet"))
+        self.export_btn.clicked.connect(self.export_wallet)
+        row2.addWidget(self.derive_btn)
+        row2.addWidget(self.info_btn)
+        row2.addWidget(self.fund_btn)
+        row2.addWidget(self.export_btn)
         layout.addLayout(row2)
 
         row3 = QHBoxLayout()
-        net_label = QLabel("RETE:")
-        row3.addWidget(net_label)
+        self.net_label = QLabel(f"{self.t('network')}:")
+        row3.addWidget(self.net_label)
         
         self.network_combo = QComboBox()
         self.network_combo.addItems(["testnet", "mainnet"])
@@ -664,8 +1062,8 @@ class WalletView(ListViewWithDetail):
         
         row3.addSpacing(20)
         
-        crypto_label = QLabel("CRYPTO:")
-        row3.addWidget(crypto_label)
+        self.crypto_label = QLabel(f"{self.t('crypto')}:")
+        row3.addWidget(self.crypto_label)
         
         self.crypto_combo = QComboBox()
         self.crypto_combo.addItems(["XRP", "XLM"])
@@ -680,25 +1078,43 @@ class WalletView(ListViewWithDetail):
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
 
+    def update_language(self, language):
+        self.language = language
+        self.title_label.setText(self.t("wallet_management"))
+        self.refresh_btn.setText(self.t("refresh"))
+        self.create_btn.setText(self.t("create_wallet"))
+        self.import_btn.setText(self.t("import_wallet"))
+        self.switch_btn.setText(self.t("switch_wallet"))
+        self.remove_btn.setText(self.t("remove_wallet"))
+        self.derive_btn.setText(self.t("derive_addresses"))
+        self.info_btn.setText(self.t("wallet_info"))
+        self.fund_btn.setText(self.t("fund_testnet"))
+        self.export_btn.setText(self.t("export_wallet"))
+        self.net_label.setText(f"{self.t('network')}:")
+        self.crypto_label.setText(f"{self.t('crypto')}:")
+        
+        # Aggiorna il titolo del dettaglio
+        super().update_language(language)
+    
     def refresh_list(self):
         self.wallet_list.clear()
         if not self.main.backend:
-            self.wallet_list.addItem("⚠️ Backend non disponibile")
+            self.wallet_list.addItem(f"⚠️ {self.t('backend_not_available')}")
             return
 
         try:
             self.wallets = self.main.backend.list_wallets()
             if not self.wallets:
-                self.wallet_list.addItem("Nessun wallet salvato")
+                self.wallet_list.addItem(self.t("no_wallets_saved"))
                 return
             for w in self.wallets:
                 marker = "▶ " if w.get("is_active") else "  "
                 self.wallet_list.addItem(f"{marker}{w['name']} ({w['crypto']} - {w['network']})")
             self.update_network_status()
-            self.show_status(f"{len(self.wallets)} wallet trovati")
+            self.show_status(f"{len(self.wallets)} {self.t('wallets_found')}")
         except Exception as e:
-            self.wallet_list.addItem(f"⚠️ Errore: {e}")
-            self.show_status(f"Errore: {e}", True)
+            self.wallet_list.addItem(f"⚠️ {self.t('error')}: {e}")
+            self.show_status(f"{self.t('error')}: {e}", True)
 
     def update_network_status(self):
         if not self.main.backend:
@@ -735,61 +1151,77 @@ class WalletView(ListViewWithDetail):
             return
         for w in self.wallets:
             if w.get('name') == name:
+                status_text = self.t("active") if w.get('is_active') else self.t("inactive")
+                status_icon = "✅" if w.get('is_active') else "⏳"
                 html = f"""
-                <b>Nome:</b> {w.get('name', 'N/A')}<br>
-                <b>Crypto:</b> {w.get('crypto', 'N/A')}<br>
-                <b>Network:</b> {w.get('network', 'N/A').upper()}<br>
-                <b>Address:</b> {w.get('address', 'N/A')}<br>
-                <b>Status:</b> {'✅ Attivo' if w.get('is_active') else '⏳ Inattivo'}
+                <b>{self.t('wallet_name')}:</b> {w.get('name', 'N/A')}<br>
+                <b>{self.t('crypto')}:</b> {w.get('crypto', 'N/A')}<br>
+                <b>{self.t('network')}:</b> {w.get('network', 'N/A').upper()}<br>
+                <b>{self.t('address')}:</b> {w.get('address', 'N/A')}<br>
+                <b>{self.t('status')}:</b> {status_icon} {status_text}
                 """
                 self.set_detail_html(html)
                 break
 
     def create_wallet(self):
-        name, ok = QInputDialog.getText(self, "Crea Wallet", "Nome wallet:")
+        name, ok = QInputDialog.getText(self, self.t("create_wallet"), 
+                                        f"{self.t('wallet_name')}:")
         if not ok or not name:
             return
         
-        crypto, ok = QInputDialog.getItem(self, "Crypto", "Seleziona crypto:", ["XRP", "XLM"], 0, False)
+        crypto, ok = QInputDialog.getItem(self, self.t("crypto"), 
+                                          f"{self.t('select_crypto')}:", 
+                                          ["XRP", "XLM"], 0, False)
         if not ok:
             return
         
-        network, ok = QInputDialog.getItem(self, "Rete", "Seleziona rete:", ["testnet", "mainnet"], 0, False)
+        network, ok = QInputDialog.getItem(self, self.t("network"), 
+                                          f"{self.t('select_network')}:", 
+                                          ["testnet", "mainnet"], 0, False)
         if not ok:
             return
         
-        strength_choice, ok = QInputDialog.getItem(self, "Sicurezza", "Numero parole:", ["12", "24"], 0, False)
+        strength_choice, ok = QInputDialog.getItem(self, self.t("security"), 
+                                                  self.t("word_count"), 
+                                                  ["12", "24"], 0, False)
         strength = 128 if strength_choice == "12" else 256
         
-        passphrase, ok = QInputDialog.getText(self, "Passphrase", "Passphrase (opzionale - Invio per saltare):")
+        passphrase, ok = QInputDialog.getText(self, self.t("passphrase"), 
+                                             f"{self.t('passphrase_optional')}:")
         if not ok:
             return
         
         result = self.main.backend.create_wallet(name, crypto, network, strength, passphrase)
         if result.get("success"):
-            self.show_status(f"Wallet '{name}' creato! Address: {result.get('address', 'N/A')[:16]}...")
+            self.show_status(f"{self.t('wallet_created')} '{name}'! {self.t('address')}: {result.get('address', 'N/A')[:16]}...")
             self.refresh_list()
             self.main.update_wallet_name()
             self.main.reset_all_views()
         else:
-            self.show_status(result.get("error", "Errore sconosciuto"), True)
+            self.show_status(result.get("error", self.t("unknown_error")), True)
 
     def import_wallet(self):
-        seed, ok = QInputDialog.getText(self, "Importa Wallet", "Seed/Mnemonic/Numeri:")
+        seed, ok = QInputDialog.getText(self, self.t("import_wallet"), 
+                                        f"{self.t('seed_mnemonic_numbers')}:")
         if not ok or not seed:
             return
         
-        name, ok = QInputDialog.getText(self, "Nome", "Nome wallet (imported):")
+        name, ok = QInputDialog.getText(self, self.t("wallet_name"), 
+                                        f"{self.t('wallet_name')} (imported):")
         if not ok:
             return
         if not name:
             name = "imported"
         
-        crypto, ok = QInputDialog.getItem(self, "Crypto", "Seleziona crypto:", ["auto", "XRP", "XLM"], 0, False)
+        crypto, ok = QInputDialog.getItem(self, self.t("crypto"), 
+                                          f"{self.t('select_crypto')}:", 
+                                          ["auto", "XRP", "XLM"], 0, False)
         if not ok:
             return
         
-        network, ok = QInputDialog.getItem(self, "Rete", "Seleziona rete:", ["testnet", "mainnet"], 0, False)
+        network, ok = QInputDialog.getItem(self, self.t("network"), 
+                                          f"{self.t('select_network')}:", 
+                                          ["testnet", "mainnet"], 0, False)
         if not ok:
             return
         
@@ -797,77 +1229,89 @@ class WalletView(ListViewWithDetail):
         is_mnemonic = len(words) in [12, 24]
         passphrase = ""
         if is_mnemonic:
-            passphrase, ok = QInputDialog.getText(self, "Passphrase", "Passphrase (opzionale - Invio per saltare):")
+            passphrase, ok = QInputDialog.getText(self, self.t("passphrase"), 
+                                                 f"{self.t('passphrase_optional')}:")
             if not ok:
                 return
         
         result = self.main.backend.import_wallet(seed, name, crypto, network, passphrase)
         if result.get("success"):
-            self.show_status(f"Wallet '{name}' importato! Address: {result.get('address', 'N/A')[:16]}...")
+            self.show_status(f"{self.t('wallet_imported')} '{name}'! {self.t('address')}: {result.get('address', 'N/A')[:16]}...")
             self.refresh_list()
             self.main.update_wallet_name()
             self.main.reset_all_views()
         else:
-            self.show_status(result.get("error", "Errore sconosciuto"), True)
+            self.show_status(result.get("error", self.t("unknown_error")), True)
 
     def remove_wallet(self):
         name = self.get_selected_wallet()
         if not name:
-            self.show_status("Seleziona un wallet dalla lista", True)
+            self.show_status(self.t("select_wallet_first"), True)
             return
         
         active = self.main.backend.get_active_wallet()
         if active.get("name") == name:
-            self.show_status("Non puoi rimuovere il wallet attivo", True)
+            self.show_status(self.t("cannot_remove_active"), True)
             return
         
-        confirm = QMessageBox.question(self, "Conferma", f"Rimuovere '{name}'?", QMessageBox.Yes | QMessageBox.No)
-        if confirm == QMessageBox.Yes:
+        msg_box = QMessageBox(self)
+        msg_box.setWindowTitle(self.t("confirm"))
+        msg_box.setText(f"{self.t('remove_wallet_confirm')} '{name}'?")
+        
+        yes_button = msg_box.addButton(self.t("yes"), QMessageBox.YesRole)
+        no_button = msg_box.addButton(self.t("no"), QMessageBox.NoRole)
+        msg_box.setDefaultButton(no_button)
+        
+        msg_box.exec()
+        
+        if msg_box.clickedButton() == yes_button:
             result = self.main.backend.remove_wallet(name)
             if result.get("success"):
-                self.show_status(f"Wallet '{name}' rimosso")
+                self.show_status(f"{self.t('wallet_removed')} '{name}'")
                 self.refresh_list()
                 self.main.update_wallet_name()
                 self.main.reset_all_views()
             else:
-                self.show_status(result.get("message", "Errore sconosciuto"), True)
+                self.show_status(result.get("message", self.t("unknown_error")), True)
 
     def switch_wallet(self):
         name = self.get_selected_wallet()
         if not name:
-            self.show_status("Seleziona un wallet dalla lista", True)
+            self.show_status(self.t("select_wallet_first"), True)
             return
         
         result = self.main.backend.switch_wallet(name)
         if result.get("success"):
-            self.show_status(f"Wallet cambiato a: {name}")
+            self.show_status(f"{self.t('wallet_switched_to')}: {name}")
             self.refresh_list()
             self.main.reset_all_views()
         else:
-            self.show_status(result.get("message", "Errore sconosciuto"), True)
+            self.show_status(result.get("message", self.t("unknown_error")), True)
 
     def derive_addresses(self):
-        keyword, ok = QInputDialog.getText(self, "Deriva Indirizzi", "Keyword (default):")
+        keyword, ok = QInputDialog.getText(self, self.t("derive_addresses"), 
+                                          f"{self.t('keyword_default')}:")
         if not ok:
             return
         if not keyword:
             keyword = "default"
         
-        count, ok = QInputDialog.getInt(self, "Deriva Indirizzi", "Numero:", 5, 1, 20, 1)
+        count, ok = QInputDialog.getInt(self, self.t("derive_addresses"), 
+                                       self.t("number"), 5, 1, 20, 1)
         if not ok:
             return
         
         result = self.main.backend.derive_addresses(keyword, count)
         if not result.get("success"):
-            self.show_status(result.get("message", "Errore"), True)
+            self.show_status(result.get("message", self.t("error")), True)
             return
         
         addresses = result.get("addresses", [])
         if not addresses:
-            self.show_status("Nessun indirizzo derivato", True)
+            self.show_status(self.t("no_addresses_derived"), True)
             return
         
-        msg = f"📤 INDIRIZZI DERIVATI ({keyword}: 0-{len(addresses)-1})\n"
+        msg = f"📤 {self.t('derived_addresses')} ({keyword}: 0-{len(addresses)-1})\n"
         msg += "=" * 80 + "\n"
         for addr in addresses:
             idx = addr.get("index", 0)
@@ -878,28 +1322,36 @@ class WalletView(ListViewWithDetail):
             msg += f"   Priv: {priv[:30]}...\n"
             msg += f"   Pub:  {pub[:30]}...\n\n"
         
-        QMessageBox.information(self, "Indirizzi Derivati", msg)
-        self.show_status(f"Derivati {len(addresses)} indirizzi")
+        QMessageBox.information(self, self.t("derived_addresses"), msg)
+        self.show_status(f"{self.t('derived')} {len(addresses)} {self.t('addresses')}")
 
     def wallet_info(self):
         result = self.main.backend.get_wallet_info()
         if not result.get("success"):
-            self.show_status(result.get("message", "Errore"), True)
+            self.show_status(result.get("message", self.t("error")), True)
             return
         
-        msg = f"📊 INFO WALLET\n"
+        msg = f"📊 {self.t('wallet_info')}\n"
         msg += "=" * 60 + "\n"
-        msg += f"  Nome:       {self.main.backend._get_active_wallet_name()}\n"
-        msg += f"  Crypto:     {result.get('crypto', 'N/A')}\n"
-        msg += f"  Network:    {result.get('network', 'N/A').upper()}\n"
-        msg += f"  Address:    {result.get('address', 'N/A')}\n"
-        msg += f"  Seed Type:  {result.get('seed_type', 'N/A')}\n"
+        msg += f"  {self.t('wallet_name')}:       {self.main.backend._get_active_wallet_name()}\n"
+        msg += f"  {self.t('crypto')}:     {result.get('crypto', 'N/A')}\n"
+        msg += f"  {self.t('network')}:    {result.get('network', 'N/A').upper()}\n"
+        msg += f"  {self.t('address')}:    {result.get('address', 'N/A')}\n"
+        msg += f"  {self.t('seed_type')}:  {result.get('seed_type', 'N/A')}\n"
         if result.get('balance') is not None:
-            msg += f"  Balance:    {result.get('balance', 0):.6f} {result.get('crypto', 'XRP')}\n"
+            msg += f"  {self.t('balance')}:    {result.get('balance', 0):.6f} {result.get('crypto', 'XRP')}\n"
         
-        show_private = QMessageBox.question(self, "Info Wallet", 
-            "Mostrare anche chiavi private/seed?", 
-            QMessageBox.Yes | QMessageBox.No) == QMessageBox.Yes
+        msg_box = QMessageBox(self)
+        msg_box.setWindowTitle(self.t("wallet_info"))
+        msg_box.setText(self.t("show_private_keys"))
+        
+        yes_button = msg_box.addButton(self.t("yes"), QMessageBox.YesRole)
+        no_button = msg_box.addButton(self.t("no"), QMessageBox.NoRole)
+        msg_box.setDefaultButton(no_button)
+        
+        msg_box.exec()
+        
+        show_private = (msg_box.clickedButton() == yes_button)
         
         if show_private:
             if result.get('mnemonic'):
@@ -914,34 +1366,42 @@ class WalletView(ListViewWithDetail):
                 msg += f"  Private Key: {result.get('private_key')}\n"
         
         if result.get('derived_wallets'):
-            msg += f"\n  📂 Wallet derivati: {len(result.get('derived_wallets', []))}\n"
+            msg += f"\n  📂 {self.t('derived_wallets')}: {len(result.get('derived_wallets', []))}\n"
             for w in result.get('derived_wallets', [])[:5]:
                 msg += f"     - {w.get('address', 'N/A')} ({w.get('keyword', 'default')}:{w.get('index', 0)})\n"
         
-        QMessageBox.information(self, "Info Wallet", msg)
+        QMessageBox.information(self, self.t("wallet_info"), msg)
 
     def fund_testnet(self):
         result = self.main.backend.fund_testnet()
         if result.get("success"):
-            self.show_status(result.get("message", "Testnet funded!"))
+            self.show_status(result.get("message", self.t("testnet_funded")))
         else:
-            self.show_status(result.get("message", "Errore"), True)
+            self.show_status(result.get("message", self.t("error")), True)
 
     def export_wallet(self):
-        include_private = QMessageBox.question(self, "Esporta", 
-            "Includere chiave privata?", 
-            QMessageBox.Yes | QMessageBox.No) == QMessageBox.Yes
+        msg_box = QMessageBox(self)
+        msg_box.setWindowTitle(self.t("export_wallet"))
+        msg_box.setText(self.t("include_private_key"))
+        
+        yes_button = msg_box.addButton(self.t("yes"), QMessageBox.YesRole)
+        no_button = msg_box.addButton(self.t("no"), QMessageBox.NoRole)
+        msg_box.setDefaultButton(no_button)
+        
+        msg_box.exec()
+        
+        include_private = (msg_box.clickedButton() == yes_button)
         
         result = self.main.backend.export_wallet(include_private)
         if result.get("success"):
             data = result.get("data", {})
             msg = json.dumps(data, indent=2, default=str)
-            QMessageBox.information(self, "Esporta Wallet", 
-                f"📤 DATI WALLET\n\n{msg[:2000]}\n\n" + 
+            QMessageBox.information(self, self.t("export_wallet"), 
+                f"📤 {self.t('wallet_data')}\n\n{msg[:2000]}\n\n" + 
                 ("... troncato" if len(msg) > 2000 else ""))
-            self.show_status("Wallet esportato")
+            self.show_status(self.t("wallet_exported"))
         else:
-            self.show_status(result.get("message", "Errore"), True)
+            self.show_status(result.get("message", self.t("error")), True)
 
     def change_network(self, network):
         if not self.main.backend:
@@ -949,10 +1409,10 @@ class WalletView(ListViewWithDetail):
         try:
             manager = self.main.backend.wallet._xrp_manager
             manager.set_network(network)
-            self.show_status(f"Network cambiato a: {network.upper()}")
+            self.show_status(f"{self.t('network_changed_to')}: {network.upper()}")
             self.main.update_wallet_name()
         except Exception as e:
-            self.show_status(f"Errore: {e}", True)
+            self.show_status(f"{self.t('error')}: {e}", True)
             self.update_network_status()
 
     def change_crypto(self, crypto):
@@ -961,415 +1421,8 @@ class WalletView(ListViewWithDetail):
         try:
             manager = self.main.backend.wallet._xrp_manager
             manager.set_crypto(crypto)
-            self.show_status(f"Crypto cambiata a: {crypto}")
+            self.show_status(f"{self.t('crypto_changed_to')}: {crypto}")
             self.main.update_wallet_name()
         except Exception as e:
-            self.show_status(f"Errore: {e}", True)
+            self.show_status(f"{self.t('error')}: {e}", True)
             self.update_network_status()
-
-
-# ============================================================
-# SETTINGS VIEW
-# ============================================================
-
-class SettingsView(QWidget):
-    def __init__(self, main_window):
-        super().__init__()
-        self.main = main_window
-        self.setup_ui()
-    
-    def setup_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(30, 30, 30, 30)
-        layout.setSpacing(15)
-        
-        title = QLabel("◈ IMPOSTAZIONI")
-        title.setObjectName("view_title")
-        layout.addWidget(title)
-        
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
-        
-        scroll_widget = QWidget()
-        scroll_layout = QVBoxLayout(scroll_widget)
-        scroll_layout.setSpacing(15)
-        
-        # CAMBIA PASSWORD
-        pwd_group = QGroupBox("◈ CAMBIA PASSWORD")
-        pwd_layout = QFormLayout(pwd_group)
-        
-        self.old_pwd = QLineEdit()
-        self.old_pwd.setEchoMode(QLineEdit.Password)
-        self.old_pwd.setPlaceholderText("> old password")
-        self.new_pwd = QLineEdit()
-        self.new_pwd.setEchoMode(QLineEdit.Password)
-        self.new_pwd.setPlaceholderText("> new password")
-        self.confirm_pwd = QLineEdit()
-        self.confirm_pwd.setEchoMode(QLineEdit.Password)
-        self.confirm_pwd.setPlaceholderText("> confirm password")
-        
-        pwd_layout.addRow("OLD:", self.old_pwd)
-        pwd_layout.addRow("NEW:", self.new_pwd)
-        pwd_layout.addRow("CONFIRM:", self.confirm_pwd)
-        
-        change_btn = QPushButton("◈ CAMBIA")
-        change_btn.clicked.connect(self.change_password)
-        pwd_layout.addRow("", change_btn)
-        scroll_layout.addWidget(pwd_group)
-        
-        # RETE
-        net_group = QGroupBox("◈ RETE")
-        net_layout = QVBoxLayout(net_group)
-        
-        internet_layout = QHBoxLayout()
-        internet_layout.addWidget(QLabel("INTERNET:"))
-        self.internet_status = QLabel("?")
-        self.internet_status.setObjectName("status")
-        internet_layout.addWidget(self.internet_status)
-        internet_layout.addStretch()
-        self.internet_toggle = QPushButton("◈ TOGGLE")
-        self.internet_toggle.clicked.connect(self.toggle_internet)
-        internet_layout.addWidget(self.internet_toggle)
-        net_layout.addLayout(internet_layout)
-        
-        tor_layout = QHBoxLayout()
-        tor_layout.addWidget(QLabel("TOR:"))
-        self.tor_status = QLabel("?")
-        self.tor_status.setObjectName("status")
-        tor_layout.addWidget(self.tor_status)
-        tor_layout.addStretch()
-        self.tor_toggle = QPushButton("◈ TOGGLE")
-        self.tor_toggle.clicked.connect(self.toggle_tor)
-        tor_layout.addWidget(self.tor_toggle)
-        net_layout.addLayout(tor_layout)
-        
-        tor_port_layout = QHBoxLayout()
-        tor_port_layout.addWidget(QLabel("TOR PORT:"))
-        self.tor_port_input = QLineEdit()
-        self.tor_port_input.setPlaceholderText("9050")
-        self.tor_port_input.setFixedWidth(80)
-        tor_port_layout.addWidget(self.tor_port_input)
-        tor_port_layout.addStretch()
-        tor_port_btn = QPushButton("◈ APPLICA")
-        tor_port_btn.clicked.connect(self.set_tor_port)
-        tor_port_layout.addWidget(tor_port_btn)
-        net_layout.addLayout(tor_port_layout)
-        
-        scroll_layout.addWidget(net_group)
-        
-        # GATEWAY CONFIG
-        gw_group = QGroupBox("◈ CONFIGURAZIONE GATEWAY")
-        gw_layout = QFormLayout(gw_group)
-        
-        self.gw_name = QLineEdit()
-        self.gw_name.setPlaceholderText("gateway-TEST")
-        gw_layout.addRow("Nome Gateway:", self.gw_name)
-        
-        self.announce_interval = QSpinBox()
-        self.announce_interval.setRange(10, 3600)
-        self.announce_interval.setSuffix(" sec")
-        gw_layout.addRow("Announce Interval:", self.announce_interval)
-        
-        self.ledger_check_interval = QSpinBox()
-        self.ledger_check_interval.setRange(60, 86400)
-        self.ledger_check_interval.setSuffix(" sec")
-        gw_layout.addRow("Ledger Check Interval:", self.ledger_check_interval)
-        
-        self.ledger_timeout = QSpinBox()
-        self.ledger_timeout.setRange(1, 60)
-        self.ledger_timeout.setSuffix(" sec")
-        gw_layout.addRow("Ledger Timeout:", self.ledger_timeout)
-        
-        self.query_interval = QSpinBox()
-        self.query_interval.setRange(60, 86400)
-        self.query_interval.setSuffix(" sec")
-        gw_layout.addRow("Query Interval:", self.query_interval)
-        
-        self.max_peers_to_query = QSpinBox()
-        self.max_peers_to_query.setRange(1, 50)
-        gw_layout.addRow("Max Peers to Query:", self.max_peers_to_query)
-        
-        self.max_hops_for_query = QSpinBox()
-        self.max_hops_for_query.setRange(1, 10)
-        gw_layout.addRow("Max Hops for Query:", self.max_hops_for_query)
-        
-        self.query_timeout = QSpinBox()
-        self.query_timeout.setRange(5, 300)
-        self.query_timeout.setSuffix(" sec")
-        gw_layout.addRow("Query Timeout:", self.query_timeout)
-        
-        self.discover_since = QSpinBox()
-        self.discover_since.setRange(60, 604800)
-        self.discover_since.setSuffix(" sec")
-        gw_layout.addRow("Discover Since:", self.discover_since)
-        
-        scroll_layout.addWidget(gw_group)
-        
-        # WALLET CONFIG
-        w_group = QGroupBox("◈ CONFIGURAZIONE WALLET")
-        w_layout = QFormLayout(w_group)
-        
-        self.wallet_name = QLineEdit()
-        self.wallet_name.setPlaceholderText("wallet")
-        w_layout.addRow("Nome Wallet:", self.wallet_name)
-        
-        self.wallet_announce = QSpinBox()
-        self.wallet_announce.setRange(10, 3600)
-        self.wallet_announce.setSuffix(" sec")
-        w_layout.addRow("Wallet Announce Interval:", self.wallet_announce)
-        
-        self.wallet_discover = QSpinBox()
-        self.wallet_discover.setRange(60, 604800)
-        self.wallet_discover.setSuffix(" sec")
-        w_layout.addRow("Wallet Discover Since:", self.wallet_discover)
-        
-        scroll_layout.addWidget(w_group)
-        
-        # SYNC CONFIG
-        sync_group = QGroupBox("◈ SYNC")
-        sync_layout = QFormLayout(sync_group)
-        
-        self.peers_per_cycle = QSpinBox()
-        self.peers_per_cycle.setRange(1, 20)
-        sync_layout.addRow("Peers per Cycle:", self.peers_per_cycle)
-        
-        self.sync_timeout = QSpinBox()
-        self.sync_timeout.setRange(1, 60)
-        self.sync_timeout.setSuffix(" sec")
-        sync_layout.addRow("Sync Timeout:", self.sync_timeout)
-        
-        scroll_layout.addWidget(sync_group)
-        
-        # BACKGROUND
-        bg_group = QGroupBox("◈ BACKGROUND")
-        bg_layout = QHBoxLayout(bg_group)
-        self.background_check = QCheckBox("Background mode")
-        bg_layout.addWidget(self.background_check)
-        bg_layout.addStretch()
-        scroll_layout.addWidget(bg_group)
-        
-        # SKIN SELECTOR
-        skin_group = QGroupBox("🎨 SKIN")
-        skin_layout = QHBoxLayout(skin_group)
-        self.skin_combo = QComboBox()
-
-        available_skins = self.main.get_available_skins()
-        for skin in available_skins:
-            display_name = skin.capitalize()
-            self.skin_combo.addItem(display_name, skin)
-
-        current_skin = self.main.settings.value("skin", "dark")
-        index = self.skin_combo.findData(current_skin)
-        if index >= 0:
-            self.skin_combo.setCurrentIndex(index)
-
-        self.skin_combo.currentIndexChanged.connect(self.change_skin)
-        skin_layout.addWidget(QLabel("Tema:"))
-        skin_layout.addWidget(self.skin_combo)
-        skin_layout.addStretch()
-        scroll_layout.addWidget(skin_group)
-        
-        # LANGUAGE SELECTOR
-        lang_group = QGroupBox("🌍 LINGUA")
-        lang_layout = QHBoxLayout(lang_group)
-        self.lang_combo = QComboBox()
-        self.lang_combo.addItems(["English", "Italiano", "Español"])
-        self.lang_combo.setCurrentText("English")
-        self.lang_combo.currentTextChanged.connect(self.change_language)
-        lang_layout.addWidget(QLabel("Lingua:"))
-        lang_layout.addWidget(self.lang_combo)
-        lang_layout.addStretch()
-        scroll_layout.addWidget(lang_group)
-        
-        # BOTTONI SALVA E RICARICA
-        btn_layout = QHBoxLayout()
-        save_btn = QPushButton("◈ SALVA CONFIG")
-        save_btn.clicked.connect(self.save_config)
-        reload_btn = QPushButton("◈ RICARICA CONFIG")
-        reload_btn.clicked.connect(self.load_config)
-        btn_layout.addWidget(save_btn)
-        btn_layout.addWidget(reload_btn)
-        scroll_layout.addLayout(btn_layout)
-        
-        # CONFIG DISPLAY - DENTRO LO SCROLL CON ALTEZZA FISSA
-        self.config_display = QTextEdit()
-        self.config_display.setReadOnly(True)
-        self.config_display.setFont(QFont("Courier New", 9))
-        self.config_display.setFixedHeight(400)
-        scroll_layout.addWidget(self.config_display)
-        
-        scroll_layout.addStretch()
-        scroll.setWidget(scroll_widget)
-        layout.addWidget(scroll)
-        
-        self.status_label = QLabel()
-        self.status_label.setObjectName("status")
-        layout.addWidget(self.status_label)
-        
-        self.load_config()
-        self.update_network_status()
-    
-    def change_skin(self, index):
-        skin_name = self.skin_combo.itemData(index)
-        if skin_name:
-            if self.main.apply_skin(skin_name):
-                self.status_label.setText(f"✅ Skin cambiata: {skin_name}")
-            else:
-                self.status_label.setText(f"❌ Skin {skin_name} non trovata")
-    
-    def change_language(self, lang_name):
-        self.status_label.setText(f"✅ Lingua cambiata: {lang_name}")
-    
-    def load_config(self):
-        try:
-            config_path = Path("annuncio_config.json")
-            if config_path.exists():
-                with open(config_path) as f:
-                    config = json.load(f)
-                
-                gw = config.get("gateway", {})
-                w = config.get("wallet", {})
-                sync = config.get("sync", {})
-                bg = config.get("background", False)
-                
-                self.gw_name.setText(gw.get("name", ""))
-                self.announce_interval.setValue(gw.get("announce_interval", 300))
-                self.ledger_check_interval.setValue(gw.get("ledger_check_interval", 1800))
-                self.ledger_timeout.setValue(gw.get("ledger_timeout_seconds", 5))
-                self.query_interval.setValue(gw.get("query_interval", 3600))
-                self.max_peers_to_query.setValue(gw.get("max_peers_to_query", 10))
-                self.max_hops_for_query.setValue(gw.get("max_hops_for_query", 7))
-                self.query_timeout.setValue(gw.get("query_timeout_seconds", 30))
-                self.discover_since.setValue(gw.get("discover_since_seconds", 86400))
-                
-                self.wallet_name.setText(w.get("name", ""))
-                self.wallet_announce.setValue(w.get("announce_interval", 1800))
-                self.wallet_discover.setValue(w.get("discover_since_seconds", 86400))
-                
-                self.peers_per_cycle.setValue(sync.get("peers_per_cycle", 2))
-                self.sync_timeout.setValue(sync.get("timeout_seconds", 5))
-                
-                self.background_check.setChecked(bg)
-                
-                self.config_display.setText(json.dumps(config, indent=4))
-                self.status_label.setText("✅ Config caricato")
-            else:
-                self.config_display.setText("⚠️ Config non trovato - usati valori di default")
-                self.status_label.setText("⚠️ Config non trovato")
-        except Exception as e:
-            self.config_display.setText(f"❌ Errore: {e}")
-            self.status_label.setText(f"❌ Errore: {e}")
-    
-    def save_config(self):
-        try:
-            config = {
-                "gateway": {
-                    "name": self.gw_name.text() or "gateway-TEST",
-                    "announce_interval": self.announce_interval.value(),
-                    "internet": "on" if self.main.backend.use_internet else "off",
-                    "use_tor": "on" if self.main.backend.use_tor else "off",
-                    "tor_socks_port": int(self.tor_port_input.text() or 9050),
-                    "tor_timeout_seconds": 30,
-                    "ledger_check_interval": self.ledger_check_interval.value(),
-                    "ledger_timeout_seconds": self.ledger_timeout.value(),
-                    "query_interval": self.query_interval.value(),
-                    "max_peers_to_query": self.max_peers_to_query.value(),
-                    "max_hops_for_query": self.max_hops_for_query.value(),
-                    "query_timeout_seconds": self.query_timeout.value(),
-                    "discover_since_seconds": self.discover_since.value()
-                },
-                "wallet": {
-                    "name": self.wallet_name.text() or "wallet",
-                    "announce_interval": self.wallet_announce.value(),
-                    "discover_since_seconds": self.wallet_discover.value()
-                },
-                "sync": {
-                    "peers_per_cycle": self.peers_per_cycle.value(),
-                    "timeout_seconds": self.sync_timeout.value()
-                },
-                "background": self.background_check.isChecked()
-            }
-            
-            config_path = Path("annuncio_config.json")
-            with open(config_path, 'w') as f:
-                json.dump(config, f, indent=4)
-            
-            self.config_display.setText(json.dumps(config, indent=4))
-            self.status_label.setText("✅ Config salvato!")
-            
-        except Exception as e:
-            self.status_label.setText(f"❌ Errore salvataggio: {e}")
-    
-    def update_network_status(self):
-        if not self.main.backend:
-            return
-        try:
-            internet_on = self.main.backend.use_internet
-            self.internet_status.setText("🌐 ON" if internet_on else "📡 OFF")
-            self.internet_status.setStyleSheet("color: #00ff41;" if internet_on else "color: #ff6b6b;")
-            
-            tor_on = self.main.backend.use_tor
-            self.tor_status.setText("🧅 ON" if tor_on else "OFF")
-            self.tor_status.setStyleSheet("color: #00ff41;" if tor_on else "color: #ff6b6b;")
-            
-            self.tor_port_input.setText(str(self.main.backend.tor_socks_port))
-            
-        except Exception as e:
-            self.status_label.setText(f"❌ Errore: {e}")
-    
-    def toggle_internet(self):
-        if not self.main.backend:
-            return
-        current = self.main.backend.use_internet
-        self.main.backend.set_use_internet(not current)
-        self.update_network_status()
-        if hasattr(self.main, 'reticulum_view'):
-            QTimer.singleShot(500, self.main.reticulum_view.update_status)
-        self.status_label.setText("🌐 Internet " + ("attivato" if not current else "disattivato"))
-    
-    def toggle_tor(self):
-        if not self.main.backend:
-            return
-        current = self.main.backend.use_tor
-        self.main.backend.set_use_tor(not current)
-        self.update_network_status()
-        if hasattr(self.main, 'reticulum_view'):
-            QTimer.singleShot(500, self.main.reticulum_view.update_status)
-        self.status_label.setText("🧅 TOR " + ("attivato" if not current else "disattivato"))
-    
-    def set_tor_port(self):
-        if not self.main.backend:
-            return
-        try:
-            port = int(self.tor_port_input.text())
-            self.main.backend.tor_socks_port = port
-            self.main.backend._update_proxy()
-            self.status_label.setText(f"✅ TOR port impostato a {port}")
-        except ValueError:
-            self.status_label.setText("❌ Porta non valida")
-    
-    def change_password(self):
-        old = self.old_pwd.text()
-        new = self.new_pwd.text()
-        confirm = self.confirm_pwd.text()
-        
-        if new != confirm:
-            self.status_label.setText("❌ > PASSWORDS DO NOT MATCH")
-            return
-        
-        if len(new) < 4:
-            self.status_label.setText("❌ > PASSWORD TOO SHORT")
-            return
-        
-        try:
-            result = self.main.backend.change_password(old, new)
-            if result.get("success"):
-                self.status_label.setText("✅ > PASSWORD CHANGED!")
-                self.old_pwd.clear()
-                self.new_pwd.clear()
-                self.confirm_pwd.clear()
-            else:
-                self.status_label.setText(f"❌ > {result.get('message', 'UNKNOWN ERROR')}")
-        except Exception as e:
-            self.status_label.setText(f"❌ > {e}")

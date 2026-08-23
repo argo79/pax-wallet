@@ -3,7 +3,6 @@
 gateway_metrics.py - Gestione metriche tra gateway (STANDARD RETICULUM)
 """
 
-import json5
 import sqlite3
 import json
 import time
@@ -74,6 +73,7 @@ class GatewayMetrics:
         self._tor_reachable = False
         self._ledger_timeout = 5
         self._ledger_check_interval = 3600
+        self._start_time = time.time()  # per calcolare uptime
         self._init_db()
     
     def set_use_internet(self, use_internet: bool):
@@ -280,19 +280,23 @@ class GatewayMetrics:
     # ============================================================
     
     def build_info_response(self, client_latency_ms: float = None, client_hops: int = None) -> GatewayInfoResponse:
+        # Nota: fee e fee_asset sono impostati a stringa vuota per evitare hardcode.
+        # In futuro potranno essere letti da configurazione esterna se necessario.
+        uptime = int(time.time() - self._start_time)
+        
         if not self._use_internet:
             return GatewayInfoResponse(
                 gateway_id=self._my_gateway_id or self.identity.hash.hex(),
                 name=self.gateway_name,
                 identity_hash=self.identity.hash.hex(),
                 networks=["xrpl", "stellar"],
-                assets=["XRP", "RLUSD", "XLM"],
-                fee="0.00001",
-                fee_asset="RLUSD",
+                assets=["XRP", "XLM"],
+                fee="",
+                fee_asset="",
                 version="1.0.0",
                 has_internet=False,
                 reputation=85,
-                uptime=int(time.time()),
+                uptime=uptime,
                 timestamp=int(time.time()),
                 xrp_latency_ms=None,
                 stellar_latency_ms=None,
@@ -311,13 +315,13 @@ class GatewayMetrics:
             name=self.gateway_name,
             identity_hash=self.identity.hash.hex(),
             networks=["xrpl", "stellar"],
-            assets=["XRP", "RLUSD", "XLM"],
-            fee="0.00001",
-            fee_asset="RLUSD",
+            assets=["XRP", "XLM"],
+            fee="",
+            fee_asset="",
             version="1.0.0",
             has_internet=ledger_status.get("has_internet", False),
             reputation=85,
-            uptime=int(time.time()),
+            uptime=uptime,
             timestamp=int(time.time()),
             xrp_latency_ms=ledger_status.get("xrp", {}).get("latency_ms"),
             stellar_latency_ms=ledger_status.get("stellar", {}).get("latency_ms"),
@@ -388,26 +392,17 @@ class GatewayMetrics:
             response_json = json.dumps(response_dict)
             response_bytes = response_json.encode()
             
-            # 🔥 USA SEMPRE RESOURCE PER ESSERE SICURI (gestisce MTU automaticamente)
+            # 🔥 INVIO TRAMITE RESOURCE (se link disponibile)
             if link is not None:
                 print(f"📤 Invio risposta via Resource ({len(response_bytes)} bytes)")
                 try:
                     from RNS import Resource
-                    resource = Resource(link, response_bytes, is_response=True)
-                    resource.set_timeout(30)
-                    # Aspetta il completamento
-                    start = time.time()
-                    while not resource.is_complete() and (time.time() - start) < 30:
-                        time.sleep(0.1)
-                    if resource.is_complete():
-                        print(f"✅ Resource inviato completato")
-                    else:
-                        print(f"⚠️ Resource non completato in tempo")
-                    return None  # Già inviato
+                    resource = Resource(response_bytes, link, is_response=True)
+                    print(f"✅ Resource inviato")
+                    return None  # Gestito da RNS
                 except Exception as e:
-                    print(f"⚠️ Errore invio Resource: {e}")
-                    # Fallback: prova pacchetto
-                    print(f"📤 Fallback a pacchetto ({len(response_bytes)} bytes)")
+                    print(f"⚠️ Errore invio Resource, fallback a pacchetto: {e}")
+                    # Fallback: ritorna JSON per essere inviato come pacchetto
                     return response_json
             
             # Se link è None, ritorna JSON per essere inviato come pacchetto
@@ -448,8 +443,8 @@ class GatewayMetrics:
                     info.get("identity_hash", ""),
                     json.dumps(info.get("networks", [])),
                     json.dumps(info.get("assets", [])),
-                    info.get("fee", "0.00001"),
-                    info.get("fee_asset", "XRP"),
+                    info.get("fee", ""),               # default vuoto
+                    info.get("fee_asset", ""),         # default vuoto
                     info.get("version", "1.0.0"),
                     1 if info.get("has_internet", False) else 0,
                     info.get("reputation", 50),

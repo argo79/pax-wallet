@@ -42,49 +42,6 @@ def print_cyan(msg): print(f"{Colors.CYAN}{msg}{Colors.RESET}")
 def print_bold(msg): print(f"{Colors.BOLD}{msg}{Colors.RESET}")
 
 # ============================================================
-# UTILITY CONDIVISE (ESPORTATE PER IL FRONTEND)
-# ============================================================
-
-def format_time_ago(timestamp: int) -> str:
-    if not timestamp:
-        return "Mai"
-    now = int(time.time())
-    diff = now - timestamp
-    if diff < 60:
-        return "Poco fa"
-    elif diff < 3600:
-        mins = diff // 60
-        return f"{mins} min fa" if mins > 1 else "1 min fa"
-    elif diff < 86400:
-        hours = diff // 3600
-        return f"{hours} ore fa" if hours > 1 else "1 ora fa"
-    elif diff < 604800:
-        days = diff // 86400
-        return f"{days} giorni fa" if days > 1 else "1 giorno fa"
-    else:
-        weeks = diff // 604800
-        return f"{weeks} sett fa" if weeks > 1 else "1 sett fa"
-
-def parse_tx_date(tx: Dict, tx_data: Dict) -> str:
-    date_str = ""
-    try:
-        if "date" in tx:
-            ledger_time = tx.get("date", 0)
-            if ledger_time:
-                date_obj = datetime.fromtimestamp(ledger_time + 946684800)
-                date_str = date_obj.strftime("%Y-%m-%d %H:%M:%S")
-    except:
-        pass
-    if not date_str and "close_time_iso" in tx_data:
-        try:
-            close_time = tx_data.get("close_time_iso", "")
-            if close_time:
-                date_str = close_time.replace("T", " ").replace("Z", "")[:19]
-        except:
-            pass
-    return date_str
-
-# ============================================================
 # PATCH PER RETICULUM
 # ============================================================
 import RNS
@@ -158,6 +115,21 @@ except ImportError as e:
 
 import colorama
 colorama.init()
+
+# ============================================================
+# IMPORT UTILITY CONDIVISE
+# ============================================================
+
+from utils.helpers import (
+    format_time_ago,
+    parse_tx_date,
+    decode_currency_hex,
+    validate_wallet_name,
+    format_address,
+    get_network_display,
+    get_active_wallet_name,
+    get_wallet_display,
+)
 
 # ============================================================
 # CLASSE BACKEND
@@ -317,15 +289,16 @@ class WalletBackend:
         return True
 
     def _update_proxy(self):
-        """Imposta le variabili d'ambiente per proxy SOCKS5 se TOR è attivo."""
         if self.use_tor:
             proxy = f"socks5h://127.0.0.1:{self.tor_socks_port}"
             os.environ['HTTP_PROXY'] = proxy
             os.environ['HTTPS_PROXY'] = proxy
+            os.environ['ALL_PROXY'] = proxy
             print_blue(f"🧅 TOR attivo: proxy su {proxy}")
         else:
             os.environ.pop('HTTP_PROXY', None)
             os.environ.pop('HTTPS_PROXY', None)
+            os.environ.pop('ALL_PROXY', None)
             print_green("🌐 TOR disattivato, connessione diretta")
         self._client = None
 
@@ -369,17 +342,22 @@ class WalletBackend:
             return False
 
     def _get_public_ip(self) -> str:
+        """Ottiene IP pubblico via TOR o diretto"""
         try:
             import requests
-            proxies = {}
+            session = requests.Session()
+            
             if self.use_tor:
                 proxy = f"socks5h://127.0.0.1:{self.tor_socks_port}"
-                proxies = {'http': proxy, 'https': proxy}
-            r = requests.get("https://api.ipify.org?format=json", proxies=proxies, timeout=10)
+                session.proxies = {'http': proxy, 'https': proxy}
+            else:
+                session.trust_env = False
+            
+            r = session.get("https://api.ipify.org?format=json", timeout=10)
             if r.status_code == 200:
                 return r.json().get("ip", "N/A")
-        except:
-            pass
+        except Exception as e:
+            print_yellow(f"⚠️ Errore IP pubblico: {e}")
         return "N/A"
 
     # ============================================================
@@ -433,7 +411,6 @@ class WalletBackend:
         try:
             import json
             import threading
-            import tempfile
             from RNS import Packet, Link, Identity, Destination, Resource
             
             dest_hash = bytes.fromhex(gateway_id)
@@ -509,14 +486,8 @@ class WalletBackend:
             if len(request_bytes) > 450:
                 print(f"📤 Richiesta grande ({len(request_bytes)} bytes), invio via Resource...")
                 try:
-                    with tempfile.NamedTemporaryFile(mode='wb', suffix='.json', delete=False) as tmp:
-                        tmp.write(request_bytes)
-                        tmp_path = tmp.name
-                    file_obj = open(tmp_path, 'rb')
-                    resource = Resource(file_obj, link, is_response=False)
-                    resource.data_size = len(request_bytes)
+                    resource = RNS.Resource(request_bytes, link, is_response=False)
                     print(f"📤 Resource inviato ({len(request_bytes)} bytes)")
-                    time.sleep(0.5)
                 except Exception as e:
                     print(f"⚠️ Errore invio Resource: {e}")
                     Packet(link, request_bytes).send()
@@ -527,24 +498,26 @@ class WalletBackend:
             
             start_time = time.time()
             while time.time() - start_time < timeout:
-                if response_received.is_set():
-                    break
-                if resource_received.is_set():
+                if response_received.is_set() or resource_received.is_set():
                     break
                 time.sleep(0.1)
             
-            if resource_received.is_set():
-                if resource_data and not resource_error:
-                    try:
-                        return json.loads(resource_data.decode())
-                    except Exception as e:
-                        print_red(f"❌ Errore decodifica resource: {e}")
-                        return None
-                else:
-                    print_red(f"❌ Errore resource: {resource_error}")
+            if resource_received.is_set() and resource_data and not resource_error:
+                try:
+                    response_data = json.loads(resource_data.decode())
+                except Exception as e:
+                    print_red(f"❌ Errore decodifica resource: {e}")
                     return None
+            elif resource_error:
+                print_red(f"❌ Errore resource: {resource_error}")
+                return None
             
-            if response_received.is_set() and response_data:
+            if response_data:
+                try:
+                    link.teardown()
+                    print("🔗 Link chiuso dopo risposta")
+                except:
+                    pass
                 return response_data
             
             link.teardown()
@@ -555,7 +528,105 @@ class WalletBackend:
             print_red(f"❌ Errore richiesta Reticulum: {e}")
             return None
 
+    def _sign_and_submit_trustline_reticulum(self, asset: str, issuer: str, flags: int, limit_value: str = "1000000000") -> Dict[str, Any]:
+        """Firma localmente una transazione TrustSet e la invia via Reticulum"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        
+        try:
+            from xrpl.models.transactions import TrustSet
+            from xrpl.transaction import sign as xrpl_sign
+            
+            manager = self.wallet._xrp_manager
+            wallet = manager.get_wallet()
+            
+            gateway = self._select_best_gateway()
+            if not gateway:
+                return {"success": False, "message": "Nessun gateway disponibile"}
+            
+            account_info_request = {
+                "type": "ledger_relay",
+                "version": "1.0",
+                "operation": "get_account_info",
+                "payload": {
+                    "address": wallet.classic_address,
+                    "network": manager.network,
+                    "crypto": manager.crypto_type
+                },
+                "timestamp": int(time.time()),
+                "client_gateway_id": self.reticulum.gateway_address
+            }
+            
+            account_info_response = self._send_reticulum_request(gateway['gateway_id'], account_info_request)
+            
+            if not account_info_response or not account_info_response.get("success"):
+                return {"success": False, "message": "Impossibile ottenere info account dal gateway"}
+            
+            account_info = account_info_response.get("result", {})
+            sequence = account_info.get("sequence", 0)
+            
+            if sequence == 0:
+                return {"success": False, "message": "Sequence non valida"}
+            
+            if len(asset) == 3:
+                currency = asset
+            else:
+                currency_hex = asset.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                sequence=sequence,
+                fee="10",
+                flags=flags,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": limit_value
+                }
+            )
+            
+            signed = xrpl_sign(trust_set, wallet)
+            
+            tx_blob = signed.blob()
+            if not tx_blob:
+                return {"success": False, "message": "Errore: tx_blob vuoto"}
+            
+            request = {
+                "type": "ledger_relay",
+                "version": "1.0",
+                "operation": "submit_transaction",
+                "payload": {
+                    "tx_blob": tx_blob,
+                    "network": manager.network,
+                    "crypto": manager.crypto_type
+                },
+                "timestamp": int(time.time()),
+                "client_gateway_id": self.reticulum.gateway_address
+            }
+            
+            print_blue(f"📡 Invio TrustSet firmata via Reticulum a {gateway.get('name', 'UNKNOWN')}")
+            
+            response = self._send_reticulum_request(gateway['gateway_id'], request, timeout=120)
+            
+            if response and response.get("success"):
+                result = response.get("result", {})
+                return {
+                    "success": True,
+                    "tx_hash": result.get("hash", "unknown"),
+                    "message": f"Transazione inviata via gateway"
+                }
+            
+            return {
+                "success": False,
+                "message": response.get("error", "Errore invio") if response else "Nessuna risposta"
+            }
+        
+        except Exception as e:
+            return {"success": False, "message": str(e)}
+
     def _get_balance_reticulum(self) -> Dict[str, Any]:
+        """Ottiene il saldo via Reticulum da un gateway remoto"""
         if not self.reticulum or not self.metrics:
             return {"success": False, "balance": 0, "message": "Reticulum non disponibile"}
         
@@ -598,6 +669,25 @@ class WalletBackend:
             "balance": 0,
             "message": response.get("error", "Errore richiesta Reticulum")
         }
+
+    def get_balance(self, refresh: bool = True) -> Dict[str, Any]:
+        """Ottiene il saldo - usa Internet se disponibile, altrimenti Reticulum"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "balance": 0.0, "crypto": "XRP", "message": "No wallet"}
+        
+        self._ensure_correct_network()
+        manager = self.wallet._xrp_manager
+        
+        if not self.use_internet:
+            print_blue("📡 Internet OFF - uso Reticulum per il saldo")
+            return self._get_balance_reticulum()
+        
+        try:
+            balance = manager.get_balance(refresh)
+            return {"success": True, "balance": balance, "crypto": manager.crypto_type, "message": "OK"}
+        except Exception as e:
+            print_yellow(f"⚠️ Internet fallito ({e}), fallback a Reticulum")
+            return self._get_balance_reticulum()
 
     def _get_history_reticulum(self, limit: int = 10) -> Dict[str, Any]:
         """Ottiene lo storico transazioni via Reticulum da un gateway"""
@@ -697,16 +787,14 @@ class WalletBackend:
         if not name:
             print_red("❌ Nome wallet vuoto")
             return False
-        if not re.match(r'^[a-zA-Z0-9_-]+$', name):
+        if not validate_wallet_name(name):
             print_red(f"❌ Nome wallet non valido: {name}")
             print_yellow("   Usa solo lettere, numeri, underscore (_) e trattini (-)")
             return False
         return True
     
     def _get_active_wallet_name(self) -> str:
-        if self.active_wallet_name_file.exists():
-            return self.active_wallet_name_file.read_text().strip()
-        return ""
+        return get_active_wallet_name(self.active_wallet_name_file) or ""
     
     def _set_active_wallet_name(self, name: str) -> None:
         if not self._validate_wallet_name(name):
@@ -1146,13 +1234,11 @@ class WalletBackend:
                 if crypto_param not in ["XRP", "XLM"]:
                     return {"success": False, "error": f"Crypto non supportata: {crypto_param}"}
             
-            # 🔥 IMPORTA IL WALLET
             if len(numbers_parts) == 8 and all(p.isdigit() and len(p) == 6 for p in numbers_parts):
                 result = self.wallet.import_wallet(" ".join(numbers_parts), name, crypto_param)
             else:
                 result = self.wallet.import_wallet(seed_input, name, crypto_param, passphrase=passphrase)
             
-            # 🔥 FORZA IL SALVATAGGIO DELLA PRIVATE KEY NEL MANAGER
             if manager.base_private is None and result.get("first_private_key"):
                 manager.base_private = bytes.fromhex(result["first_private_key"])
                 manager._correct_address = result.get("first_address")
@@ -1217,7 +1303,6 @@ class WalletBackend:
         if not manager or not manager.is_loaded():
             return {"success": False, "message": "No wallet loaded"}
         
-        # 🔥 USA get_address() che ricalcola dalla private key
         address = manager.get_address()
         
         info = manager.get_seed_info()
@@ -1279,26 +1364,6 @@ class WalletBackend:
             return {"success": False, "data": {}, "message": "No wallet"}
         data = self.wallet._xrp_manager.export_wallet("dict", include_private)
         return {"success": True, "data": data, "message": "OK"}
-    
-    # ============================================================
-    # BALANCE
-    # ============================================================
-    
-    def get_balance(self, refresh: bool = True) -> Dict[str, Any]:
-        if not self.wallet or not self.wallet._xrp_manager:
-            return {"success": False, "balance": 0.0, "crypto": "XRP", "message": "No wallet"}
-        
-        self._ensure_correct_network()
-        manager = self.wallet._xrp_manager
-        
-        if not self.use_internet:
-            return self._get_balance_reticulum()
-        
-        try:
-            balance = manager.get_balance(refresh)
-            return {"success": True, "balance": balance, "crypto": manager.crypto_type, "message": "OK"}
-        except Exception as e:
-            return {"success": False, "balance": 0.0, "crypto": manager.crypto_type, "message": str(e)}
 
     # ============================================================
     # TRANSACTIONS - USA I COMANDI XLM
@@ -1352,8 +1417,130 @@ class WalletBackend:
         finally:
             sys.stdout = old_stdout
 
+    def _send_payment_reticulum(self, to_address: str, amount: float, memo: str = "", destination_tag: int = None) -> Dict[str, Any]:
+        """Invia pagamento via Reticulum attraverso un gateway remoto"""
+        if not self.reticulum or not self.metrics:
+            return {"success": False, "tx_hash": "", "message": "Reticulum non disponibile"}
+        
+        gateway = self._select_best_gateway()
+        if not gateway:
+            return {"success": False, "tx_hash": "", "message": "Nessun gateway disponibile"}
+        
+        address = self.wallet.get_address()
+        crypto = self.wallet.get_crypto_type()
+        network = self.wallet._xrp_manager.network
+        
+        if crypto == "XRP":
+            from xrpl.models.transactions import Payment, Memo
+            from xrpl.transaction import autofill_and_sign
+            from xrpl.clients import JsonRpcClient
+            
+            amount_drops = str(int(amount * 1_000_000))
+            payment = Payment(
+                account=address,
+                destination=to_address,
+                amount=amount_drops
+            )
+            if destination_tag is not None:
+                payment.destination_tag = destination_tag
+            
+            if memo:
+                memo_hex = memo.encode('utf-8').hex()
+                if len(memo_hex) % 2 != 0:
+                    memo_hex = '0' + memo_hex
+                payment.memos = [Memo(memo_data=memo_hex)]
+            
+            urls = {
+                "mainnet": "https://s1.ripple.com:51234/",
+                "testnet": "https://s.altnet.rippletest.net:51234/",
+                "devnet": "https://s.devnet.rippletest.net:51234/"
+            }
+            client = JsonRpcClient(urls.get(network, urls["testnet"]))
+            wallet = self.wallet._xrp_manager.get_wallet()
+            
+            signed_tx = autofill_and_sign(payment, client, wallet)
+            
+            tx_blob = signed_tx.blob()
+            if not tx_blob:
+                return {"success": False, "tx_hash": "", "message": "Errore: tx_blob vuoto"}
+            
+            tx_data = {
+                "tx_blob": tx_blob,
+                "network": network
+            }
+            
+        elif crypto == "XLM":
+            try:
+                from stellar_sdk import Server, TransactionBuilder, Network as StellarNetwork
+                from stellar_sdk.keypair import Keypair
+                
+                horizon_url = "https://horizon.stellar.org" if network == "mainnet" else "https://horizon-testnet.stellar.org"
+                server = Server(horizon_url)
+                manager = self.wallet._xrp_manager
+                seed = manager.base_seed_stellar
+                if not seed:
+                    return {"success": False, "tx_hash": "", "message": "Nessuna seed Stellar disponibile"}
+                
+                keypair = Keypair.from_secret(seed)
+                account = server.accounts().account_id(address).call()
+                stellar_network = StellarNetwork.PUBLIC_NETWORK if network == "mainnet" else StellarNetwork.TESTNET_NETWORK
+                
+                builder = TransactionBuilder(
+                    source_account=account,
+                    network_passphrase=stellar_network,
+                    base_fee=100
+                )
+                builder.append_payment_op(
+                    destination=to_address,
+                    amount=str(amount),
+                    asset_code="XLM",
+                    asset_issuer=None
+                )
+                if memo:
+                    builder.add_text_memo(memo)
+                
+                transaction = builder.set_timeout(60).build()
+                transaction.sign(keypair)
+                tx_xdr = transaction.to_xdr()
+                
+                tx_data = {
+                    "tx_xdr": tx_xdr,
+                    "network": network,
+                    "crypto": crypto
+                }
+            except Exception as e:
+                return {"success": False, "tx_hash": "", "message": f"Errore costruzione XLM: {e}"}
+        else:
+            return {"success": False, "tx_hash": "", "message": f"Crypto non supportata: {crypto}"}
+        
+        request = {
+            "type": "ledger_relay",
+            "version": "1.0",
+            "operation": "submit_transaction",
+            "payload": tx_data,
+            "timestamp": int(time.time()),
+            "client_gateway_id": self.reticulum.gateway_address
+        }
+        
+        print_blue(f"📡 Invio transazione via Reticulum a {gateway.get('name', 'UNKNOWN')}")
+        response = self._send_reticulum_request(gateway['gateway_id'], request, timeout=120)
+        
+        if response and response.get("success"):
+            result = response.get("result", {})
+            return {
+                "success": True,
+                "tx_hash": result.get("hash", "unknown"),
+                "message": f"Transazione inviata via gateway {gateway.get('name', 'UNKNOWN')}"
+            }
+        
+        return {
+            "success": False,
+            "tx_hash": "",
+            "message": response.get("error", "Errore invio via Reticulum") if response else "Nessuna risposta"
+        }
+
     def send_payment(self, to_address: str, amount: float, memo: str = "", 
-                     encrypt_memo: bool = True) -> Dict[str, Any]:
+                     encrypt_memo: bool = True, destination_tag: int = None) -> Dict[str, Any]:
         """Invia pagamento - XRP usa manager diretto, XLM usa comando xlm_commands"""
         if not self.wallet or not self.wallet._xrp_manager:
             return {"success": False, "tx_hash": "", "message": "No wallet"}
@@ -1364,6 +1551,10 @@ class WalletBackend:
         memo_to_send = memo
         if memo_to_send and len(memo_to_send) > 1024:
             return {"success": False, "tx_hash": "", "message": "Memo too long (max 1024 chars)"}
+        
+        if not self.use_internet:
+            print_blue("📡 Internet OFF - invio via Reticulum")
+            return self._send_payment_reticulum(to_address, amount, memo_to_send, destination_tag)
         
         if crypto == "XLM":
             args = [to_address, str(amount)]
@@ -1384,9 +1575,9 @@ class WalletBackend:
                 return {"success": False, "tx_hash": "", "message": error_msg}
         
         else:
-            return self._send_xrp(to_address, amount, memo_to_send)
+            return self._send_xrp(to_address, amount, memo_to_send, destination_tag)
 
-    def _send_xrp(self, to_address: str, amount: float, memo: str) -> Dict[str, Any]:
+    def _send_xrp(self, to_address: str, amount: float, memo: str, destination_tag: int = None) -> Dict[str, Any]:
         """Invia pagamento XRP - DIRETTO"""
         from xrpl.account import get_balance
         from xrpl.models.transactions import Payment
@@ -1405,7 +1596,6 @@ class WalletBackend:
                 if not private_key_hex:
                     return {"success": False, "tx_hash": "", "message": "Nessuna private key disponibile"}
 
-                # ✅ METODO CORRETTO - USA LA COMPRESSIONE STANDARD DELLA LIBRERIA
                 public_key_hex, address = manager._private_key_to_keypair_standard(private_key_hex)
                 wallet = XRPWallet(
                     public_key=public_key_hex,
@@ -1440,6 +1630,9 @@ class WalletBackend:
                 if len(memo_hex) % 2 != 0:
                     memo_hex = '0' + memo_hex
                 payment_params["memos"] = [Memo(memo_data=memo_hex)]
+            
+            if destination_tag is not None:
+                payment_params["destination_tag"] = destination_tag
 
             payment = Payment(**payment_params)
             tx = autofill(payment, client)
@@ -1520,7 +1713,7 @@ class WalletBackend:
             try:
                 import requests
                 address = manager.get_address()
-                horizon_url = "https://horizon-testnet.stellar.org" if manager.network == "testnet" else "https://horizon.stellar.org"
+                horizon_url = "https://horizon.stellar.org" if manager.network == "mainnet" else "https://horizon-testnet.stellar.org"
                 
                 url = f"{horizon_url}/accounts/{address}/transactions?limit={limit}&order=desc"
                 response = requests.get(url, timeout=30)
@@ -1532,9 +1725,14 @@ class WalletBackend:
                 transactions = data.get('_embedded', {}).get('records', [])
                 
                 for tx in transactions:
-                    ops_url = f"{horizon_url}/transactions/{tx.get('hash')}/operations"
+                    tx_hash = tx.get('hash')
+                    if not tx_hash:
+                        tx['_embedded'] = {'records': []}
+                        continue
+                    
+                    ops_url = f"{horizon_url}/transactions/{tx_hash}/operations"
                     try:
-                        ops_response = requests.get(ops_url, timeout=5)
+                        ops_response = requests.get(ops_url, timeout=10)
                         if ops_response.status_code == 200:
                             ops_data = ops_response.json()
                             tx['_embedded'] = ops_data.get('_embedded', {})
@@ -1632,31 +1830,404 @@ class WalletBackend:
         if not self.wallet or not self.wallet._xrp_manager:
             return {"success": False, "trustlines": [], "count": 0, "message": "No wallet"}
         
-        manager = self.wallet._xrp_manager
-        trustlines = manager.get_trustlines(refresh)
-        return {"success": True, "trustlines": trustlines, "count": len(trustlines), "message": "OK"}
+        if not self.use_internet:
+            result = self._get_trustlines_reticulum()
+        else:
+            manager = self.wallet._xrp_manager
+            trustlines = manager.get_trustlines(refresh)
+            result = {"success": True, "trustlines": trustlines, "count": len(trustlines), "message": "OK"}
+        
+        if result.get("success"):
+            for tl in result.get("trustlines", []):
+                if "rippling_status" not in tl:
+                    no_ripple = tl.get("no_ripple", False)
+                    tl["rippling_status"] = "🔒 Bloccato" if no_ripple else "🔓 Attivo"
+        
+        return result
     
     def create_trustline(self, asset: str, issuer: str, limit: float = 0) -> Dict[str, Any]:
         if not self.wallet or not self.wallet._xrp_manager:
             return {"success": False, "message": "No wallet"}
         
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00020000, str(limit))
+        
         manager = self.wallet._xrp_manager
-        return manager.set_trustline(asset, issuer, limit)
+        result = manager.set_trustline(asset, issuer, limit)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
     
     def remove_trustline(self, asset: str, issuer: str) -> Dict[str, Any]:
         if not self.wallet or not self.wallet._xrp_manager:
             return {"success": False, "message": "No wallet"}
         
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00020000, "0")
+        
         manager = self.wallet._xrp_manager
-        return manager.set_trustline(asset, issuer, 0)
+        result = manager.set_trustline(asset, issuer, 0)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
+    
+    def _get_trustlines_reticulum(self) -> Dict[str, Any]:
+        """Ottiene trustlines via Reticulum da un gateway remoto"""
+        if not self.reticulum or not self.metrics:
+            return {"success": False, "trustlines": [], "count": 0, "message": "Reticulum non disponibile"}
+        
+        gateway = self._select_best_gateway()
+        if not gateway:
+            return {"success": False, "trustlines": [], "count": 0, "message": "Nessun gateway disponibile"}
+        
+        address = self.wallet.get_address()
+        crypto = self.wallet.get_crypto_type()
+        network = self.wallet._xrp_manager.network
+        
+        request = {
+            "type": "ledger_relay",
+            "version": "1.0",
+            "operation": "get_trustlines",
+            "payload": {
+                "address": address,
+                "crypto": crypto,
+                "network": network
+            },
+            "timestamp": int(time.time()),
+            "client_gateway_id": self.reticulum.gateway_address
+        }
+        
+        print_blue(f"📡 Richiesta trustlines via Reticulum a {gateway.get('name', 'UNKNOWN')}")
+        
+        response = self._send_reticulum_request(gateway['gateway_id'], request)
+        
+        if response and response.get("success"):
+            result = response.get("result", {})
+            trustlines = result.get("trustlines", [])
+            
+            normalized = []
+            for tl in trustlines:
+                try:
+                    currency_raw = tl.get("currency", tl.get("asset_code", ""))
+                    currency = decode_currency_hex(currency_raw)
+                    issuer = tl.get("issuer", tl.get("account", tl.get("asset_issuer", "")))
+                    
+                    balance_raw = tl.get("balance", 0)
+                    if balance_raw is None or balance_raw == "":
+                        balance_float = 0.0
+                    else:
+                        balance_float = float(balance_raw)
+                    
+                    limit_raw = tl.get("limit", 0)
+                    if limit_raw is None or limit_raw == "":
+                        limit_float = 0.0
+                    else:
+                        limit_float = float(limit_raw)
+                    
+                    limit_peer_raw = tl.get("limit_peer", 0)
+                    if limit_peer_raw is None or limit_peer_raw == "":
+                        limit_peer_float = 0.0
+                    else:
+                        limit_peer_float = float(limit_peer_raw)
+                    
+                    is_active = tl.get("is_active", False)
+                    if not is_active:
+                        is_active = (balance_float > 0) or (tl.get("authorized", False) and tl.get("peer_authorized", False))
+                    
+                    normalized.append({
+                        "currency": currency,
+                        "issuer": issuer,
+                        "balance": balance_float,
+                        "limit": limit_float,
+                        "limit_peer": limit_peer_float,
+                        "authorized": tl.get("authorized", False),
+                        "peer_authorized": tl.get("peer_authorized", False),
+                        "no_ripple": tl.get("no_ripple", False),
+                        "freeze": tl.get("freeze", False),
+                        "is_active": is_active,
+                        "network": tl.get("network", "XRPL"),
+                        "address": tl.get("address", address),
+                    })
+                except Exception as e:
+                    print_yellow(f"⚠️ Errore normalizzazione trustline: {e}")
+                    normalized.append(tl)
+            
+            return {
+                "success": True,
+                "trustlines": normalized,
+                "count": result.get("count", len(normalized)),
+                "message": f"Trustlines da gateway {gateway.get('name', 'UNKNOWN')}"
+            }
+        
+        return {
+            "success": False,
+            "trustlines": [],
+            "count": 0,
+            "message": response.get("error", "Errore richiesta Reticulum")
+        }
     
     def get_trustline_info(self, asset: str, issuer: str = None) -> Dict[str, Any]:
+        """Ottiene informazioni su una trustline specifica"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        
+        try:
+            result = self.get_trustlines(refresh=False)
+            if not result.get("success"):
+                return result
+            
+            trustlines = result.get("trustlines", [])
+            if not trustlines:
+                return {"success": False, "message": "Nessuna trustline trovata"}
+            
+            asset_lower = asset.lower().strip()
+            
+            for tl in trustlines:
+                tl_asset = tl.get("currency", tl.get("asset_code", ""))
+                tl_issuer = tl.get("issuer", tl.get("account", tl.get("asset_issuer", "")))
+                
+                if tl_asset.lower() == asset_lower and (issuer is None or tl_issuer == issuer):
+                    return {
+                        "success": True,
+                        "asset": tl_asset,
+                        "issuer": tl_issuer,
+                        "balance": tl.get("balance", 0),
+                        "limit": tl.get("limit", 0),
+                        "limit_peer": tl.get("limit_peer", 0),
+                        "authorized": tl.get("authorized", False),
+                        "peer_authorized": tl.get("peer_authorized", False),
+                        "no_ripple": tl.get("no_ripple", False),
+                        "rippling_status": tl.get("rippling_status", "🔓 Attivo"),
+                        "freeze": tl.get("freeze", False),
+                        "is_active": tl.get("is_active", False),
+                        "message": "OK"
+                    }
+            
+            return {"success": False, "message": f"Trustline {asset} non trovata"}
+        except Exception as e:
+            return {"success": False, "message": str(e)}
+
+    # ============================================================
+    # TRUSTLINE - OPERAZIONI ISSUER (XRP/XLM)
+    # ============================================================
+
+    def authorize_trustline(self, asset: str, issuer: str) -> Dict[str, Any]:
+        """Autorizza l'emittente a inviarti token"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00010000)
+        
+        manager = self.wallet._xrp_manager
+        result = manager.authorize_trustline(asset, issuer)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
+
+    def unauthorize_trustline(self, asset: str, issuer: str) -> Dict[str, Any]:
+        """Revoca l'autorizzazione all'emittente"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00040000)
+        
+        manager = self.wallet._xrp_manager
+        result = manager.unauthorize_trustline(asset, issuer)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
+
+    def set_no_ripple(self, asset: str, issuer: str) -> Dict[str, Any]:
+        """Blocca il rippling"""
         if not self.wallet or not self.wallet._xrp_manager:
             return {"success": False, "message": "No wallet"}
         
         manager = self.wallet._xrp_manager
-        return manager.get_trustline_balance(asset, issuer)
-    
+        
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00020000)
+        
+        result = manager.set_no_ripple(asset, issuer)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
+
+    def clear_no_ripple(self, asset: str, issuer: str) -> Dict[str, Any]:
+        """Permetti il rippling"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        
+        manager = self.wallet._xrp_manager
+        
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00040000)
+        
+        result = manager.clear_no_ripple(asset, issuer)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
+
+    def modify_trustline_limit(self, asset: str, issuer: str, new_limit: float) -> Dict[str, Any]:
+        """Modifica il limite della trustline"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00020000, str(new_limit))
+        
+        manager = self.wallet._xrp_manager
+        result = manager.modify_trustline_limit(asset, issuer, new_limit)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
+
+    def check_trustline_status(self, asset: str, issuer: str) -> Dict[str, Any]:
+        """Verifica lo stato completo della trustline"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        
+        return self.get_trustline_info(asset, issuer)
+
+    def freeze_trustline(self, asset: str, issuer: str) -> Dict[str, Any]:
+        """Congela la trustline (solo XRP)"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        manager = self.wallet._xrp_manager
+        if manager.crypto_type != "XRP":
+            return {"success": False, "message": "Operazione disponibile solo per XRP"}
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00100000)
+        result = manager.freeze_trustline_xrp(asset, issuer)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
+
+    def unfreeze_trustline(self, asset: str, issuer: str) -> Dict[str, Any]:
+        """Scongela la trustline (solo XRP)"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        manager = self.wallet._xrp_manager
+        if manager.crypto_type != "XRP":
+            return {"success": False, "message": "Operazione disponibile solo per XRP"}
+        if not self.use_internet:
+            return self._sign_and_submit_trustline_reticulum(asset, issuer, 0x00200000)
+        result = manager.unfreeze_trustline_xrp(asset, issuer)
+        return {"success": result.get("success", False), "message": result.get("error", "OK")}
+
+    def allow_trust_issuer(self, asset: str, issuer: str, trustor: str) -> Dict[str, Any]:
+        """Issuer: autorizza un trustor (AllowTrust)"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        manager = self.wallet._xrp_manager
+        if manager.crypto_type == "XRP":
+            return manager.allow_trust_xrp(asset, issuer, trustor)
+        else:
+            return manager.allow_trust_xlm(asset, issuer, trustor)
+
+    def revoke_trust_issuer(self, asset: str, issuer: str, trustor: str) -> Dict[str, Any]:
+        """Issuer: revoca autorizzazione (AllowTrust su Stellar, XRP richiede rimozione trustline da parte del trustor)"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        manager = self.wallet._xrp_manager
+        if manager.crypto_type == "XLM":
+            return manager.revoke_trust_xlm(asset, issuer, trustor)
+        else:
+            return {
+                "success": False,
+                "message": "Su XRP la revoca dell'autorizzazione da parte dell'issuer non è supportata direttamente. Il trustor deve rimuovere la trustline (limit=0)."
+            }
+
+    def set_issuer_flag(self, flag_name: str, enable: bool) -> Dict[str, Any]:
+        """Imposta/rimuove flag per diventare issuer (es. RequireAuth / auth_required)"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        manager = self.wallet._xrp_manager
+        if manager.crypto_type == "XRP":
+            return manager.set_issuer_flags_xrp(flag_name, enable)
+        else:
+            return manager.set_issuer_flags_xlm(flag_name, enable)
+
+    def get_issuer_flags(self) -> Dict[str, Any]:
+        """Restituisce lo stato dei flag issuer dell'account corrente"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        manager = self.wallet._xrp_manager
+        try:
+            if manager.crypto_type == "XRP":
+                from xrpl.models.requests import AccountInfo
+                from xrpl.clients import JsonRpcClient
+                
+                address = manager.get_address()
+                client = manager._get_xrpl_client()
+                request = AccountInfo(account=address, ledger_index="validated")
+                response = client.request(request)
+                
+                if response.status != "success":
+                    return {"success": False, "message": f"Errore XRPL: {response.status}"}
+                
+                account_data = response.result.get('account_data', {})
+                flags = account_data.get('Flags', 0)
+                return {
+                    "success": True,
+                    "flags": {
+                        "RequireAuth": bool(flags & 0x00010000),
+                        "RequireDest": bool(flags & 0x00020000),
+                        "DisallowXRP": bool(flags & 0x00080000)
+                    }
+                }
+            else:
+                account = manager.stellar_manager.server.accounts().account_id(manager.get_address()).call()
+                flags = account.get('flags', {})
+                return {
+                    "success": True,
+                    "flags": {
+                        "auth_required": flags.get('auth_required', False),
+                        "auth_revocable": flags.get('auth_revocable', False),
+                        "auth_clawback_enabled": flags.get('auth_clawback_enabled', False)
+                    }
+                }
+        except Exception as e:
+            return {"success": False, "message": str(e)}
+
+    def get_issuer_info(self, issuer_address: str) -> Dict[str, Any]:
+        """Ottiene informazioni pubbliche su un issuer (account esterno)"""
+        if not self.wallet or not self.wallet._xrp_manager:
+            return {"success": False, "message": "No wallet"}
+        manager = self.wallet._xrp_manager
+        try:
+            if manager.crypto_type == "XRP":
+                from xrpl.models.requests import AccountInfo
+                client = manager._get_xrpl_client()
+                request = AccountInfo(account=issuer_address, ledger_index="validated")
+                response = client.request(request)
+                
+                if response.status != "success":
+                    return {"success": False, "message": f"Errore XRPL: {response.status}"}
+                
+                account_data = response.result.get('account_data', {})
+                flags = account_data.get('Flags', 0)
+                
+                flag_info = {
+                    "RequireAuth": bool(flags & 0x00010000),
+                    "RequireDest": bool(flags & 0x00020000),
+                    "DisallowXRP": bool(flags & 0x00080000),
+                    "GlobalFreeze": bool(flags & 0x00400000),
+                    "NoFreeze": bool(flags & 0x00200000),
+                }
+                
+                return {
+                    "success": True,
+                    "issuer": issuer_address,
+                    "balance_xrp": int(account_data.get('Balance', 0)) / 1_000_000,
+                    "sequence": account_data.get('Sequence', 0),
+                    "flags_raw": flags,
+                    "flags": flag_info,
+                    "message": "OK"
+                }
+            else:
+                self._init_stellar()
+                account = manager.stellar_manager.server.accounts().account_id(issuer_address).call()
+                flags = account.get('flags', {})
+                return {
+                    "success": True,
+                    "issuer": issuer_address,
+                    "flags": {
+                        "auth_required": flags.get('auth_required', False),
+                        "auth_revocable": flags.get('auth_revocable', False),
+                        "auth_clawback_enabled": flags.get('auth_clawback_enabled', False)
+                    },
+                    "home_domain": account.get('home_domain', ''),
+                    "message": "OK"
+                }
+        except Exception as e:
+            return {"success": False, "message": str(e)}
+
     def send_token(self, to_address: str, token: str, amount: float, issuer: str = None, destination_tag: int = None) -> Dict[str, Any]:
         if not self.wallet or not self.wallet._xrp_manager:
             return {"success": False, "tx_hash": "", "message": "No wallet"}
@@ -1700,7 +2271,7 @@ class WalletBackend:
             return {"success": True, "tx_hash": tx_hash, "message": f"{amount} {token} sent"}
         except Exception as e:
             return {"success": False, "tx_hash": "", "message": str(e)}
-    
+
     # ============================================================
     # RETICULUM - PUBBLICHE
     # ============================================================
@@ -1835,15 +2406,12 @@ class WalletBackend:
         
         def calc_score(p):
             score = 0.0
-            
             rel = p.get('reliability', 0)
             if rel is not None and rel > 0:
                 score += rel * 30
-            
             rep = p.get('reputation', 50)
             if rep is not None:
                 score += (rep / 100) * 15
-            
             latency = p.get('latency_ms')
             if latency is not None and latency > 0:
                 if latency < 50:    score += 10
@@ -1851,16 +2419,13 @@ class WalletBackend:
                 elif latency < 200: score += 4
                 elif latency < 500: score -= 2
                 else:               score -= 5
-            
             hops = p.get('hops')
             if hops is not None:
                 if hops == 1:       score += 10
                 elif hops == 2:     score += 7
                 elif hops == 3:     score += 4
                 else:               score -= hops
-            
             if p.get('has_internet', False):    score += 5
-            
             if p.get('xrp_reachable', False):
                 xrp_lat = p.get('xrp_latency_ms')
                 if xrp_lat is not None and xrp_lat < 300:
@@ -1869,7 +2434,6 @@ class WalletBackend:
                     score += 10
                 else:
                     score += 5
-            
             if p.get('stellar_reachable', False):
                 stellar_lat = p.get('stellar_latency_ms')
                 if stellar_lat is not None and stellar_lat < 300:
@@ -1878,12 +2442,10 @@ class WalletBackend:
                     score += 10
                 else:
                     score += 5
-            
             if p.get('tor_enabled', False) and p.get('tor_reachable', False):
                 score += 10
             elif p.get('tor_enabled', False):
                 score += 3
-            
             return max(0, min(100, score))
         
         for p in all_peers:
@@ -2266,6 +2828,242 @@ class WalletBackend:
             return {"success": False, "stats": {}, "message": str(e)}
 
     # ============================================================
+    # ACCOUNT INFO - INTERROGAZIONE LEDGER
+    # ============================================================
+
+    def get_account_info(self, address: str, crypto: str = None) -> Dict[str, Any]:
+        """
+        Interroga il ledger per ottenere info complete di un indirizzo.
+        Usa il routing corretto: Internet (default), TOR (se attivo), o Reticulum.
+        """
+        try:
+            if not crypto:
+                crypto = getattr(self, 'crypto', 'XRP')
+            
+            if crypto.upper() == "XRP":
+                return self._get_xrp_account_info(address)
+            elif crypto.upper() == "XLM":
+                return self._get_xlm_account_info(address)
+            else:
+                return {"success": False, "message": f"Crypto non supportata: {crypto}"}
+        except Exception as e:
+            return {"success": False, "message": str(e)}
+
+    def _get_xrp_account_info(self, address: str) -> Dict[str, Any]:
+        """Interroga XRP Ledger per info account"""
+        try:
+            if not self.use_internet:
+                return self._get_account_info_reticulum(address, "XRP")
+            
+            from xrpl.clients import JsonRpcClient
+            from xrpl.models.requests import AccountInfo, AccountObjects, AccountLines
+            
+            node = "https://s1.ripple.com:51234/"
+            client = JsonRpcClient(node)
+            
+            req = AccountInfo(account=address, ledger_index="validated")
+            response = client.request(req)
+            
+            if not response.is_successful():
+                return {"success": False, "message": f"Errore: {response.status}"}
+            
+            account_data = response.result.get('account_data', {})
+            
+            try:
+                balance_xrp = int(account_data.get('Balance', '0')) / 1000000.0
+            except:
+                balance_xrp = 0.0
+            
+            domain_hex = account_data.get('Domain', '')
+            domain = ''
+            if domain_hex:
+                try:
+                    domain = bytes.fromhex(domain_hex).decode('ascii', errors='ignore').strip()
+                except:
+                    domain = domain_hex
+            
+            email_hash = account_data.get('EmailHash', '')
+            if email_hash:
+                try:
+                    email_hash_str = bytes.fromhex(email_hash).decode('ascii', errors='ignore').strip()
+                except:
+                    email_hash_str = email_hash
+            else:
+                email_hash_str = ''
+            
+            account_info = {
+                "address": address,
+                "balance": balance_xrp,
+                "domain": domain,
+                "email_hash": email_hash_str,
+                "message_key": account_data.get('MessageKey', ''),
+                "sequence": int(account_data.get('Sequence', 0)),
+                "flags": int(account_data.get('Flags', 0)),
+                "owner_count": int(account_data.get('OwnerCount', 0)),
+                "previous_txn_id": account_data.get('PreviousTxnID', ''),
+                "previous_txn_lgr_seq": int(account_data.get('PreviousTxnLgrSeq', 0)),
+                "regular_key": account_data.get('RegularKey', ''),
+                "tick_size": account_data.get('TickSize', ''),
+                "transfer_rate": account_data.get('TransferRate', ''),
+                "network": "mainnet",
+                "crypto": "XRP",
+            }
+            
+            try:
+                objects_req = AccountObjects(account=address, ledger_index="validated", limit=100)
+                objects_response = client.request(objects_req)
+                if objects_response.is_successful():
+                    objects = objects_response.result.get('account_objects', [])
+                    
+                    type_counts = {}
+                    for obj in objects:
+                        obj_type = obj.get('LedgerEntryType', 'Unknown')
+                        type_counts[obj_type] = type_counts.get(obj_type, 0) + 1
+                    
+                    account_info['object_counts'] = type_counts
+                    account_info['total_objects'] = len(objects)
+                    
+                    nft_count = 0
+                    nft_uris = []
+                    for obj in objects:
+                        if obj.get('LedgerEntryType') == 'NFTokenPage':
+                            nfts = obj.get('NFTokens', [])
+                            nft_count += len(nfts)
+                            for nft in nfts[:5]:
+                                uri_hex = nft.get('URI', '')
+                                if uri_hex:
+                                    try:
+                                        uri = bytes.fromhex(uri_hex).decode('utf-8', errors='ignore')
+                                    except:
+                                        uri = uri_hex[:50]
+                                    nft_uris.append(uri[:80])
+                    
+                    account_info['nft_count'] = nft_count
+                    account_info['nft_uris'] = nft_uris
+                else:
+                    account_info['object_counts'] = {}
+                    account_info['total_objects'] = 0
+                    account_info['nft_count'] = 0
+                    account_info['nft_uris'] = []
+            except Exception as e:
+                account_info['object_counts'] = {}
+                account_info['total_objects'] = 0
+                account_info['nft_count'] = 0
+                account_info['nft_uris'] = []
+            
+            try:
+                lines_req = AccountLines(account=address, ledger_index="validated")
+                lines_response = client.request(lines_req)
+                if lines_response.is_successful():
+                    lines = lines_response.result.get('lines', [])
+                    account_info['trustlines'] = []
+                    for line in lines[:10]:
+                        currency_raw = line.get('currency', '')
+                        currency = decode_currency_hex(currency_raw)
+                        account_info['trustlines'].append({
+                            "currency": currency,
+                            "issuer": line.get('account', ''),
+                            "balance": line.get('balance', '0'),
+                            "limit": line.get('limit', '0'),
+                        })
+            except:
+                account_info['trustlines'] = []
+            
+            return {"success": True, "account": account_info, "message": "OK"}
+            
+        except Exception as e:
+            return {"success": False, "message": str(e)}
+
+    def _get_xlm_account_info(self, address: str) -> Dict[str, Any]:
+        """Interroga Stellar per info account"""
+        try:
+            if not self.use_internet:
+                return self._get_account_info_reticulum(address, "XLM")
+            
+            from stellar_sdk import Server
+            
+            network = "mainnet"
+            server_url = "https://horizon.stellar.org"
+            
+            server = Server(server_url)
+            account = server.accounts().account_id(address).call()
+            
+            account_info = {
+                "address": address,
+                "balance": float(account.get('balances', [{}])[0].get('balance', 0)),
+                "sequence": account.get('sequence', 0),
+                "domain": account.get('home_domain', ''),
+                "signers_count": len(account.get('signers', [])),
+                "subentry_count": account.get('subentry_count', 0),
+                "last_modified_time": account.get('last_modified_time', ''),
+                "thresholds": account.get('thresholds', {}),
+                "flags": account.get('flags', {}),
+                "network": network,
+                "crypto": "XLM",
+            }
+            
+            return {"success": True, "account": account_info, "message": "OK"}
+            
+        except ImportError as e:
+            return {"success": False, "message": f"Libreria mancante: {e}"}
+        except Exception as e:
+            return {"success": False, "message": str(e)}
+
+    def _get_account_info_reticulum(self, address: str, crypto: str) -> Dict[str, Any]:
+        """Ottiene info account via Reticulum da un gateway remoto"""
+        if not self.reticulum or not self.metrics:
+            return {"success": False, "message": "Reticulum non disponibile"}
+        
+        gateway = self._select_best_gateway()
+        if not gateway:
+            return {"success": False, "message": "Nessun gateway disponibile"}
+        
+        request = {
+            "type": "ledger_relay",
+            "version": "1.0",
+            "operation": "get_account_info",
+            "payload": {
+                "address": address,
+                "crypto": crypto,
+                "network": "mainnet"
+            },
+            "timestamp": int(time.time()),
+            "client_gateway_id": self.reticulum.gateway_address
+        }
+        
+        print_blue(f"📡 Richiesta account info via Reticulum a {gateway.get('name', 'UNKNOWN')}")
+        
+        response = self._send_reticulum_request(gateway['gateway_id'], request)
+        
+        if response:
+            print(f"📥 Risposta RAW: {json.dumps(response, indent=2, default=str)}")
+            
+            if response.get("success"):
+                account_info = response.get("result", {})
+                
+                if not account_info:
+                    account_info = response.get("account", {})
+                
+                if not account_info:
+                    account_info = response.get("data", {})
+                
+                if not account_info:
+                    account_info = response
+                
+                account_info["crypto"] = crypto
+                
+                print(f"✅ Account info estratta: {json.dumps(account_info, indent=2, default=str)}")
+                
+                return {"success": True, "account": account_info, "message": "OK"}
+            else:
+                error_msg = response.get("error", response.get("message", "Errore sconosciuto"))
+                print(f"❌ Errore dal gateway: {error_msg}")
+                return {"success": False, "message": error_msg}
+        
+        print("❌ Nessuna risposta dal gateway")
+        return {"success": False, "message": "Nessuna risposta"}
+
+    # ============================================================
     # PASSWORD
     # ============================================================
     
@@ -2279,7 +3077,6 @@ class WalletBackend:
         if self.wallet and self.wallet._xrp_manager:
             self.wallet._xrp_manager._wallet_password = new_password
         
-        # Aggiorna password della rubrica
         if self.address_book:
             try:
                 self.address_book.password = new_password

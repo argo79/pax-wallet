@@ -2103,6 +2103,538 @@ class HybridXRPManager:
         
         return {"error": f"Trustline {asset_code} not found"}
     
+    def set_no_ripple(self, asset_code: str, issuer: str) -> Dict:
+        """Blocca il rippling su una trustline (XRP)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        from xrpl.models.transactions import TrustSet
+        from xrpl.transaction import autofill, sign, submit_and_wait
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if len(asset_code) == 3:
+                currency = asset_code
+            else:
+                currency_hex = asset_code.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            # Flag: tfSetNoRipple = 0x00020000
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": "1000000000"  # Valore di default
+                },
+                flags=0x00020000  # tfSetNoRipple
+            )
+            
+            tx = autofill(trust_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "action": "no_ripple_set"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def clear_no_ripple(self, asset_code: str, issuer: str) -> Dict:
+        """Permetti il rippling su una trustline (XRP)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        from xrpl.models.transactions import TrustSet
+        from xrpl.transaction import autofill, sign, submit_and_wait
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if len(asset_code) == 3:
+                currency = asset_code
+            else:
+                currency_hex = asset_code.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            # Flag: tfClearNoRipple = 0x00040000
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": "1000000000"
+                },
+                flags=0x00040000  # tfClearNoRipple
+            )
+            
+            tx = autofill(trust_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "action": "no_ripple_cleared"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def authorize_trustline(self, asset_code: str, issuer: str) -> Dict:
+        """Autorizza l'emittente a inviarti token (XRP)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        from xrpl.models.transactions import TrustSet
+        from xrpl.transaction import autofill, sign, submit_and_wait
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if len(asset_code) == 3:
+                currency = asset_code
+            else:
+                currency_hex = asset_code.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            # Flag: tfSetfAuth = 0x00010000
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": "1000000000"
+                },
+                flags=0x00010000  # tfSetfAuth
+            )
+            
+            tx = autofill(trust_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "action": "authorized"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def unauthorize_trustline(self, asset_code: str, issuer: str) -> Dict:
+        """Revoca l'autorizzazione all'emittente (XRP)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        from xrpl.models.transactions import TrustSet
+        from xrpl.transaction import autofill, sign, submit_and_wait
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if len(asset_code) == 3:
+                currency = asset_code
+            else:
+                currency_hex = asset_code.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            # Flag: tfClearfAuth = 0x00040000 (usa lo stesso di clear_no_ripple)
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": "1000000000"
+                },
+                flags=0x00040000  # tfClearfAuth
+            )
+            
+            tx = autofill(trust_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "action": "unauthorized"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def modify_trustline_limit(self, asset_code: str, issuer: str, new_limit: float) -> Dict:
+        """Modifica il limite della trustline (XRP)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        return self._set_xrp_trustline(asset_code, issuer, new_limit)
+
+    def check_trustline_status(self, asset_code: str, issuer: str) -> Dict:
+        """Verifica lo stato completo della trustline (XRP)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        trustlines = self.get_trustlines(force_refresh=True)
+        
+        for tl in trustlines:
+            if tl.get("currency") == asset_code and tl.get("issuer") == issuer:
+                return {
+                    "success": True,
+                    "asset": asset_code,
+                    "issuer": issuer,
+                    "balance": tl.get("balance", 0),
+                    "limit": tl.get("limit", 0),
+                    "limit_peer": tl.get("limit_peer", 0),
+                    "authorized": tl.get("authorized", False),
+                    "peer_authorized": tl.get("peer_authorized", False),
+                    "is_active": tl.get("is_active", False),
+                    "no_ripple": not tl.get("ripple", False) if "ripple" in tl else None,
+                    "network": tl.get("network", "XRPL")
+                }
+        
+        return {"success": False, "error": f"Trustline {asset_code} non trovata"}
+
+    def freeze_trustline_xrp(self, asset_code: str, issuer: str) -> Dict:
+        """Congela la trustline (XRP, solo issuer)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        from xrpl.models.transactions import TrustSet
+        from xrpl.transaction import autofill, sign, submit_and_wait
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if len(asset_code) == 3:
+                currency = asset_code
+            else:
+                currency_hex = asset_code.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            # Flag: tfSetFreeze = 0x00100000
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": "1000000000"
+                },
+                flags=0x00100000  # tfSetFreeze
+            )
+            
+            tx = autofill(trust_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "action": "frozen"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def unfreeze_trustline_xrp(self, asset_code: str, issuer: str) -> Dict:
+        """Scongela la trustline (XRP, solo issuer)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        from xrpl.models.transactions import TrustSet
+        from xrpl.transaction import autofill, sign, submit_and_wait
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if len(asset_code) == 3:
+                currency = asset_code
+            else:
+                currency_hex = asset_code.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            # Flag: tfClearFreeze = 0x00200000
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": "1000000000"
+                },
+                flags=0x00200000  # tfClearFreeze
+            )
+            
+            tx = autofill(trust_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "action": "unfrozen"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def allow_trust_xrp(self, asset_code: str, issuer: str, trustor: str) -> Dict:
+        """Issuer: autorizza un trustor (AllowTrust XRP)"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        from xrpl.models.transactions import TrustSet
+        from xrpl.transaction import autofill, sign, submit_and_wait
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if len(asset_code) == 3:
+                currency = asset_code
+            else:
+                currency_hex = asset_code.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            # Per AllowTrust, usa il flag tfSetfAuth
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": "1000000000"
+                },
+                flags=0x00010000  # tfSetfAuth
+            )
+            
+            tx = autofill(trust_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "trustor": trustor,
+                "action": "authorized"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def allow_trust_xlm(self, asset_code: str, issuer: str, trustor: str) -> Dict:
+        """Issuer: autorizza un trustor (AllowTrust XLM)"""
+        if self.crypto_type != "XLM":
+            return {"success": False, "error": "Operazione disponibile solo per XLM"}
+        
+        self._init_stellar()
+        if not self.stellar_manager:
+            return {"success": False, "error": "Stellar manager non inizializzato"}
+        
+        try:
+            from stellar_sdk import Keypair, TransactionBuilder, Asset
+            from stellar_sdk.operation import SetTrustLineFlags
+            
+            keypair = Keypair.from_secret(self.base_seed_stellar)
+            source_account = self.stellar_manager.server.load_account(keypair.public_key)
+            asset = Asset(asset_code, issuer)
+            
+            builder = TransactionBuilder(
+                source_account=source_account,
+                network_passphrase=self.stellar_manager.network_passphrase,
+                base_fee=100
+            )
+            builder.set_timeout(300)
+            builder.append_set_trust_line_flags_op(
+                trustor=trustor,
+                asset=asset,
+                flags="authorized"
+            )
+            
+            transaction = builder.build()
+            transaction.sign(keypair)
+            response = self.stellar_manager.server.submit_transaction(transaction)
+            tx_hash = response.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "trustor": trustor,
+                "action": "authorized"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def revoke_trust_xlm(self, asset_code: str, issuer: str, trustor: str) -> Dict:
+        """Issuer: revoca autorizzazione (AllowTrust XLM)"""
+        if self.crypto_type != "XLM":
+            return {"success": False, "error": "Operazione disponibile solo per XLM"}
+        
+        self._init_stellar()
+        if not self.stellar_manager:
+            return {"success": False, "error": "Stellar manager non inizializzato"}
+        
+        try:
+            from stellar_sdk import Keypair, TransactionBuilder, Asset
+            
+            keypair = Keypair.from_secret(self.base_seed_stellar)
+            source_account = self.stellar_manager.server.load_account(keypair.public_key)
+            asset = Asset(asset_code, issuer)
+            
+            builder = TransactionBuilder(
+                source_account=source_account,
+                network_passphrase=self.stellar_manager.network_passphrase,
+                base_fee=100
+            )
+            builder.set_timeout(300)
+            builder.append_set_trust_line_flags_op(
+                trustor=trustor,
+                asset=asset,
+                flags="authorized_to_maintain_liabilities"
+            )
+            
+            transaction = builder.build()
+            transaction.sign(keypair)
+            response = self.stellar_manager.server.submit_transaction(transaction)
+            tx_hash = response.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "trustor": trustor,
+                "action": "revoked"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def set_issuer_flags_xrp(self, flag_name: str, enable: bool) -> Dict:
+        """Imposta/rimuove flag issuer su XRP"""
+        if self.crypto_type != "XRP":
+            return {"success": False, "error": "Operazione disponibile solo per XRP"}
+        
+        from xrpl.models.transactions import AccountSet
+        from xrpl.transaction import autofill, sign, submit_and_wait
+        
+        flag_map = {
+            "RequireAuth": 0x00010000,
+            "RequireDest": 0x00020000,
+            "DisallowXRP": 0x00080000,
+            "GlobalFreeze": 0x00400000,
+            "NoFreeze": 0x00200000,
+            "auth_required": 0x00010000,
+            "auth_revocable": 0x00020000,
+        }
+        
+        if flag_name not in flag_map:
+            return {"success": False, "error": f"Flag non supportato: {flag_name}"}
+        
+        flag_value = flag_map[flag_name]
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if enable:
+                account_set = AccountSet(
+                    account=wallet.classic_address,
+                    set_flag=flag_value
+                )
+            else:
+                account_set = AccountSet(
+                    account=wallet.classic_address,
+                    clear_flag=flag_value
+                )
+            
+            tx = autofill(account_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "flag": flag_name,
+                "action": "set" if enable else "cleared"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def set_issuer_flags_xlm(self, flag_name: str, enable: bool) -> Dict:
+        """Imposta/rimuove flag issuer su XLM"""
+        if self.crypto_type != "XLM":
+            return {"success": False, "error": "Operazione disponibile solo per XLM"}
+        
+        self._init_stellar()
+        if not self.stellar_manager:
+            return {"success": False, "error": "Stellar manager non inizializzato"}
+        
+        try:
+            from stellar_sdk import Keypair, TransactionBuilder
+            
+            keypair = Keypair.from_secret(self.base_seed_stellar)
+            source_account = self.stellar_manager.server.load_account(keypair.public_key)
+            
+            flag_value = 0
+            if flag_name == "auth_required":
+                flag_value = 0x1
+            elif flag_name == "auth_revocable":
+                flag_value = 0x2
+            elif flag_name == "auth_clawback_enabled":
+                flag_value = 0x8
+            else:
+                return {"success": False, "error": f"Flag non supportato: {flag_name}"}
+            
+            builder = TransactionBuilder(
+                source_account=source_account,
+                network_passphrase=self.stellar_manager.network_passphrase,
+                base_fee=100
+            )
+            builder.set_timeout(300)
+            builder.append_set_options_op(
+                set_flags=flag_value if enable else 0,
+                clear_flags=0 if enable else flag_value
+            )
+            
+            transaction = builder.build()
+            transaction.sign(keypair)
+            response = self.stellar_manager.server.submit_transaction(transaction)
+            tx_hash = response.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "flag": flag_name,
+                "action": "set" if enable else "cleared"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+        
     def send_with_trustline_check(self, to_address: str, amount: float, 
                                   asset_code: str = None, issuer: str = None,
                                   memo_text: str = "") -> Dict:
