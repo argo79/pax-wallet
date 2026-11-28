@@ -8,6 +8,8 @@
 
 > **Payment Autonomous eXchange — Peace Through Free Money**
 
+**🌍 Languages:** **English** · [Русский](README.ru.md) · *[add your language](#adding-a-new-language)*
+
 [![Version](https://img.shields.io/badge/version-v0.9.0b-blue.svg)](https://github.com/argo79/pax-wallet/releases)
 [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://opensource.org/license/gpl-3.0)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
@@ -18,20 +20,87 @@
 
 ## 📖 Overview
 
-**PAX Wallet** is a free, decentralized, human-centric wallet designed for peer-to-peer payments over the **Reticulum** mesh network.
+**PAX Wallet** is a free, decentralized, **self-custodial** wallet for peer-to-peer payments over the **Reticulum** mesh network, with native support for **XRP (XRPL)** and **XLM (Stellar)**.
 
-🕊️ **PAX** means **Peace** in Latin and stands for **P**ayment **A**utonomous e**X**change.
+🕊️ **PAX** is Latin for **Peace** and stands for **P**ayment **A**utonomous e**X**change.
 
-Part of the **HOPE (Human Open Payment Ecosystem)**, PAX Wallet promotes a vision of:
+Part of **HOPE — Human Open Payment Ecosystem**:
 
 - 🌍 Borderless finance
 - 🔓 Permissionless payments
 - 🤝 Peer-to-peer networking
-- 🕊️ Human sovereignty
-- 💸 Free and open money
+- 🛡️ Self-custodial keys
+- 💸 Near-zero fees
 
+<img src="./img/archi-tech.png" alt="PAX Wallet architecture" width="1024">
 
-<img src="./img/archi-tech.png" alt="archi" width="1024">
+---
+
+## 🧭 Design Philosophy
+
+PAX Wallet follows a strict separation of concerns. Each layer has one job and one direction of dependency:
+
+| Layer | Language | Responsibility |
+|-------|----------|----------------|
+| **Core** | Rust (`src/keys.rs`, `src/sign.rs`, `src/crypto.rs`) | Key derivation (BIP32/BIP39), address encoding, transaction signing, AES-256-GCM encryption |
+| **Orchestration** | Python (`wallet_backend.py`, `wallet_manager.py`) | Wallet lifecycle, networking, Reticulum, storage, i18n |
+| **Crypto adapters** | Python (`commands/base.py`, `commands/*_adapter.py`) | One adapter per blockchain behind a common interface + registry |
+| **Interfaces** | Python (`wallet_cli.py`, desktop GUI, Android) | CLI / TUI / GUI |
+
+**Rule of thumb:** *Rust does cryptography and signing; Python does networking, orchestration and UI.*
+
+See [Crypto Adapter Architecture](#-crypto-adapter-architecture) for how chains are plugged in.
+
+---
+
+## 🌐 Multilingual
+
+The project has **two independent** internationalization layers, both easy to extend:
+
+### 1. Application UI / messages — JSON per language
+
+```text
+translations/
+├── en.json   # English
+├── it.json   # Italiano
+└── ru.json   # Russian / Русский
+```
+
+### Desktop GUI — JSON per language
+
+```text
+translations/gui/
+├── en.json   # English
+├── it.json   # Italiano
+├── es.json   # Español
+└── ru.json   # Русский
+```
+
+The desktop GUI (`ui/translations.py`) loads these files — same "one language, one JSON" principle.
+
+- Language selection: `--lang <code>` → `PAX_WALLET_LANG` env → system locale → fallback `it`.
+- Missing keys fall back to the default language, then to the key name itself — a partial file never breaks the app.
+- **Add a language:** copy `translations/en.json` to `translations/<code>.json`, translate the **values**, keep the **keys** and placeholders (`{name}`) unchanged. No code change required.
+
+### 2. Documentation — one file per language
+
+```text
+README.md        # English (default, shown by GitHub)
+README.ru.md     # Русский
+README.<code>.md # your language
+```
+
+### Adding a new language
+
+1. **App:** add `translations/<code>.json` (same keys as `en.json`).
+2. **Docs:** copy `README.md` to `README.<code>.md` and translate it.
+3. Add the new link to the **Languages** line at the top of every README.
+
+Verify UI translations at any time:
+
+```bash
+./venv/bin/python tools/verify_translations.py
+```
 
 ---
 
@@ -39,267 +108,252 @@ Part of the **HOPE (Human Open Payment Ecosystem)**, PAX Wallet promotes a visio
 
 | Component | Technology |
 |-----------|------------|
-| **Core Engine** | Rust (`wallet_core.so` / `wallet_core.dll`) |
-| **CLI Framework** | Python 3.11+ |
-| **Networking** | Reticulum |
-| **Database** | SQLite3 |
-| **Cryptography** | ECDSA, SHA-256, Base58, BIP32, BIP39 |
-| **XRP Support** | `xrpl-py` |
-| **XLM Support** | `stellar-sdk` |
+| **Core engine** | Rust (`wallet_core.so` / `wallet_core.dll`) |
+| **Orchestration** | Python 3.11+ |
+| **Networking** | Reticulum (RNS) |
+| **Storage** | SQLite3 + encrypted JSON wallets |
+| **Cryptography** | secp256k1 (ECDSA), Ed25519, SHA-256/512, Base58, BIP32, BIP39, AES-256-GCM |
+| **XRP support** | `xrpl-py` |
+| **XLM support** | `stellar-sdk` |
+
+---
+
+## 🧩 Crypto Adapter Architecture
+
+Every supported blockchain is implemented as an **adapter** behind a common interface, and registered in a registry. This keeps the backend chain-agnostic.
+
+```text
+wallet_cli / GUI / Android
+        │
+        ▼
+wallet_backend.py          # orchestrator (session, password, network, Reticulum)
+        │  self._get_adapter()  ->  get_adapter(crypto_type)
+        ▼
+commands/base.py           # CryptoAdapter (interface) + CRYPTO_ADAPTERS (registry)
+        ├── commands/xrp_adapter.py   @register_adapter("XRP")
+        └── commands/xlm_adapter.py   @register_adapter("XLM")
+                 │
+                 ▼
+        wallet_manager.py  ->  crypto_signing / Rust core
+```
+
+### The `CryptoAdapter` interface
+
+```python
+class CryptoAdapter(ABC):
+    crypto_type: str = ""
+
+    def get_balance(self, refresh: bool = True) -> dict: ...
+    def get_address(self) -> dict: ...
+    def get_wallet_info(self) -> dict: ...
+    def send_payment(self, to_address, amount, memo="", encrypt_memo=True, destination_tag=None) -> dict: ...
+    def send_token(self, to_address, token, amount, issuer=None, destination_tag=None) -> dict: ...
+    def get_history(self, limit: int = 10) -> dict: ...
+    def get_trustlines(self, refresh: bool = True) -> dict: ...
+    def create_trustline(self, asset, issuer, limit=0) -> dict: ...
+    def remove_trustline(self, asset, issuer) -> dict: ...
+    def fund_testnet(self) -> dict: ...
+    def get_account_info(self, address, crypto=None) -> dict: ...
+    @classmethod
+    def validate_address(cls, address: str) -> bool: ...
+```
+
+### Adding a new blockchain (example: BTC)
+
+1. Create `commands/btc_adapter.py`:
+
+```python
+from commands.base import CryptoAdapter, register_adapter
+
+@register_adapter("BTC")
+class BtcAdapter(CryptoAdapter):
+    crypto_type = "BTC"
+    def get_balance(self, refresh=True): ...
+    # ... implement the rest of the interface ...
+```
+
+2. Import it in `commands/__init__.py`:
+
+```python
+from .btc_adapter import BtcAdapter
+```
+
+3. Done. The backend routes automatically via `get_adapter(crypto_type)` — **no changes to the backend**.
+
+Tests live in `tests/` (unittest):
+
+```bash
+./venv/bin/python -m unittest discover -s tests -v
+```
 
 ---
 
 ## 🛡️ Security & Cryptography
 
-### Rust Core
+### Rust core
 
-- ✅ Memory-safe architecture
-- ✅ Ownership model prevents memory corruption
+- ✅ Memory-safe architecture (ownership model, no GC)
 - ✅ Compile-time type safety
 - ✅ High-performance cryptographic operations
-- ✅ Safe Python bindings through FFI
+- ✅ Safe Python bindings via `pyo3` FFI
+- ✅ Rust-first with a **Python fallback** when a platform binary is not yet rebuilt
 
-### Cryptographic Standards
+### Cryptographic standards
 
 | Standard | Purpose |
 |----------|---------|
-| **BIP32** | Hierarchical Deterministic wallets |
 | **BIP39** | 12/24-word mnemonic recovery |
-| **ECDSA** | Digital signatures |
-| **SHA-256** | Secure hashing |
-| **Base58** | Address encoding |
-| **AES-256** | Optional encrypted wallet storage |
+| **BIP32** | Hierarchical deterministic derivation (`m/44'/144'/...` XRP, `m/44'/148'/...` XLM) |
+| **secp256k1 / ECDSA** | XRP signatures (RFC6979 deterministic nonce) |
+| **Ed25519** | XLM signatures |
+| **SHA-256 / SHA-512** | Hashing |
+| **Base58 / StrKey** | Address encoding (XRP / Stellar) |
+| **AES-256-GCM + PBKDF2** | Encrypted wallet storage |
 
-### Network Security
+### Security hardening
 
-Reticulum provides:
-
-- 🔐 End-to-end encryption
-- 🌐 Fully decentralized networking
-- 🔄 Automatic mesh routing
-- 🆔 Cryptographic node identities
-- 🚫 No central servers
-- 🚫 No DNS infrastructure required
-- 🚫 No public IP address required
-- 📡 Works over radio, Wi-Fi, Ethernet, LoRa and other transports
-- 🌍 Operates on local, mesh, or Internet-connected networks
-- 🔀 Multi-hop packet forwarding
-- 🛡️ Resistant to censorship and infrastructure failures
-- ⚡ Self-organizing network topology
-- 📦 Store-and-forward messaging for intermittently connected nodes
-- 🔑 Self-sovereign cryptographic identities
-- 📁 Secure transfer of files and documents
-- 🪪 Private exchange of digital credentials and identity documents
-- 🚗 Secure sharing of licenses, certificates, and permits
-- 💬 Private peer-to-peer messaging
-- 💳 Native support for decentralized payments
-- 🔒 No trusted third party required
-- 👤 Pseudonymous operation by design (no mandatory accounts or personal registration)
+- 🔐 Key derivation, address generation and transaction signing happen in the **Rust core**.
+- 🔐 **Mnemonic is never persisted in plaintext** in the local Rust DB.
+- 🔐 Password verification is **cryptographic** (decrypt round-trip), never a plaintext comparison.
+- 🔐 Deterministic signatures (RFC6979) — no nonce reuse.
+- 🔐 Transactions can be relayed through Reticulum; gateways never custody funds.
 
 ---
 
 ## 🚀 Features
 
-<img src="./img/mappa-generale.png" alt="Scenario" width="1024">
+<img src="./img/mappa-generale.png" alt="PAX Wallet scenario" width="1024">
 
-### Wallet Management
+### Wallet management
 
 | Feature | Status |
 |---------|--------|
-| Create HD Wallet | ✅ |
-| Import Wallet | ✅ |
-| Multi-Wallet Support | ✅ |
-| Child Address Derivation (XRP) | ✅ |
-| Balance Check | ✅ |
+| Create HD wallet | ✅ |
+| Import wallet (BIP39 / private key / Stellar seed / Xaman numbers) | ✅ |
+| Multi-wallet support | ✅ |
+| Child address derivation (XRP) | ✅ |
+| Balance check | ✅ |
+| Encrypted storage + backup/restore | ✅ |
 
-### 📥 Supported Import Formats
+### Transactions
 
-#### 🌱 BIP39 Mnemonic (12/24 words)
+| Feature | Status |
+|---------|--------|
+| Send XRP | ✅ |
+| Send XLM | ✅ |
+| Token transfers | ✅ |
+| Trustlines | ✅ |
+| Transaction memos | ✅ |
+| Transaction history | ✅ |
+| Multi-signature | 🚧 Planned |
+| Cold-storage signing | 🚧 Planned |
 
+### Reticulum integration
+
+| Feature | Status |
+|---------|--------|
+| Gateway mode | ✅ |
+| Peer discovery | ✅ |
+| Gateway metrics | ✅ |
+| Mesh routing | ✅ |
+| Offline store & forward | ✅ |
+
+---
+
+## 📥 Supported Import Formats
+
+**🌱 BIP39 mnemonic (12/24 words)**
 ```text
 abandon abandon abandon abandon abandon abandon
 abandon abandon abandon abandon abandon about
-legal winner thank year wave sausage worth useful
-legal winner thank year wave sausage worth useful
-legal winner thank year wave sausage worth title
 ```
-🔑 XRP Private Key
 
+**🔑 XRP private key**
 ```text
 E4A1F8B3C29D6E7F80123456789ABCDEF0123456789ABCDEF0123456789ABCD
 ```
-⭐ Stellar Private Key
 
+**⭐ Stellar private key (StrKey)**
 ```text
 SA4KQ7M9X2Y5N8P3R6T1V4W7Z0B2C5D8E1F4G7H0J3K6L9M2N5P8Q1R4T7V
 ```
-📱 Xaman Numeric Backup
 
+**📱 Xaman numeric backup**
 ```text
 123456-654321-987654-112233-445566-778899-123456-654321
 ```
 
-###    ⚠️ All values shown above are examples only and cannot access any real wallet.
+> ⚠️ All values above are **examples only** and cannot access any real wallet.
 
 ---
-
-### Transactions
-
-Feature Status
-
-- Send XRP    ✅
-- Send XLM    ✅
-- Token Transfers ✅
-- Trustlines  ✅
-- Transaction Memos   ✅
-
-### Reticulum Integration
-
-Feature Status
-
-- Gateway Mode    ✅
-- Peer Discovery  ✅
-- Gateway Metrics ✅
-- Mesh Routing    ✅
-- Offline Store & Forward ✅
-
-### Security
-
-Feature Status
-
-- Encrypted Wallet Storage    ✅
-- Backup & Restore    ✅
-- Mnemonic Recovery   ✅
-- Multi-Signature Wallets 🚧 Planned
-- Cold Storage Signing    🚧 Planned
 
 ## 🏗️ Architecture
 
-```text
-
-                +-------------------------+
-                |      Python CLI/TUI     |
-                +-----------+-------------+
-                            |
-                            |
-                +-----------v-------------+
-                |      Rust Core Engine   |
-                |  Cryptography / Wallet  |
-                +-----------+-------------+
-                            |
-          +-----------------+-----------------+
-          |                                   |
-+---------v---------+               +---------v---------+
-|       XRP         |               |        XLM        |
-|     xrpl-py       |               |   stellar-sdk     |
-+-------------------+               +-------------------+
-                            |
-                    +-------v--------+
-                    |   Reticulum    |
-                    | Mesh Networking|
-                    +----------------+
+```mermaid
+flowchart TB
+    UI[Python CLI / TUI / GUI / Android] --> BE[wallet_backend.py<br/>orchestration]
+    BE -->|get_adapter crypto_type| REG[commands/base.py<br/>CryptoAdapter + registry]
+    REG --> XRP[commands/xrp_adapter.py]
+    REG --> XLM[commands/xlm_adapter.py]
+    REG -. future .-> BTC[commands/btc_adapter.py]
+    XRP --> MGR[wallet_manager.py]
+    XLM --> MGR
+    MGR --> CORE[Rust core<br/>keys / signing / crypto]
+    MGR --> NET[XRP / Stellar networks]
+    BE --> RET[Reticulum mesh]
 ```
 
 ---
 
-# 📦 Installation
+## 📦 Installation
 
-## From Release (Recommended)
+### From release (recommended)
 
-### Linux
+**Linux**
 ```bash
 wget https://github.com/argo79/pax-wallet/releases/download/v0.9.1b/paxwallet
-```
-```bash
-chmod +x paxwallet-en
-```
-```bash
-chmod +x paxwallet-it
-```
-```bash
+chmod +x paxwallet-en paxwallet-it
 ./paxwallet-en interactive
 ```
-```bash
-./paxwallet-it interactive
-```
-### Windows
 
-Download wallet.exe and run
-```powershell
-paxwallet-en.exe interactive
-```
+**Windows**
 ```powershell
 paxwallet-en.exe interactive
 ```
 
----
-
-## From Source
-
-### Clone repository
+### From source
 
 ```bash
 python3.12 -m venv venv
-```
-```bash
-cd venv && source bin/activate
-```
-```bash
+source venv/bin/activate
 git clone https://github.com/argo79/pax-wallet.git
-```
-```bash
 cd pax-wallet
-```
-
-## Termux on linux
-```bash
-export ANDROID_API_LEVEL=33
-```
-
-```bash
-cd pax-wallet
-```
-
-### Install dependencies
-```bash
-sudo apt-get install cargo rustup && rustup update stable
-```
-```bash
 pip install -r requirements.txt
 ```
-if any problems with cryptographic and/or coincurve libraries:
+
+If you have problems with the cryptographic / coincurve libraries:
 ```bash
 pip install coincurve==19.0.0
 ```
 
-# Build Rust core (optional, pre-built libs included)
+Build the Rust core (optional — pre-built libs are included):
 ```bash
-./build_rust_core.sh
+./build_rust_core.sh   # produces lib/libwallet_core_linux.so and wallet_core.so
 ```
-creates -> lib/libwallet_core_linux.so &
-wallet_core.so in the root for the project build.
 
+Build the executables:
 ```bash
-./build_wallet.sh
+./build_wallet.sh      # produces dist/paxwallet-en and dist/paxwallet-it
 ```
-creates -> dist/paxwallet-en or dist/paxwallet-it
 
-# Run
+Run:
 ```bash
-python3 wallet_en_cli.py interactive
-```
-or
-```bash
-./dist/paxwallet-en
-```
-or
-```bash
-./dist/paxwallet-it
+python3 wallet_en_cli.py interactive   # or wallet_it_cli.py
+./venv/bin/python wallet_cli.py --lang en interactive
 ```
 
 ### Dependencies
 ```txt
-
 bip32>=3.0.0
 mnemonic>=0.20
 xrpl-py>=4.0.0
@@ -316,191 +370,100 @@ colorama>=0.4.6
 ## 🖥️ CLI Commands
 
 ```text
-Command Description
-interactive Launch interactive menu
-create --name NAME  Create new wallet
-import --seed SEED  Import wallet from seed
-balance Show wallet balance
-address Show wallet address
-send --to ADDR --amount X   Send payment
-history Show transaction history
-info    Show wallet details
-list-wallets    List all saved wallets
-switch NAME Switch active wallet
-trustlines  Show trustlines (XRP)
-trustline-set ASSET ISSUER  Create trustline
-trustline-remove ASSET  Remove trustline
-send-token --token TOKEN    Send custom token
-Reticulum Commands (inside interactive)
-Command Description
-Status  Show gateway status
-Avvia gateway   Start gateway mode
-Ferma gateway   Stop gateway mode
-Scopri gateway  Discover gateways on network
-Scopri wallet   Discover wallets on network
-Peer metriche   Show peer metrics table
-Miglior gateway Find best gateway for asset
-Richiedi info gateway   Request gateway info
-Invia transazione   Send transaction via Reticulum
+interactive                         launch interactive menu
+create --name NAME                  create a new wallet
+import --seed SEED                  import a wallet from seed
+balance                             show wallet balance
+address                             show wallet address
+send --to ADDR --amount X           send a payment
+history                             show transaction history
+info                                show wallet details
+list-wallets                        list all saved wallets
+switch NAME                         switch the active wallet
+trustlines                          show trustlines (XRP)
+trustline-set ASSET ISSUER          create a trustline
+trustline-remove ASSET              remove a trustline
+send-token --token TOKEN            send a custom token
 ```
 
----
+Language flag:
+```bash
+wallet_cli.py --lang en interactive
+wallet_cli.py --lang it interactive
+```
 
-## 🌐 Network Architecture
+### Reticulum commands (interactive)
+
 ```text
-
-┌─────────────────────────────────────────────────────────────┐
-│                    HOPE ECOSYSTEM                           │
-│  (Human Open Payment Ecosystem)                            │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    │
-│  │  PAX Wallet  │◄───│  PAX Wallet  │◄───│  PAX Wallet  │    │
-│  │  (Node 1)   │    │  (Node 2)   │    │  (Node 3)   │    │
-│  └──────┬──────┘    └──────┬──────┘    └──────┬──────┘    │
-│         │                  │                  │             │
-│         ▼                  ▼                  ▼             │
-│  ┌─────────────────────────────────────────────────────┐    │
-│  │              Reticulum Network (Mesh)               │    │
-│  │         Encrypted, Decentralized, P2P              │    │
-│  └─────────────────────────────────────────────────────┘    │
-│         │                  │                  │             │
-│         ▼                  ▼                  ▼             │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    │
-│  │   Gateway   │    │   Gateway   │    │   Gateway   │    │
-│  │  (Relay 1)  │    │  (Relay 2)  │    │  (Relay 3)  │    │
-│  └──────┬──────┘    └──────┬──────┘    └──────┬──────┘    │
-│         │                  │                  │             │
-│         ▼                  ▼                  ▼             │
-│  ┌─────────────────────────────────────────────────────┐    │
-│  │         XRP / XLM Networks (Internet)              │    │
-│  │         On-chain Settlement                        │    │
-│  └─────────────────────────────────────────────────────┘    │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+Status                 show gateway status
+Avvia gateway          start gateway mode
+Ferma gateway          stop gateway mode
+Scopri gateway         discover gateways on the network
+Scopri wallet          discover wallets on the network
+Peer metriche          show peer metrics table
+Miglior gateway        find the best gateway for an asset
+Richiedi info gateway  request gateway info
+Invia transazione      send a transaction via Reticulum
 ```
 
----
+### Headless gateway (server mode)
 
-## 🔐 Why PAX Wallet?
+Run the Reticulum gateway without the interactive menu (`systemd`-friendly):
 
-### Feature PAX Wallet  
+```bash
+export PAX_WALLET_PASSWORD='your-wallet-password'
+python3 wallet_it_cli.py --gateway
+# or: python3 wallet_cli.py --lang en --gateway
+```
 
-Traditional Wallets
+In headless mode the wallet password is read from `PAX_WALLET_PASSWORD`
+(no TTY prompt); without it the CLI falls back to the interactive prompt.
+`SIGTERM`/`SIGINT` stop the gateway gracefully (announce loop, query loop and
+destination are cleaned up).
 
-- Decentralized   ✅ Yes (Reticulum)   ❌ Central servers
-- Privacy ✅ End-to-end encrypted  ❌ Metadata exposed
-- Control ✅ Self-custodial    ❌ Third-party custody
-- Network ✅ Mesh (offline-capable)    ❌ Internet only
-- Fees    ✅ Minimal   ❌ High (middlemen)
-- Freedom ✅ Permissionless    ❌ Gatekeepers
-- Speed   ✅ Rust/Core ❌ Slow (interpreted)
+Example unit, `/etc/systemd/system/pax-gateway.service`:
 
----
-## Comparison Matrix
+```ini
+[Unit]
+Description=PAX Wallet Reticulum gateway
+After=network-online.target
+Wants=network-online.target
 
-| Feature           | PayPal | Satispay | Revolut | **This Wallet** |
-| ----------------- | :----: | :------: | :-----: | :-------------: |
-| Offline payments  |    ❌   |     ❌    |    ❌    |        ✅        |
-| Multi-chain       |    ❌   |     ❌    |    ❌    |        ✅        |
-| DEX integration   |    ❌   |     ❌    |    ❌    |        ✅        |
-| Global reach      |   ⚠️   |     ❌    |    ⚠️   |        ✅        |
-| Trustline tokens  |    ❌   |     ❌    |    ❌    |        ✅        |
-| Open source       |    ❌   |     ❌    |    ❌    |        ✅        |
-| No IBAN required  |    ❌   |     ❌    |    ❌    |        ✅        |
-| No mandatory bank |    ❌   |     ❌    |    ❌    |        ✅        |
-| Interoperable     |    ❌   |     ❌    |    ⚠️   |        ✅        |
-| Near-zero fees    |    ❌   |     ❌    |    ⚠️   |        ✅        |
+[Service]
+Type=simple
+User=pax
+WorkingDirectory=/opt/pax-wallet
+Environment=PAX_WALLET_PASSWORD=CHANGE_ME
+ExecStart=/opt/pax-wallet/venv/bin/python wallet_cli.py --lang en --gateway
+Restart=always
+RestartSec=10
 
-**Legend:** ✅ Supported · ⚠️ Limited / Partial · ❌ Not supported
+[Install]
+WantedBy=multi-user.target
+```
 
----
-
-## Security Architecture
-
-| Aspect                       | Implementation                                             |
-| ---------------------------- | ---------------------------------------------------------- |
-| **Key Storage**              | AES-256 encrypted; hardware-backed storage where available |
-| **Transaction Signing**      | Ed25519 / ECDSA with secure key derivation                 |
-| **Network Encryption**       | End-to-end encryption via Reticulum                        |
-| **Replay Attack Prevention** | Sequence numbers + timestamps                              |
-| **Phishing Resistance**      | RNS lookup verification                                    |
-| **Gateway Trust**            | Reputation system + cryptographic verification             |
-
-### Gateway Risk Mitigation
-
-The gateway is designed as a **relay**, not a custodian.
-
-1. **No custodied funds** — Gateways never hold user funds.
-2. **Signed transactions only** — Gateways relay transactions that have already been signed by the user.
-3. **Rate limiting** — Prevents spam and denial-of-service abuse.
-4. **Blacklist / reputation filtering** — Malicious or unreliable gateways can be filtered.
-5. **Multi-gateway routing** — Redundant gateways improve delivery reliability.
-
----
-
-## Rust Core — `wallet-core`
-
-Critical wallet and cryptographic components are implemented in Rust.
-
-| Benefit             | Description                                                                 |
-| ------------------- | --------------------------------------------------------------------------- |
-| ✅ **Memory Safety** | Prevents common vulnerabilities such as buffer overflows and use-after-free |
-| ✅ **Concurrency**   | Efficient asynchronous execution using `tokio` and `async/await`            |
-| ✅ **Performance**   | Zero-cost abstractions with native performance                              |
-| ✅ **Security**      | Strong compile-time guarantees and strict type safety                       |
-
----
-
-## Architecture Challenges & Solutions
-
-| Challenge                        | Solution                                           |
-| -------------------------------- | -------------------------------------------------- |
-| **Gateway discovery**            | Distributed announce system + local cache          |
-| **Offline transaction delivery** | Reticulum mesh + eventual consistency              |
-| **Trustline management**         | Automatic detection + graceful fallback            |
-| **Cross-chain routing**          | Plugin architecture + path finding                 |
-| **User identity**                | RNS aliases + public-key mapping                   |
-| **Spam prevention**              | Reputation system + rate limiting                  |
-| **Regulatory compliance**        | Modular architecture with optional KYC/AML plugins |
-
----
-
-## Design Principles
-
-The wallet is designed around a few fundamental principles:
-
-* **Non-custodial** — Users retain control of their private keys and funds.
-* **Offline-capable** — Transactions can be prepared and propagated without conventional Internet connectivity.
-* **Interoperable** — Multiple networks, assets and routing mechanisms can coexist.
-* **Open source** — Core components are transparent and auditable.
-* **Modular** — Networking, compliance, chains and gateways can evolve independently.
-* **Security-first** — Cryptography, identity and transaction validation are handled by dedicated security-critical components.
-
+Gateway settings live in `annuncio_config.json` (`gateway.name`,
+`gateway.announce_interval`, `gateway.internet`, `gateway.use_tor`); the network
+interfaces are configured in `~/.reticulum/config` (see `rnsd --exampleconfig`).
+Open the TCP listen port (default `4242`) in the firewall so peers can connect,
+and make sure only one process binds that port on the host.
 
 ---
 
 ## 🛠️ Build from Source
 
 ### Linux
-
 ```bash
-
 ./build_rust_core.sh
 ./build_wallet.sh
 ./dist/paxwallet-en interactive
 ```
 
-## Windows
-
+### Windows
 ```powershell
-# Install prerequisites
 pip install -r requirements.txt
-
-# Build (requires wallet_core.dll)
-pyinstaller --onefile --console --name paxwallet.exe wallet_cli.py
-
-# Run
+# requires wallet_core.dll
+pyinstaller --onefile --console --name paxwallet-en.exe wallet_en_cli.py
 paxwallet-en.exe interactive
 ```
 
@@ -511,219 +474,83 @@ paxwallet-en.exe interactive
 - 🌐 [Reticulum Network Stack](https://reticulum.network/)
 - 📖 [XRP Ledger](https://xrpl.org/)
 - ⭐ [Stellar Network](https://stellar.org/)
-- 🔑 [BIP32 - Hierarchical Deterministic Wallets](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki)
-- 🗝️ [BIP39 - Mnemonic Code](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki)
+- 🔑 [BIP32 — HD Wallets](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki)
+- 🗝️ [BIP39 — Mnemonic Code](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki)
 
 ---
 
-## 🌍 Philosophy
+## 🗺️ Roadmap
 
-> *"Money is freedom. Freedom is human. Human is hope."*
-
-**PAX Wallet** is not just a wallet — it is a declaration of independence.
-
-It is a tool for those who believe that **money belongs to people**, not to banks, governments, or corporations. It is for those who trust **the human spirit** over institutions, and **mutual aid** over market manipulation.
-
-We stand for:
-
-- 🌱 **Autonomy** — You are the only authority over your wealth. No gatekeepers, no middlemen.
-- 🤝 **Solidarity** — The network is not a hierarchy; it is a community. Every node is equal, every peer is sovereign.
-- 🕊️ **Freedom** — Permissionless by design, borderless by nature. No one can block, freeze, or censor your transactions.
-- 🔓 **Transparency** — Open source, open network, open future. No hidden backdoors, no hidden agendas.
-- 👤 **Humanity** — We are building technology that serves people, not the other way around. Not profit. Not surveillance. Not control.
-- ⚖️ **Equality** — Accessible to all, regardless of origin, status, or beliefs. Your wallet is your identity. Your rights are your code.
-
----
-
-**We reject:**
-
-- Central banks that print your future
-- Corporations that monetize your privacy
-- Algorithms that control your choices
-- Borders that limit your life
-- Systems that reduce you to a number
-
-**We build:**
-
-- A network that does not obey
-- A wallet that does not ask permission
-- A community that does not exclude
-- A future that is free
-
----
-
-> *"Hope is not a dream. Hope is a choice. And this is our tool to make it real."*
-
-**HOPE** is the vision of a better world.  
-**PAX** is the tool to build it — together, freely, humanly.
-
----
-
-<p align="center">
-  <i>🌍 In a divided world, HOPE is the dream of a better future. PAX is the tool to build it.</i>
-</p>
-
-<p align="center">
-  <strong>PAX Wallet - Peace Through Free Money</strong><br>
-  <strong>HOPE Ecosystem - Human Open Payment Ecosystem</strong>
-</p>
-
----
-
-## 📜 Roadmap
-
-### v0.9.0b (Current)
+### v0.9.0b (current)
 - ✅ Core wallet XRP/XLM functional
 - ✅ Reticulum gateway and peer discovery
 - ✅ Trustlines and custom tokens
-- ✅ CLI interactive mode
+- ✅ Interactive CLI
 
----
+### v0.9.5 (next)
+- 🚧 **TUI** — curses-based interface with menus, tables, live updates
+- 🚧 **Reticulum transaction relay** — send/receive without internet
+- 🚧 **Multilingual UI** — 🇮🇹 IT · 🇬🇧 EN · 🇷🇺 RU available
+- 🚧 **Wallet export/import** — full backup via mnemonic or JSON
 
-### v0.9.5 (Next)
-- 🚧 **TUI (Terminal UI)** — Curses-based interface with menus, tables, real-time updates
-- 🚧 **Reticulum transaction relay** — Send/receive payments over mesh without internet
-- 🚧 **Multi-language support** — IT, EN, RU
-- 🚧 **Wallet export/import** — Complete backup and restore via mnemonic or JSON
+### v1.0.0 (stable)
+- 🎯 Complete XRP/XLM support (trustlines, tokens, memos, full history)
+- 🎯 Stable Reticulum gateway
+- 🎯 Better error handling, logging and user feedback
+- 🎯 Offline transaction signing
 
----
-
-### v1.0.0 (Stable)
-- 🎯 **Complete XRP/XLM support** — Trustlines, tokens, memos, full transaction history
-- 🎯 **Stable Reticulum gateway** — Production-ready, auto-discovery, peer reputation
-- 🎯 **CLI improvements** — Better error handling, logging, and user feedback
-- 🎯 **Offline transaction signing** — Sign transactions without network connection
-
----
-
-### v1.1.0 (Enhanced)
-- 🖥️ **Web UI** — Lightweight local web interface for wallet management
-- 🌐 **Multi-language UI** — Complete translations (IT, EN, RU)
-- 📊 **Peer analytics** — Export metrics (CSV/JSON)
-- 🔐 **Encrypted wallet storage** — AES-256 encryption for local wallets
-- 💳 **PayPal integration** — Convert crypto to fiat and withdraw to PayPal (via third-party gateways)
-
----
-
-### Future (Beyond v1.1)
-- 📱 **Native mobile client** — Android and iOS builds
-- 🔄 **Atomic swaps** — Trustless XRP/XLM exchange
-- 🤝 **Multi-signature wallets** — Shared accounts with threshold signing
-- 🧩 **Plugin system** — Extend wallet with custom modules
-
----
-
-
-## 🐛 Known Issues
-
-- Initial peer discovery may take a few minutes/hours.
-
-- On slow networks, info requests may timeout (configurable).
+### Future
+- 📱 Native mobile client (Android / iOS)
+- 🔄 Atomic swaps (trustless XRP/XLM exchange)
+- 🤝 Multi-signature wallets
+- 🧩 Plugin system for new chains
 
 ---
 
 ## 🤝 Contributing
 
-Contributions welcome! Fork the repository, make your changes, and submit a pull request.
-```bash
+Contributions are welcome!
 
+```bash
 git clone https://github.com/argo79/pax-wallet.git
 cd pax-wallet
 git checkout -b feature/your-feature
-# Make changes
+# make changes
 git commit -m "Add your feature"
 git push origin feature/your-feature
 ```
 
-### Feel free to:
+You can open an issue, submit a pull request, suggest features, or improve the documentation/translations.
 
-Open an issue
+Before submitting, run the test suite:
 
-Submit a pull request
-
-Suggest new features
-
-Improve documentation
+```bash
+./venv/bin/python -m unittest discover -s tests -v
+./venv/bin/python tools/verify_translations.py
+cargo test --no-default-features --lib
+```
 
 ---
 
-## 📝 License
+## 📜 License
 
 Distributed under the **GNU General Public License v3.0**.
 
 [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-### You are free to:
+**You are free to:** use, modify and distribute this software for any purpose.
 
-- ✅ Use this software for any purpose — personal, community, or commercial
-- ✅ Modify and distribute it
-- ✅ Use it to build your own projects
+**You must:** keep the source open, share your modifications, include the same license, and preserve attribution.
 
-### You must:
+### Special exception
 
-- ⚠️ Keep the source code open and available
-- ⚠️ Share your modifications with the community
-- ⚠️ Include the same license in your derivative works
-- ⚠️ Preserve the original copyright and attribution
-
-
-### Special Exception
-
-If you are an individual or a non-profit organization, you are free to use this software for any purpose, including proprietary projects, as long as you do not charge for it.
-
-For commercial entities, the GPLv3 terms apply in full.
-
----
-
-<p align="center">
-  <span style="color: #FFD700; font-style: italic; font-size: 1.1em;">
-    "Freedom is not free. It is shared."
-  </span>
-  <br>
-  <span style="color: #FFD700; font-size: 0.8em; opacity: 0.7;">
-    — PAX Wallet —
-  </span>
-</p>
-
----
-
-This license ensures that PAX Wallet and its derivatives remain **free, open, and accessible** to everyone — not just those who can pay for it.
-
-**No one can take this code, close it, and profit from it without giving back to the community.**
-
----
-
-## 📊 Project Stats
-
-<p align="center">
-  <a href="https://github.com/argo79/pax-wallet/stargazers">
-    <img src="https://img.shields.io/github/stars/argo79/pax-wallet?style=social" alt="Stars">
-  </a>
-  <a href="https://github.com/argo79/pax-wallet/network/members">
-    <img src="https://img.shields.io/github/forks/argo79/pax-wallet?style=social" alt="Forks">
-  </a>
-  <a href="https://github.com/argo79/pax-wallet/issues">
-    <img src="https://img.shields.io/github/issues/argo79/pax-wallet" alt="Issues">
-  </a>
-  <a href="https://github.com/argo79/pax-wallet/commits/main">
-    <img src="https://img.shields.io/github/last-commit/argo79/pax-wallet" alt="Last Commit">
-  </a>
-</p>
-
----
-
-<h3>🙏 Acknowledgments</h3><p>This project would not have been possible without the work of:</p><ul> <li> <strong>Reticulum Network Stack</strong> — The amazing decentralized network stack that makes all of this possible.<br> <a href="https://reticulum.network/">🌐 reticulum.network</a> · <a href="https://github.com/markqvist/Reticulum">📦 GitHub</a> </li> <li> <strong>Mark Qvist</strong> — For creating Reticulum and the entire ecosystem around it. 🙌 </li> <li> <strong>XRPL Foundation</strong> — For the XRP Ledger protocol and its capabilities.<br> <a href="https://xrpl.org/">🌐 xrpl.org</a> · <a href="https://github.com/XRPLF">📦 GitHub</a> </li> <li> <strong>Stellar Development Foundation</strong> — For the Stellar network and its ecosystem.<br> <a href="https://stellar.org/">🌐 stellar.org</a> · <a href="https://github.com/stellar">📦 GitHub</a> </li> <li> <strong>The Reticulum Community</strong> — For support, testing, and ideas that shaped this tool. </li> <li> <strong>The HOPE Community</strong> — For the vision of a human and decentralized economy. </li> </ul><p align="center"> <i>❤️ Thank you to everyone who contributes to the project, reports bugs, and suggests improvements!</i> </p>
-
----
-
-<h3>📧 Contact</h3><p> <strong>Email:</strong> arg0netds@gmail.com<br> <strong>GitHub:</strong> <a href="https://github.com/argo79/pax-wallet">https://github.com/argo79/pax-wallet</a><br> <strong>RNS Identity:</strong> <code>04511923b68ae34e0fda5721d82f596f</code> </p><p align="center"> <i>📡 Reach me via Reticulum using the identity hash above!</i> </p>
+Individuals and non-profit organizations may use this software for any purpose (including proprietary projects) as long as they do not charge for it. For commercial entities, the GPLv3 terms apply in full.
 
 ---
 
 ## 💰 Donations
 
-If PAX Wallet is useful to you, consider buying me a virtual coffee! ☕  
-Every contribution, big or small, helps keep development alive.
+If PAX Wallet is useful to you, consider buying a virtual coffee ☕ — every contribution helps.
 
 | Cryptocurrency | Address |
 |----------------|---------|
@@ -731,63 +558,32 @@ Every contribution, big or small, helps keep development alive.
 | **ETH** (Ethereum) | `0xd2d85288df96B4162814Ca7492039620371b9D81` |
 | **XMR** (Monero) | `87jacZEtYvXcgnvEp7wu45gLwRBYpvwMr3N9dqhNipPWV69XwQX658tS73VEdghLopG1wA4STEdMPcGF8Tc3e18eJyQ4kMA` |
 
-*🙏 Thank you for your support! Every donation is an incentive to improve and add new features.*
-
 ---
 
-<h3>🕊️ Philosophy</h3><blockquote> <p><em>"Money is freedom. Freedom is human. Human is hope."</em></p> </blockquote><p> <strong>PAX Wallet</strong> is not just a wallet — it's a statement. </p><p>We believe in:</p> <ul> <li><strong>Decentralization</strong> — No single point of failure, no central authority</li> <li><strong>Privacy</strong> — Your transactions are your business</li> <li><strong>Freedom</strong> — Permissionless, borderless, open</li> <li><strong>Humanity</strong> — Technology serving humans, not the other way around</li> </ul>
+## 📧 Contact
 
----
-
-<p align="center"> <i><strong>HOPE</strong> is the vision. <strong>PAX</strong> is the tool.</i> </p><p align="center"> <i> 🌍  In a divided world, HOPE is the dream of a better future. PAX is the tool to build it. </i> </p>
-
-<p align="center"> <strong>PAX Wallet - Peace Through Free Money</strong><br> <strong>HOPE Ecosystem - Human Open Payment Ecosystem</strong> </p><p align="center"> <a href="https://github.com/argo79/pax-wallet">Repository</a> · <a href="https://github.com/argo79/pax-wallet/issues">Report Bug</a> · <a href="https://github.com/argo79/pax-wallet/releases">Release</a> </p>
+- **Email:** arg0netds@gmail.com
+- **GitHub:** [https://github.com/argo79/pax-wallet](https://github.com/argo79/pax-wallet)
+- **RNS identity:** `04511923b68ae34e0fda5721d82f596f`
 
 ---
 
 ## 🕊️ About the Name
 
-**PAX** is the Latin word for **Peace**.
+**PAX** is Latin for **Peace**. In this project it stands for **P**ayment **A**utonomous e**X**change:
 
-In this project, it stands for:
-
-> **P**ayment **A**utonomous e**X**change
-
-A wallet that is:
-- **Autonomous** — You are the only authority over your wealth
-- **Exchange** — Send, receive, and swap value freely
-- **Payment** — Simple, fast, borderless
+- **Autonomous** — you are the only authority over your wealth
+- **Exchange** — send, receive and swap value freely
+- **Payment** — simple, fast, borderless
 
 ---
 
 <p align="center">
-  <i>
-    🌍 In a divided world, HOPE is the dream of a better future.<br>
-    PAX is the tool to build it — together, freely, humanly.
-  </i>
+  <i>🌍 In a divided world, HOPE is the dream of a better future.<br>
+  PAX is the tool to build it — together, freely, humanly.</i>
 </p>
 
 <p align="center">
   <strong>PAX Wallet — Peace Through Free Money</strong><br>
   <strong>HOPE Ecosystem — Human Open Payment Ecosystem</strong>
 </p>
-
-
-
-Sì. Posso generare immagini da una descrizione e anche creare grafiche per il tuo progetto, per esempio:
-
-    🕊️ Logo PAX Wallet / HOPE Ecosystem
-
-    🌐 diagramma architetturale del wallet
-
-    📡 illustrazione della rete Reticulum
-
-    💧 icone XRP / ⭐ XLM integrate nel branding
-
-    🖥️ banner e immagini per il README GitHub
-
-    🔐 illustrazioni su privacy, self-custody e decentralized networking
-
-Posso anche impostare uno stile preciso, ad esempio cyberpunk, minimalista, open-source/Linux, cypherpunk, oppure più classico e istituzionale.
-
-Per PAX Wallet, ad esempio, potremmo creare un logo con una colomba bianca stilizzata + una P/X geometrica + rete mesh, mantenendo un aspetto serio e non da solito token crypto da luna in 48 ore.

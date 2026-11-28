@@ -1,0 +1,176 @@
+Trasformate: 19
+Chiavi backend: 13
+Da rifinire: 172
+
+L538: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L549: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.nessun_gateway_disponibile")}
+L567: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.impossibile_ottenere_info_account_dal_ga")}
+L573: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.sequence_non_valida")}
+L597: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.errore_tx_blob_vuoto")}
+L626: "message": response.get("error", "Errore invio") if response else "Nessuna risposta"
+L630: return {"success": False, "message": str(e)}
+L635: return {"success": False, "balance": 0, "message": self.t("backend.get_balance_reticulum.reticulum_non_disponibile")}
+L639: return {"success": False, "balance": 0, "message": self.t("backend.sign_and_submit_trustline_reticulum.nessun_gateway_disponibile")}
+L674: "message": response.get("error", "Errore richiesta Reticulum")
+L680: return {"success": False, "balance": 0.0, "crypto": "XRP", "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L691: return {"success": True, "balance": balance, "crypto": manager.crypto_type, "message": self.t("backend.get_balance.ok")}
+L699: return {"success": False, "transactions": [], "message": self.t("backend.get_balance_reticulum.reticulum_non_disponibile")}
+L703: return {"success": False, "transactions": [], "message": self.t("backend.sign_and_submit_trustline_reticulum.nessun_gateway_disponibile")}
+L783: "message": response.get("error", "Errore richiesta Reticulum")
+L1182: return {"success": False, "error": self.t("backend.create_wallet.invalid_wallet_name")}
+L1186: return {"success": False, "error": self.t("backend.create_wallet.crypto_non_supportata_crypto", crypto=crypto)}
+L1190: return {"success": False, "error": self.t("backend.create_wallet.rete_non_supportata_network", network=network)}
+L1218: return {"success": False, "error": self.t("backend.create_wallet.invalid_wallet_name")}
+L1222: return {"success": False, "error": self.t("backend.create_wallet.rete_non_supportata_network", network=network)}
+L1239: return {"success": False, "error": self.t("backend.import_wallet.crypto_non_supportata_crypto_param", crypto_param=crypto_param)}
+L1264: return {"success": False, "error": str(e)}
+L1272: "message": self.t("backend.switch_wallet.switched_to_name", name=name),
+L1276: return {"success": False, "message": self.t("backend.switch_wallet.wallet_name_not_found", name=name)}
+L1297: return {"success": False, "message": self.t("backend.remove_wallet.cannot_remove_active_wallet")}
+L1302: return {"success": True, "message": self.t("backend.remove_wallet.wallet_name_removed", name=name)}
+L1303: return {"success": False, "message": self.t("backend.switch_wallet.wallet_name_not_found", name=name)}
+L1308: return {"success": False, "message": self.t("backend.get_wallet_info.no_wallet_loaded")}
+L1331: return {"success": False, "addresses": [], "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1340: return {"success": True, "addresses": addresses, "message": self.t("backend.get_balance.ok")}
+L1342: return {"success": False, "addresses": [], "message": str(e)}
+L1356: return {"success": True, "addresses": addresses, "message": self.t("backend.get_balance.ok")}
+L1358: return {"success": False, "addresses": [], "message": str(e)}
+L1363: return {"success": True, "address": address, "message": self.t("backend.get_balance.ok")}
+L1364: return {"success": False, "address": "", "message": self.t("backend.get_address.no_address")}
+L1368: return {"success": False, "data": {}, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1370: return {"success": True, "data": data, "message": self.t("backend.get_balance.ok")}
+L1427: return {"success": False, "tx_hash": "", "message": self.t("backend.get_balance_reticulum.reticulum_non_disponibile")}
+L1431: return {"success": False, "tx_hash": "", "message": self.t("backend.sign_and_submit_trustline_reticulum.nessun_gateway_disponibile")}
+L1469: return {"success": False, "tx_hash": "", "message": self.t("backend.sign_and_submit_trustline_reticulum.errore_tx_blob_vuoto")}
+L1486: return {"success": False, "tx_hash": "", "message": self.t("backend.send_payment_reticulum.nessuna_seed_stellar_disponibile")}
+L1517: return {"success": False, "tx_hash": "", "message": self.t("backend.send_payment_reticulum.errore_costruzione_xlm_e", e=e)}
+L1519: return {"success": False, "tx_hash": "", "message": self.t("backend.create_wallet.crypto_non_supportata_crypto", crypto=crypto)}
+L1544: "message": response.get("error", "Errore invio via Reticulum") if response else "Nessuna risposta"
+L1551: return {"success": False, "tx_hash": "", "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1558: return {"success": False, "tx_hash": "", "message": self.t("backend.send_payment.memo_too_long_max_1024_chars")}
+L1571: return {"success": True, "tx_hash": tx_hash, "message": self.t("backend.send_payment.xlm_sent")}
+L1580: return {"success": False, "tx_hash": "", "message": error_msg}
+L1602: return {"success": False, "tx_hash": "", "message": self.t("backend.send_xrp.nessuna_private_key_disponibile")}
+L1625: return {"success": False, "tx_hash": "", "message": self.t("backend.send_xrp.saldo_insufficiente_balance_xrp_6f_xrp", balance_xrp=balance_xrp)}
+L1651: return {"success": True, "tx_hash": tx_hash, "message": self.t("backend.send_xrp.pagamento_inviato_con_successo")}
+L1653: return {"success": False, "tx_hash": tx_hash, "message": self.t("backend.send_xrp.transazione_fallita_result_code", result_code=result_code)}
+L1656: return {"success": False, "tx_hash": "", "message": str(e)}
+L1705: return {"success": False, "transactions": [], "count": 0, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1727: return {"success": False, "transactions": [], "count": 0, "message": self.t("backend.get_history.horizon_error_response_status_code", arg1=response.status_code)}
+L1762: return {"success": False, "transactions": [], "count": 0, "message": str(e)}
+L1787: return {"success": False, "transactions": [], "count": 0, "message": str(response.status)}
+L1804: return {"success": False, "transactions": [], "count": 0, "message": str(e)}
+L1809: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1816: return {"success": True, "message": self.t("backend.fund_testnet.xlm_testnet_funded")}
+L1821: return {"success": False, "message": error_msg}
+L1836: return {"success": False, "trustlines": [], "count": 0, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1843: result = {"success": True, "trustlines": trustlines, "count": len(trustlines), "message": self.t("backend.get_balance.ok")}
+L1855: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1862: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L1866: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1873: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L1878: return {"success": False, "trustlines": [], "count": 0, "message": self.t("backend.get_balance_reticulum.reticulum_non_disponibile")}
+L1882: return {"success": False, "trustlines": [], "count": 0, "message": self.t("backend.sign_and_submit_trustline_reticulum.nessun_gateway_disponibile")}
+L1967: "message": response.get("error", "Errore richiesta Reticulum")
+L1973: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L1982: return {"success": False, "message": self.t("backend.get_trustline_info.nessuna_trustline_trovata")}
+L2007: return {"success": False, "message": self.t("backend.get_trustline_info.trustline_asset_non_trovata", asset=asset)}
+L2009: return {"success": False, "message": str(e)}
+L2018: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2025: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L2030: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2037: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L2042: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2050: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L2055: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2063: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L2068: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2075: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L2080: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2087: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2090: return {"success": False, "message": self.t("backend.freeze_trustline.operazione_disponibile_solo_per_xrp")}
+L2094: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L2099: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2102: return {"success": False, "message": self.t("backend.freeze_trustline.operazione_disponibile_solo_per_xrp")}
+L2106: return {"success": result.get("success", False), "message": result.get("error", "OK")}
+L2111: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2121: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2134: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2144: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2157: return {"success": False, "message": self.t("backend.get_issuer_flags.errore_xrpl_response_status", arg1=response.status)}
+L2181: return {"success": False, "message": str(e)}
+L2186: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2196: return {"success": False, "message": self.t("backend.get_issuer_flags.errore_xrpl_response_status", arg1=response.status)}
+L2234: return {"success": False, "message": str(e)}
+L2238: return {"success": False, "tx_hash": "", "message": self.t("backend.sign_and_submit_trustline_reticulum.no_wallet")}
+L2276: return {"success": True, "tx_hash": tx_hash, "message": self.t("backend.send_token.amount_token_sent", amount=amount, token=token)}
+L2278: return {"success": False, "tx_hash": "", "message": str(e)}
+L2299: return {"success": False, "message": self.t("backend.get_gateway_status.reticulum_not_available")}
+L2322: return {"success": True, "status": status, "message": self.t("backend.get_balance.ok")}
+L2326: return {"success": False, "message": self.t("backend.get_gateway_status.reticulum_not_available")}
+L2328: return {"success": True, "message": self.t("backend.start_gateway.gateway_started")}
+L2332: return {"success": False, "message": self.t("backend.get_gateway_status.reticulum_not_available")}
+L2334: return {"success": True, "message": self.t("backend.stop_gateway.gateway_stopped")}
+L2356: return {"success": False, "gateways": [], "count": 0, "message": self.t("backend.get_gateway_status.reticulum_not_available")}
+L2366: return {"success": True, "gateways": gateways, "count": len(gateways), "message": self.t("backend.get_balance.ok")}
+L2370: return {"success": False, "wallets": [], "count": 0, "message": self.t("backend.get_gateway_status.reticulum_not_available")}
+L2380: return {"success": True, "wallets": wallets, "count": len(wallets), "message": self.t("backend.get_balance.ok")}
+L2384: return {"success": False, "peers": [], "count": 0, "message": self.t("backend.get_peer_metrics.metrics_not_available"), "stats": {}}
+L2388: return {"success": True, "peers": [], "count": 0, "message": self.t("backend.get_peer_metrics.no_peers_in_db"), "stats": {}}
+L2393: return {"success": True, "peers": [], "count": 0, "message": self.t("backend.get_peer_metrics.nessun_peer_tor_disponibile"), "stats": {}}
+L2478: "message": self.t("backend.get_balance.ok"),
+L2484: return {"success": False, "message": self.t("backend.get_peer_metrics.metrics_not_available")}
+L2558: return {"success": False, "message": self.t("backend.get_peer_metrics.metrics_not_available")}
+L2566: return {"success": True, "peer": p, "message": self.t("backend.request_gateway_info.request_sent_and_response_received")}
+L2567: return {"success": True, "message": self.t("backend.request_gateway_info.request_sent_but_peer_not_found_in_cache")}
+L2569: return {"success": False, "message": self.t("backend.request_gateway_info.request_failed")}
+L2573: return {"success": False, "results": [], "count": 0, "message": self.t("backend.get_peer_metrics.metrics_not_available")}
+L2577: return {"success": False, "results": [], "count": 0, "message": result.get("message", "Errore")}
+L2581: return {"success": True, "results": [], "count": 0, "message": self.t("backend.test_all_gateways.nessun_gateway_attivo_trovato")}
+L2726: return {"success": False, "message": self.t("backend.remove_gateway.gateway_non_trovato")}
+L2729: return {"success": False, "message": str(e)}
+L2738: return {"success": False, "contacts": [], "count": 0, "message": self.t("backend.get_contacts.rubrica_non_disponibile")}
+L2754: return {"success": False, "contacts": [], "count": 0, "message": str(e)}
+L2759: return {"success": False, "contact": None, "message": self.t("backend.get_contacts.rubrica_non_disponibile")}
+L2764: return {"success": True, "contact": contact, "message": self.t("backend.get_balance.ok")}
+L2765: return {"success": False, "contact": None, "message": self.t("backend.get_contact.contatto_non_trovato")}
+L2767: return {"success": False, "contact": None, "message": str(e)}
+L2774: return {"success": False, "message": self.t("backend.get_contacts.rubrica_non_disponibile")}
+L2778: return {"success": False, "message": self.t("backend.add_contact.indirizzo_richiesto")}
+L2784: return {"success": True, "message": self.t("backend.add_contact.contatto_salvato")}
+L2785: return {"success": False, "message": self.t("backend.add_contact.errore_salvataggio")}
+L2787: return {"success": False, "message": str(e)}
+L2792: return {"success": False, "message": self.t("backend.get_contacts.rubrica_non_disponibile")}
+L2796: return {"success": True, "message": self.t("backend.delete_contact.contatto_eliminato")}
+L2797: return {"success": False, "message": self.t("backend.get_contact.contatto_non_trovato")}
+L2799: return {"success": False, "message": str(e)}
+L2804: return {"success": False, "message": self.t("backend.get_contacts.rubrica_non_disponibile")}
+L2808: return {"success": True, "message": self.t("backend.toggle_favorite.preferito_aggiornato")}
+L2809: return {"success": False, "message": self.t("backend.get_contact.contatto_non_trovato")}
+L2811: return {"success": False, "message": str(e)}
+L2816: return {"success": False, "addresses": [], "message": self.t("backend.get_contacts.rubrica_non_disponibile")}
+L2820: return {"success": True, "addresses": addresses, "count": len(addresses), "message": self.t("backend.get_balance.ok")}
+L2822: return {"success": False, "addresses": [], "count": 0, "message": str(e)}
+L2827: return {"success": False, "stats": {}, "message": self.t("backend.get_contacts.rubrica_non_disponibile")}
+L2831: return {"success": True, "stats": stats, "message": self.t("backend.get_balance.ok")}
+L2833: return {"success": False, "stats": {}, "message": str(e)}
+L2853: return {"success": False, "message": self.t("backend.create_wallet.crypto_non_supportata_crypto", crypto=crypto)}
+L2855: return {"success": False, "message": str(e)}
+L2873: return {"success": False, "message": self.t("backend.get_xrp_account_info.errore_response_status", arg1=response.status)}
+L2977: return {"success": True, "account": account_info, "message": self.t("backend.get_balance.ok")}
+L2980: return {"success": False, "message": str(e)}
+L3010: return {"success": True, "account": account_info, "message": self.t("backend.get_balance.ok")}
+L3013: return {"success": False, "message": self.t("backend.get_xlm_account_info.libreria_mancante_e", e=e)}
+L3015: return {"success": False, "message": str(e)}
+L3020: return {"success": False, "message": self.t("backend.get_balance_reticulum.reticulum_non_disponibile")}
+L3024: return {"success": False, "message": self.t("backend.sign_and_submit_trustline_reticulum.nessun_gateway_disponibile")}
+L3062: return {"success": True, "account": account_info, "message": self.t("backend.get_balance.ok")}
+L3066: return {"success": False, "message": error_msg}
+L3069: return {"success": False, "message": self.t("backend.get_account_info_reticulum.nessuna_risposta")}
+L3077: return {"success": False, "message": self.t("backend.change_password.old_password_is_incorrect")}
+L3079: return {"success": False, "message": self.t("backend.change_password.new_password_cannot_be_empty")}
+L3104: return {"success": True, "message": self.t("backend.change_password.password_changed_successfully")}
+L3110: return {"success": True, "message": self.t("backend.verify_password.password_is_correct")}
+L3111: return {"success": False, "message": self.t("backend.verify_password.password_is_incorrect")}
+L3137: return {"success": True, "message": self.t("backend.save.state_saved")}
+L3138: return {"success": False, "message": self.t("backend.save.no_wallet_to_save")}

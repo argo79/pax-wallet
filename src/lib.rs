@@ -13,6 +13,8 @@ use rand::Rng;
 use std::path::Path;
 
 mod crypto;
+mod keys;
+mod sign;
 
 // ============================================================
 // NETWORKING
@@ -287,6 +289,10 @@ impl WalletDB {
             [],
         )?;
 
+        // 🔐 Sicurezza: i mnemonic non vengono persistiti in chiaro.
+        // Pulisce anche eventuali record esistenti da versioni precedenti.
+        conn.execute("UPDATE identities SET mnemonic = NULL", [])?;
+
         // Tabella trustlines
         conn.execute(
             "CREATE TABLE IF NOT EXISTS trustlines (
@@ -336,7 +342,7 @@ impl WalletDB {
             params![
                 identity.id,
                 identity.name,
-                identity.mnemonic,
+                Option::<String>::None, // 🔐 sicurezza: non persistiamo il mnemonic in chiaro
                 identity.master_public_key,
                 identity.fingerprint,
                 identity.created_at.timestamp()
@@ -1203,6 +1209,96 @@ fn is_encrypted_file(path: &str) -> PyResult<bool> {
 }
 
 // ============================================================
+// KEY DERIVATION / ADDRESSES (Fase R1) — FFI
+// ============================================================
+
+/// Mnemonic -> (private_key_hex, public_key_compresso_hex, indirizzo_XRP)
+#[cfg(feature = "python")]
+#[pyfunction]
+fn derive_xrp_keys(mnemonic: &str, passphrase: &str) -> PyResult<(String, String, String)> {
+    keys::xrp_wallet_from_mnemonic(mnemonic, passphrase)
+        .map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
+/// Private key (hex) -> (public_key_compresso_hex, indirizzo_XRP)
+#[cfg(feature = "python")]
+#[pyfunction]
+fn xrp_keys_from_private(private_key_hex: &str) -> PyResult<(String, String)> {
+    keys::xrp_wallet_from_private_key(private_key_hex)
+        .map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
+/// Mnemonic -> (secret StrKey "S...", indirizzo StrKey "G...")
+#[cfg(feature = "python")]
+#[pyfunction]
+fn derive_xlm_keys(mnemonic: &str, passphrase: &str) -> PyResult<(String, String)> {
+    keys::xlm_wallet_from_mnemonic(mnemonic, passphrase)
+        .map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
+/// Seed Ed25519 (hex) -> (secret StrKey "S...", indirizzo StrKey "G...")
+#[cfg(feature = "python")]
+#[pyfunction]
+fn xlm_keys_from_seed(seed_hex: &str) -> PyResult<(String, String)> {
+    keys::xlm_wallet_from_seed_hex(seed_hex)
+        .map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+fn check_xrp_address(address: &str) -> bool {
+    keys::validate_xrp_address(address)
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+fn check_xlm_address(address: &str) -> bool {
+    keys::validate_xlm_address(address)
+}
+
+// ============================================================
+// SIGNING (Fase R2) — FFI
+// ============================================================
+
+/// (message_hex, private_key_hex, algorithm) -> firma hex
+#[cfg(feature = "python")]
+#[pyfunction]
+fn sign_xrp_message(message_hex: &str, private_key_hex: &str, algorithm: &str) -> PyResult<String> {
+    sign::sign_xrp_message(message_hex, private_key_hex, algorithm)
+        .map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
+/// (digest_hex, seed_hex) -> firma ed25519 hex (XLM)
+#[cfg(feature = "python")]
+#[pyfunction]
+fn sign_ed25519_digest(digest_hex: &str, seed_hex: &str) -> PyResult<String> {
+    sign::sign_digest_ed25519(digest_hex, seed_hex)
+        .map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+
+    #[test]
+    fn mnemonic_not_persisted() {
+        let db = WalletDB::new(":memory:").expect("open db");
+        let identity = Identity::generate();
+        assert!(identity.mnemonic.is_some(), "in memoria il mnemonic esiste");
+
+        db.save_identity(&identity).expect("save identity");
+        let loaded = db
+            .get_identity(&identity.id)
+            .expect("get identity")
+            .expect("identity present");
+        assert!(
+            loaded.mnemonic.is_none(),
+            "il mnemonic NON deve essere persistito nel DB"
+        );
+    }
+}
+
+// ============================================================
 // PYTHON MODULE
 // ============================================================
 #[cfg(feature = "python")]
@@ -1225,6 +1321,14 @@ fn wallet_core(_py: Python<'_>, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(encrypt_file, m)?)?;
     m.add_function(wrap_pyfunction!(decrypt_file, m)?)?;
     m.add_function(wrap_pyfunction!(is_encrypted_file, m)?)?;
+    m.add_function(wrap_pyfunction!(derive_xrp_keys, m)?)?;
+    m.add_function(wrap_pyfunction!(xrp_keys_from_private, m)?)?;
+    m.add_function(wrap_pyfunction!(derive_xlm_keys, m)?)?;
+    m.add_function(wrap_pyfunction!(xlm_keys_from_seed, m)?)?;
+    m.add_function(wrap_pyfunction!(check_xrp_address, m)?)?;
+    m.add_function(wrap_pyfunction!(check_xlm_address, m)?)?;
+    m.add_function(wrap_pyfunction!(sign_xrp_message, m)?)?;
+    m.add_function(wrap_pyfunction!(sign_ed25519_digest, m)?)?;
     m.add("__version__", "0.1.0")?;
     Ok(())
 }

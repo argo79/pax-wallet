@@ -9,6 +9,7 @@ from PySide6.QtGui import *
 from .translations import get_translation
 import json
 from pathlib import Path
+from paths import config_path as app_config_path
 
 
 class SettingsView(QWidget):
@@ -420,7 +421,7 @@ class SettingsView(QWidget):
     def load_config(self):
         """Carica e mostra il config"""
         try:
-            config_path = Path("annuncio_config.json")
+            config_path = app_config_path()
             if config_path.exists():
                 with open(config_path) as f:
                     config = json.load(f)
@@ -489,7 +490,7 @@ class SettingsView(QWidget):
                 "background": self.background_check.isChecked()
             }
             
-            config_path = Path("annuncio_config.json")
+            config_path = app_config_path()
             with open(config_path, 'w') as f:
                 json.dump(config, f, indent=4)
             

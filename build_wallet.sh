@@ -316,6 +316,7 @@ build_single() {
         --add-data "utils:utils" \
         --add-data "address_book.py:." \
         --add-data "wallet_backend.py:." \
+        --add-data "translations:translations" \
         $EXTRA_FLAGS \
         --hidden-import bip32 \
         --hidden-import mnemonic \
@@ -327,6 +328,9 @@ build_single() {
         --hidden-import coincurve \
         --hidden-import wallet_manager \
         --hidden-import core_wrapper \
+        --hidden-import crypto_signing \
+        --hidden-import wallet_cli \
+        --hidden-import i18n \
         --hidden-import colorama \
         --hidden-import RNS.Interfaces \
         --hidden-import RNS.Interfaces.Interface \
@@ -422,6 +426,7 @@ build_windows() {
             --add-data "utils;utils" \
             --add-data "address_book.py;." \
             --add-data "wallet_backend.py;." \
+            --add-data "translations;translations" \
             $WIN_EXTRA \
             --hidden-import bip32 \
             --hidden-import mnemonic \
@@ -432,6 +437,9 @@ build_windows() {
             --hidden-import base58 \
             --hidden-import wallet_manager \
             --hidden-import core_wrapper \
+            --hidden-import crypto_signing \
+            --hidden-import wallet_cli \
+            --hidden-import i18n \
             --hidden-import colorama \
             --hidden-import RNS.Interfaces \
             --hidden-import RNS.Interfaces.Interface \
@@ -553,6 +561,7 @@ for ($i=0; $i -lt $SCRIPTS.Count; $i++) {
         --add-data "utils;utils" `
         --add-data "address_book.py;." `
         --add-data "wallet_backend.py;." `
+        --add-data "translations;translations" `
         $EXTRA `
         --hidden-import bip32 `
         --hidden-import mnemonic `
@@ -563,6 +572,9 @@ for ($i=0; $i -lt $SCRIPTS.Count; $i++) {
         --hidden-import base58 `
         --hidden-import wallet_manager `
         --hidden-import core_wrapper `
+        --hidden-import crypto_signing `
+        --hidden-import wallet_cli `
+        --hidden-import i18n `
         --hidden-import colorama `
         --hidden-import RNS.Interfaces `
         --hidden-import RNS.Interfaces.Interface `

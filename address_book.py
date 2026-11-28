@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Any
 
 from core_wrapper import encrypt_wallet, decrypt_wallet, is_encrypted_wallet
+from paths import data_file as persistent_file
 
 
 class AddressBook:
@@ -17,9 +18,9 @@ class AddressBook:
     
     VERSION = "1.0"
     
-    def __init__(self, password: str, data_file: str = "address_book.json"):
+    def __init__(self, password: str, data_file: Optional[str] = None):
         self.password = password
-        self.data_file = Path(data_file)
+        self.data_file = Path(data_file) if data_file else persistent_file("address_book.json")
         self.contacts: Dict[str, Dict] = {}
         self._modified = False
         self.load()

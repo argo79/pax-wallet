@@ -1,0 +1,937 @@
+{
+  "backend": {
+    "add_contact": {
+      "contatto_salvato": "Contatto salvato",
+      "errore_salvataggio": "Errore salvataggio",
+      "indirizzo_richiesto": "Indirizzo richiesto"
+    },
+    "change_password": {
+      "errore_aggiornamento_rubrica_e": "⚠️ Errore aggiornamento rubrica: {e}",
+      "new_password_cannot_be_empty": "La nuova password non può essere vuota",
+      "old_password_is_incorrect": "La vecchia password non è corretta",
+      "password_changed_successfully": "Password cambiata con successo",
+      "wallet_reencrypt_error": "⚠️ Errore ricifratura wallet: {e}"
+    },
+    "common": {
+      "error": "Errore",
+      "no_response": "Nessuna risposta",
+      "ok": "OK",
+      "ret_request_error": "Errore richiesta Reticulum",
+      "send_error": "Errore invio",
+      "send_error_reticulum": "Errore invio via Reticulum",
+      "unknown_error": "Errore sconosciuto"
+    },
+    "create_wallet": {
+      "crypto_non_supportata_crypto": "Crypto non supportata: {crypto}",
+      "invalid_wallet_name": "Nome wallet non valido",
+      "rete_non_supportata_network": "Rete non supportata: {network}",
+      "wallet_name_created": "Wallet '{name}' creato"
+    },
+    "delete_contact": {
+      "contatto_eliminato": "Contatto eliminato"
+    },
+    "ensure_correct_network": {
+      "crypto_impostata_a_saved_crypto": "🪙 Crypto impostata a: {saved_crypto}",
+      "rete_impostata_a_saved_network_upper": "🌐 Rete impostata a: {arg1}"
+    },
+    "extract_contacts_from_result": {
+      "errore_estrazione_contatto_e": "⚠️ Errore estrazione contatto: {e}"
+    },
+    "freeze_trustline": {
+      "operazione_disponibile_solo_per_xrp": "Operazione disponibile solo per XRP"
+    },
+    "fund_testnet": {
+      "xlm_testnet_funded": "XLM testnet finanziato",
+      "xrp_faucet_non_disponibile_automaticamen": "XRP faucet non disponibile automaticamente.\nUsa manuale: https://xrpl.org/resources/dev-tools/xrp-faucet.html?account={address}"
+    },
+    "get_account_info_reticulum": {
+      "account_info_estratta_json_dumps_account": "✅ Account info estratta: {arg1}",
+      "errore_dal_gateway_error_msg": "❌ Errore dal gateway: {error_msg}",
+      "nessuna_risposta": "Nessuna risposta",
+      "nessuna_risposta_dal_gateway": "❌ Nessuna risposta dal gateway",
+      "richiesta_account_info_via_reticulum_a_g": "📡 Richiesta account info via Reticulum a {arg1}",
+      "risposta_raw_json_dumps_response_indent_": "📥 Risposta RAW: {arg1}"
+    },
+    "get_address": {
+      "no_address": "Nessun indirizzo"
+    },
+    "get_balance": {
+      "internet_fallito_e_fallback_a_reticulum": "⚠️ Internet fallito ({e}), fallback a Reticulum",
+      "internet_off_uso_reticulum_per_il_saldo": "📡 Internet OFF - uso Reticulum per il saldo",
+      "ok": "OK"
+    },
+    "get_balance_reticulum": {
+      "reticulum_non_disponibile": "Reticulum non disponibile",
+      "richiesta_saldo_via_reticulum_a_gateway_": "📡 Richiesta saldo via Reticulum a {arg1}",
+      "saldo_da_gateway_gateway_get_name_unknow": "Saldo da gateway {arg1}"
+    },
+    "get_best_gateway": {
+      "no_gateway_found": "Nessun gateway trovato"
+    },
+    "get_contact": {
+      "contatto_non_trovato": "Contatto non trovato"
+    },
+    "get_contacts": {
+      "rubrica_non_disponibile": "Rubrica non disponibile"
+    },
+    "get_gateway_status": {
+      "reticulum_not_available": "Reticulum non disponibile"
+    },
+    "get_history": {
+      "horizon_error_response_status_code": "Errore Horizon: {arg1}"
+    },
+    "get_history_reticulum": {
+      "richiesta_storico_via_reticulum_a_gatewa": "📡 Richiesta storico via Reticulum a {arg1}",
+      "storico_da_gateway_gateway_get_name_unkn": "Storico da gateway {arg1}"
+    },
+    "get_issuer_flags": {
+      "errore_xrpl_response_status": "Errore XRPL: {arg1}"
+    },
+    "get_peer_metrics": {
+      "metrics_not_available": "Metriche non disponibili",
+      "nessun_peer_tor_disponibile": "Nessun peer TOR disponibile",
+      "no_peers_in_db": "Nessun peer nel DB"
+    },
+    "get_public_ip": {
+      "errore_ip_pubblico_e": "⚠️ Errore IP pubblico: {e}"
+    },
+    "get_trustline_info": {
+      "nessuna_trustline_trovata": "Nessuna trustline trovata",
+      "trustline_asset_non_trovata": "Trustline {asset} non trovata"
+    },
+    "get_trustlines_reticulum": {
+      "errore_normalizzazione_trustline_e": "⚠️ Errore normalizzazione trustline: {e}",
+      "richiesta_trustlines_via_reticulum_a_gat": "📡 Richiesta trustlines via Reticulum a {arg1}",
+      "trustlines_da_gateway_gateway_get_name_u": "Trustlines da gateway {arg1}"
+    },
+    "get_wallet_info": {
+      "no_wallet_loaded": "Nessun wallet caricato",
+      "ok": "OK"
+    },
+    "get_xlm_account_info": {
+      "libreria_mancante_e": "Libreria mancante: {e}"
+    },
+    "get_xrp_account_info": {
+      "errore_response_status": "Errore: {arg1}"
+    },
+    "import_wallet": {
+      "crypto_non_supportata_crypto_param": "Crypto non supportata: {crypto_param}",
+      "wallet_name_imported": "Wallet '{name}' importato"
+    },
+    "init": {
+      "errore_caricamento_wallet_active_e": "⚠️ Errore caricamento wallet '{active}': {e}",
+      "errore_lettura_wallet_e": "⚠️ Errore lettura wallet: {e}",
+      "impossibile_decifrare_active_uso_valori_": "⚠️ Impossibile decifrare {active}, uso valori di default",
+      "nome_wallet_attivo_non_valido_active": "⚠️ Nome wallet attivo non valido: {active}",
+      "percorso_non_valido_wallet_file": "❌ Percorso non valido: {wallet_file}",
+      "wallet_active_caricato": "✅ Wallet '{active}' caricato",
+      "wallet_active_non_caricato_decifratura_f": "⚠️ Wallet '{active}' non caricato (decifratura fallita)",
+      "wallet_active_or_nuovo_rete_final_networ": "✅ Wallet: {arg1} | Rete: {arg2} | Crypto: {final_crypto}"
+    },
+    "init__": {
+      "errore_inizializzazione_rubrica_e": "⚠️ Errore inizializzazione rubrica: {e}",
+      "modalit_internet_on_if_self_use_internet": "🌐 Modalità internet: {arg1}",
+      "tor_attivo_su_localhost_self_tor_socks_p": "🧅 TOR attivo su localhost:{arg1}",
+      "tor_off": "🧅 TOR: OFF"
+    },
+    "init_reticulum": {
+      "errore_avvio_metriche_e": "⚠️ Errore avvio metriche: {e}",
+      "errore_avvio_query_loop_e": "⚠️ Errore avvio query loop: {e}",
+      "gateway_hash_status_get_gateway_address_": "   Gateway Hash: {arg1}",
+      "metriche_gateway_avviate": "📡 Metriche gateway avviate",
+      "metrics_create_e_collegate_nome_gateway_": "📡 Metriche create e collegate (nome: {gateway_name})",
+      "metrics_disponibili": "   Metrics: ✅ Disponibili",
+      "metrics_non_disponibili": "⚠️ Metriche non disponibili",
+      "metrics_non_disponibili_2": "   Metrics: ❌ NON DISPONIBILI",
+      "reticulum_attivo_per_tutta_la_sessione": "📡 Reticulum attivo per tutta la sessione",
+      "wallet_hash_status_get_wallet_address_n_": "   Wallet Hash:  {arg1}"
+    },
+    "module": {
+      "address_book_unavailable": "⚠️ Rubrica non disponibile: {e}",
+      "metrics_unavailable": "⚠️ Metriche non disponibili: {e}",
+      "reticulum_unavailable": "⚠️ Reticulum non disponibile: {e}",
+      "xlm_command_missing": "❌ Comando XLM non disponibile. Installa stellar-sdk",
+      "xlm_unavailable": "⚠️ Comandi XLM non disponibili: {e}"
+    },
+    "remove_gateway": {
+      "errore_rimozione_da_announce_cache_e": "⚠️ Errore rimozione da announce_cache: {e}",
+      "errore_rimozione_da_gateway_peers_e": "⚠️ Errore rimozione da gateway_peers: {e}",
+      "gateway_gateway_id_16_rimosso": "Gateway {arg1}... rimosso",
+      "gateway_non_trovato": "Gateway non trovato"
+    },
+    "remove_wallet": {
+      "cannot_remove_active_wallet": "Impossibile rimuovere il wallet attivo",
+      "wallet_name_removed": "Wallet '{name}' rimosso"
+    },
+    "request_gateway_info": {
+      "request_failed": "Richiesta fallita",
+      "request_sent_and_response_received": "Richiesta inviata e risposta ricevuta",
+      "request_sent_but_peer_not_found_in_cache": "Richiesta inviata, ma peer non trovato in cache"
+    },
+    "reticulum_gateway_start": {
+      "avvio_gateway_reticulum": "📡 Avvio gateway Reticulum...",
+      "errore_nell_avvio_del_gateway": "❌ Errore nell'avvio del gateway",
+      "gateway_avviato_pid_status_get_pid": "✅ Gateway avviato (PID: {arg1})",
+      "gateway_gi_avviato_pid_status_get_pid": "⚠️ Gateway già avviato (PID: {arg1})",
+      "gateway_name_status_get_gateway_name_gat": "   Gateway Name: {arg1}"
+    },
+    "revoke_trust_issuer": {
+      "su_xrp_la_revoca_dell_autorizzazione_da_": "Su XRP la revoca dell'autorizzazione da parte dell'issuer non è supportata direttamente. Il trustor deve rimuovere la trustline (limit=0)."
+    },
+    "save": {
+      "no_wallet_to_save": "Nessun wallet da salvare",
+      "state_saved": "Stato salvato"
+    },
+    "save_wallet_as": {
+      "encryption_error_e": "❌ Errore di cifratura: {e}",
+      "invalid_path_dest": "❌ Percorso non valido: {dest}"
+    },
+    "select_best_gateway": {
+      "gateway_scelto_best_get_name_unknown": "🌐 Gateway scelto: {arg1}",
+      "metrics_non_disponibili": "❌ Metriche non disponibili",
+      "nessun_gateway_disponibile_con_internet": "❌ Nessun gateway disponibile con Internet",
+      "tor_on_gateway_con_tor_best_get_name_unk": "🧅 TOR ON: gateway con TOR: {arg1}",
+      "tor_on_nessun_gateway_con_tor_internet_d": "🧅 TOR ON: NESSUN gateway con TOR + Internet disponibile!",
+      "tor_on_usando_gateway_con_tor_best_get_n": "🧅 TOR ON: usando gateway con TOR: {arg1}"
+    },
+    "send_payment": {
+      "internet_off_invio_via_reticulum": "📡 Internet OFF - invio via Reticulum",
+      "memo_too_long_max_1024_chars": "Memo troppo lungo (max 1024 caratteri)",
+      "xlm_sent": "XLM inviato"
+    },
+    "send_payment_reticulum": {
+      "errore_costruzione_xlm_e": "Errore costruzione XLM: {e}",
+      "invio_transazione_via_reticulum_a_gatewa": "📡 Invio transazione via Reticulum a {arg1}",
+      "nessuna_seed_stellar_disponibile": "Nessuna seed Stellar disponibile",
+      "transazione_inviata_via_gateway_gateway_": "Transazione inviata via gateway {arg1}"
+    },
+    "send_reticulum_request": {
+      "errore_decodifica_resource_e": "❌ Errore decodifica resource: {e}",
+      "errore_invio_resource_e": "⚠️ Errore invio Resource: {e}",
+      "errore_lettura_resource_e": "❌ Errore lettura resource: {e}",
+      "errore_parsing_pacchetto_e": "⚠️ Errore parsing pacchetto: {e}",
+      "errore_resource_resource_error": "❌ Errore resource: {resource_error}",
+      "errore_richiesta_reticulum_e": "❌ Errore richiesta Reticulum: {e}",
+      "identity_del_gateway_non_trovata": "❌ Identity del gateway non trovata",
+      "link_chiuso_dopo_risposta": "🔗 Link chiuso dopo risposta",
+      "pacchetto_ricevuto_data_get_type_unknown": "📥 Pacchetto ricevuto: {arg1}",
+      "resource_error": "❌ {resource_error}",
+      "resource_inviato_len_request_bytes_bytes": "📤 Resource inviato ({arg1} bytes)",
+      "resource_ricevuto_len_resource_data_byte": "✅ Resource ricevuto ({arg1} bytes)",
+      "reticulum_non_disponibile": "❌ Reticulum non disponibile",
+      "ricezione_resource_iniziata_resource_tot": "📥 Ricezione resource iniziata ({arg1} bytes)",
+      "richiesta_grande_len_request_bytes_bytes": "📤 Richiesta grande ({arg1} bytes), invio via Resource...",
+      "richiesta_inviata_a_gateway_id_16_len_re": "📤 Richiesta inviata a {arg1}... ({arg2} bytes)",
+      "richiesta_inviata_a_gateway_id_16_pacche": "📤 Richiesta inviata a {arg1}... (pacchetto, {arg2} bytes)",
+      "timeout_attesa_risposta_timeout_s": "⏰ Timeout attesa risposta ({timeout}s)",
+      "timeout_connessione_al_gateway": "❌ Timeout connessione al gateway"
+    },
+    "send_token": {
+      "amount_token_sent": "{amount} {token} inviato"
+    },
+    "send_xrp": {
+      "nessuna_private_key_disponibile": "Nessuna private key disponibile",
+      "pagamento_inviato_con_successo": "Pagamento inviato con successo!",
+      "saldo_insufficiente_balance_xrp_6f_xrp": "Saldo insufficiente: {balance_xrp:.6f} XRP",
+      "transazione_fallita_result_code": "Transazione fallita: {result_code}"
+    },
+    "set_use_internet": {
+      "config_aggiornato_internet_on_if_enabled": "✅ Config aggiornato: internet = {arg1}",
+      "errore_salvataggio_config_e": "⚠️ Errore salvataggio config: {e}",
+      "internet_off_usa_reticulum": "📡 Internet: OFF (usa Reticulum)",
+      "internet_on": "🌐 Internet: ON"
+    },
+    "set_use_tor": {
+      "config_tor_aggiornato_on_if_enabled_else": "🧅 Config TOR aggiornato: {arg1}",
+      "errore_salvataggio_config_tor_e": "❌ Errore salvataggio config TOR: {e}"
+    },
+    "show_single_peer": {
+      "assets_join_assets": "   Assets: {arg1}",
+      "fee_fee_fee_asset": "   Fee: {fee} {fee_asset}",
+      "gid_38_hops_str_6_latency_str_10_xrp_str": "{gid:<38} {hops_str:<6} {latency_str:<10} {xrp_str:<14} {stellar_str:<14} {rep:<5} {internet_icon:<9} {tor_str:<6} {last_seen_str:<15}",
+      "id_38_hops_6_rtt_10_xrp_14_stellar_14_re": "{arg1:<38} {arg2:<6} {arg3:<10} {arg4:<14} {arg5:<14} {arg6:<5} {arg7:<9} {arg8:<6} {arg9:<15}",
+      "n_peer_peer_get_name_unknown": "\n🔍 PEER: {arg1}",
+      "networks_join_peer_get_networks": "   Networks: {arg1}",
+      "reliability_peer_get_reliability_0_2f": "   Reliability: {arg1:.2f}",
+      "tor_non_attivo": "   TOR: ❌ Non attivo",
+      "tor_raggiungibile_if_tor_reachable_else_": "   TOR: {arg1}"
+    },
+    "sign_and_submit_trustline_reticulum": {
+      "errore_tx_blob_vuoto": "Errore: tx_blob vuoto",
+      "impossibile_ottenere_info_account_dal_ga": "Impossibile ottenere info account dal gateway",
+      "invio_trustset_firmata_via_reticulum_a_g": "📡 Invio TrustSet firmata via Reticulum a {arg1}",
+      "nessun_gateway_disponibile": "Nessun gateway disponibile",
+      "no_wallet": "Nessun wallet",
+      "sequence_non_valida": "Sequence non valida",
+      "transazione_inviata_via_gateway": "Transazione inviata via gateway"
+    },
+    "start_gateway": {
+      "gateway_started": "Gateway avviato"
+    },
+    "stop_gateway": {
+      "gateway_stopped": "Gateway fermato"
+    },
+    "switch_wallet": {
+      "crypto_saved_crypto": "🪙 Crypto: {saved_crypto}",
+      "error_switching_wallet_e": "❌ Errore cambio wallet: {e}",
+      "invalid_path_source": "❌ Percorso non valido: {source}",
+      "network_saved_network_upper": "🌐 Rete: {arg1}",
+      "switched_to_name": "Passato a '{name}'",
+      "switched_to_wallet_name": "✅ Passato al wallet: {name}",
+      "wallet_encrypted_but_no_password": "❌ Wallet cifrato ma nessuna password!",
+      "wallet_name_not_found": "Wallet '{name}' non trovato"
+    },
+    "test_all_gateways": {
+      "errore_e": "   ❌ Errore: {e}",
+      "nessun_gateway_attivo_trovato": "Nessun gateway attivo trovato",
+      "nessuna_risposta": "   ❌ Nessuna risposta",
+      "risposta_ricevuta": "   ✅ Risposta ricevuta!",
+      "test_completato_successful_tested_gatewa": "Test completato: {successful}/{tested} gateway hanno risposto",
+      "timestamp_testando_name_gw_id": "[{timestamp}] 📡 Testando: {name} ({gw_id})"
+    },
+    "toggle_favorite": {
+      "preferito_aggiornato": "Preferito aggiornato"
+    },
+    "update_proxy": {
+      "tor_attivo_proxy_su_proxy": "🧅 TOR attivo: proxy su {proxy}",
+      "tor_disattivato_connessione_diretta": "🌐 TOR disattivato, connessione diretta"
+    },
+    "validate_wallet_name": {
+      "nome_wallet_non_valido_name": "❌ Nome wallet non valido: {name}",
+      "nome_wallet_vuoto": "❌ Nome wallet vuoto",
+      "usa_solo_lettere_numeri_underscore_e_tra": "   Usa solo lettere, numeri, underscore (_) e trattini (-)"
+    },
+    "verify_password": {
+      "password_is_correct": "Password corretta",
+      "password_is_incorrect": "Password errata"
+    }
+  },
+  "cmd_add_contact": {
+    "contatto_gi_esistente_existing_contact_g": "⚠️ Contatto già esistente: {arg1}",
+    "contatto_name_aggiunto": "✅ Contatto '{name}' aggiunto!",
+    "indirizzo": "Indirizzo: ",
+    "indirizzo_obbligatorio": "❌ Indirizzo obbligatorio",
+    "nome": "Nome: ",
+    "note": "Note: ",
+    "preferito_s_n": "Preferito? (s/N): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "sovrascrivere_s_n": "   Sovrascrivere? (s/N): ",
+    "tags_separati_da_virgola": "Tags (separati da virgola): "
+  },
+  "cmd_address": {
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_balance": {
+    "result_get_message_errore": "❌ {arg1}",
+    "saldo_result_get_balance_0_6f_result_get": "💰 Saldo: {arg1:.6f} {arg2}"
+  },
+  "cmd_best_gateway": {
+    "affidabilit_gw_get_reliability_0_2f": "   Affidabilità:   {arg1:.2f}",
+    "asset_es_rlusd": "Asset (es. RLUSD): ",
+    "n_miglior_gateway_per_asset_upper": "\n🏆 MIGLIOR GATEWAY PER {arg1}",
+    "nessun_gateway_trovato_per_asset": "⚠️ Nessun gateway trovato per {asset}",
+    "nome_gw_get_name_unknown": "   Nome:           {arg1}",
+    "reputazione_gw_get_reputation_50": "   Reputazione:    {arg1}",
+    "result_get_message_errore": "❌ {arg1}",
+    "specifica_un_asset": "❌ Specifica un asset",
+    "stellar_non_raggiungibile": "   Stellar:        ❌ Non raggiungibile",
+    "stellar_raggiungibile_gw_get_stellar_lat": "   Stellar:        ✅ Raggiungibile ({arg1}ms)",
+    "xrp_non_raggiungibile": "   XRP:            ❌ Non raggiungibile",
+    "xrp_raggiungibile_gw_get_xrp_latency_ms_": "   XRP:            ✅ Raggiungibile ({arg1}ms)"
+  },
+  "cmd_change_password": {
+    "conferma_password": "Conferma password: ",
+    "le_password_non_corrispondono": "❌ Le password non corrispondono",
+    "nuova_password": "Nuova password: ",
+    "password_attuale": "Password attuale: ",
+    "password_cambiata_con_successo": "✅ Password cambiata con successo!",
+    "password_errata": "❌ Password errata",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_create": {
+    "1_12_parole_standard": "      1) 12 parole (standard)",
+    "2_24_parole_massima_sicurezza": "      2) 24 parole (massima sicurezza)",
+    "conferma_passphrase": "   Conferma passphrase: ",
+    "conservala_in_un_luogo_sicuro_separato_d": "   Conservala in un luogo sicuro, SEPARATO dal seed.",
+    "errore_result_get_error_unknown_error": "❌ Errore: {arg1}",
+    "le_passphrase_non_corrispondono": "❌ Le passphrase non corrispondono!",
+    "n_attenzione_la_passphrase_non_memorizza": "\n   ⚠️ ATTENZIONE: La passphrase NON è memorizzata nel wallet!",
+    "n_passphrase_opzionale_invio_per_saltare": "\n   🔐 Passphrase (opzionale, Invio per saltare):",
+    "n_scegli_il_numero_di_parole": "\n   🔐 Scegli il numero di parole:",
+    "n_wallet_creato_su_network_upper": "\n✅ Wallet creato su {arg1}!",
+    "nessuna_passphrase": "   ⚠️ Nessuna passphrase",
+    "nome_default": "Nome (default): ",
+    "passphrase_impostata": "   🔐 Passphrase impostata",
+    "rete_testnet_mainnet": "Rete (testnet/mainnet): ",
+    "scelta_1_o_2_default_2": "   Scelta (1 o 2, default 2): ",
+    "se_la_dimentichi_il_wallet_irrecuperabil": "      Se la dimentichi, il wallet è irrecuperabile.",
+    "senza_la_passphrase_non_puoi_recuperare_": "   Senza la passphrase NON puoi recuperare il wallet."
+  },
+  "cmd_delete_contact": {
+    "4_nome_22_indirizzo_40_crypto_6_tipo_8": "{arg1:<4} {arg2:<22} {arg3:<40} {arg4:<6} {arg5:<8}",
+    "confermi_s_n": "   Confermi? (s/N): ",
+    "contatto_name_eliminato": "✅ Contatto '{name}' eliminato!",
+    "n_seleziona_contatto_da_eliminare": "\n🗑️ SELEZIONA CONTATTO DA ELIMINARE",
+    "n_stai_per_eliminare_name_address_16": "\n⚠️ Stai per eliminare: {name} ({arg2}...)",
+    "nessun_contatto_in_rubrica": "📭 Nessun contatto in rubrica",
+    "nnumero_contatto_da_eliminare_o_invio": "\nNumero contatto da eliminare (o Invio): ",
+    "numero_non_valido": "❌ Numero non valido",
+    "operazione_annullata": "❌ Operazione annullata",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}"
+  },
+  "cmd_derive": {
+    "6_indirizzo_40_private_key_35_public_key": "{arg1:<6} {arg2:<40} {arg3:<35} {arg4}",
+    "n_indirizzi_derivati_keyword_0_len_addre": "\n📤 INDIRIZZI DERIVATI ({keyword}: 0-{arg2})",
+    "nessun_indirizzo_derivato": "❌ Nessun indirizzo derivato.",
+    "numero_5": "Numero (5): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_addresses_indirizzi_derivati": "Totale: {arg1} indirizzi derivati"
+  },
+  "cmd_discover_gateways": {
+    "n_gateway_trovati_len_gateways": "\n🔍 GATEWAY TROVATI ({arg1})",
+    "nome_20_hash_36_first_seen_20_last_seen_": "{arg1:<20} {arg2:<36} {arg3:<20} {arg4:<20} {arg5:<6}",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_gateways_gateway_in_cache": "Totale: {arg1} gateway in cache"
+  },
+  "cmd_discover_wallets": {
+    "n_wallet_trovati_len_wallets": "\n🔍 WALLET TROVATI ({arg1})",
+    "nome_20_hash_36_first_seen_20_last_seen_": "{arg1:<20} {arg2:<36} {arg3:<20} {arg4:<20} {arg5:<6}",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_wallets_wallet_in_cache": "Totale: {arg1} wallet in cache"
+  },
+  "cmd_edit_contact": {
+    "4_nome_22_indirizzo_40_crypto_6_tipo_8": "{arg1:<4} {arg2:<22} {arg3:<40} {arg4:<6} {arg5:<8}",
+    "contatto_name_aggiornato": "✅ Contatto '{name}' aggiornato!",
+    "n_modifica_contatto_contact_get_name": "\n📝 MODIFICA CONTATTO: {arg1}",
+    "n_seleziona_contatto_da_modificare": "\n📇 SELEZIONA CONTATTO DA MODIFICARE",
+    "nessun_contatto_in_rubrica": "📭 Nessun contatto in rubrica",
+    "nnumero_contatto_o_invio": "\nNumero contatto (o Invio): ",
+    "nome_contact_get_name": "Nome [{arg1}]: ",
+    "note_contact_get_notes": "Note [{arg1}]: ",
+    "numero_non_valido": "❌ Numero non valido",
+    "preferito_s_n_s_if_is_favorite_else_n": "Preferito? (s/N) [{arg1}]: ",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}"
+  },
+  "cmd_export": {
+    "includi_chiave_privata_s_n": "Includi chiave privata? (s/N): ",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_fund_testnet": {
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_gateway_start": {
+    "gateway_avviato": "✅ Gateway avviato",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_gateway_status": {
+    "ip_pubblico_public_ip_tor_status": "   IP Pubblico:    {public_ip} ({tor_status})"
+  },
+  "cmd_gateway_stop": {
+    "gateway_fermato": "✅ Gateway fermato",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_history": {
+    "4_data_ora_20_tipo_12_importo_22_fee_12_": "{arg1:<4} {arg2:<20} {arg3:<12} {arg4:<22} {arg5:<12} {arg6:<70} {arg7:<28}",
+    "backend_non_inizializzato": "❌ Backend non inizializzato",
+    "n_storico_transazioni_crypto": "\n📜 STORICO TRANSAZIONI ({crypto})",
+    "nessuna_transazione_trovata": "📭 Nessuna transazione trovata.",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_transactions_transazioni_most": "📊 Totale: {arg1} transazioni mostrate"
+  },
+  "cmd_import": {
+    "errore_result_get_error_unknown_error": "❌ Errore: {arg1}",
+    "inserisci_la_passphrase_se_il_wallet_sta": "      Inserisci la passphrase se il wallet è stato creato con una.",
+    "inserisci_seed_mnemonic_numeri": "Inserisci seed/mnemonic/numeri: ",
+    "n_passphrase_opzionale_invio_per_saltare": "\n   🔐 Passphrase (opzionale, Invio per saltare):",
+    "n_wallet_importato": "\n✅ Wallet importato!",
+    "nessuna_passphrase": "   ⚠️ Nessuna passphrase",
+    "nome_imported": "Nome (imported): ",
+    "passphrase_usata": "   🔐 Passphrase usata",
+    "rete_testnet_mainnet": "Rete (testnet/mainnet): "
+  },
+  "cmd_info": {
+    "n_info_wallet": "\n📊 INFO WALLET",
+    "n_wallet_derivati_len_result_get_derived": "\n   📂 Wallet derivati: {arg1}",
+    "nome_self_backend_get_active_wallet_name": "   Nome:       {arg1}",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_list_contacts": {
+    "4_3_nome_22_indirizzo_40_crypto_6_tipo_8": "{arg1:<4} {arg2:<3} {arg3:<22} {arg4:<40} {arg5:<6} {arg6:<8} {arg7:<6} {arg8}",
+    "n_rubrica_len_contacts_contatti": "\n📇 RUBRICA ({arg1} contatti)",
+    "nessun_contatto_in_rubrica": "📭 Nessun contatto in rubrica",
+    "ordina_per_name_last_used_tx_count_name": "Ordina per (name/last_used/tx_count) [name]: ",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_contacts_contatti": "Totale: {arg1} contatti"
+  },
+  "cmd_peer_metrics": {
+    "3_nome_22_score_6_rel_6_rep_4_hops_5_rtt": "{arg1:<3} {arg2:<22} {arg3:<6} {arg4:<6} {arg5:<4} {arg6:<5} {arg7:<8} {arg8:<14} {arg9:<14} {arg10:<9} {arg11:<6} {arg12:<15} {arg13:<36} {arg14}",
+    "gateway_con_stellar_stats_get_stellar_pe": "   Gateway con Stellar: {arg1}",
+    "gateway_con_tor_stats_get_tor_peers": "   Gateway con TOR: {arg1}",
+    "gateway_con_xrp_stats_get_xrp_peers": "   Gateway con XRP: {arg1}",
+    "latenza_media_round_stats_get_avg_latenc": "   Latenza media: {arg1}ms",
+    "n_miglior_peer_b_get_name_unknown": "\n🏆 MIGLIOR PEER: {arg1}",
+    "n_peer_metriche_len_peers_peer": "\n📊 PEER METRICHE ({arg1} peer)",
+    "n_statistiche": "\n📊 Statistiche:",
+    "nessun_peer_trovato": "❌ Nessun peer trovato",
+    "result_get_message_errore": "❌ {arg1}",
+    "tor_attivo_e_raggiungibile": "   TOR: ✅ Attivo e raggiungibile",
+    "tor_attivo_ma_non_raggiungibile": "   TOR: ⚠️ Attivo ma non raggiungibile",
+    "tor_non_attivo": "   TOR: ❌ Non attivo",
+    "tor_off_gateway_filtrati_per_internet": "🌐 TOR OFF: gateway filtrati per Internet",
+    "tor_on_gateway_filtrati_per_tor_internet": "🧅 TOR ON: gateway filtrati per TOR + Internet",
+    "totale_peer_stats_get_total_peers_0": "   Totale peer: {arg1}"
+  },
+  "cmd_remove": {
+    "n_rimuovi_wallet": "\n🗑️  RIMUOVI WALLET",
+    "nessun_wallet_salvato": "❌ Nessun wallet salvato",
+    "nnumero_wallet_da_rimuovere_o_invio": "\nNumero wallet da rimuovere (o Invio): ",
+    "non_puoi_rimuovere_il_wallet_attivo": "❌ Non puoi rimuovere il wallet attivo",
+    "result_get_message_errore": "❌ {arg1}",
+    "rimuovere_name_s_n": "   Rimuovere '{name}'? (s/N): "
+  },
+  "cmd_remove_gateway": {
+    "4_nome_20_id_38_last_seen": "{arg1:<4} {arg2:<20} {arg3:<38} {arg4}",
+    "announce_cache_db_annunci": "   - announce_cache.db (annunci)",
+    "confermi_s_n": "   Confermi? (s/N): ",
+    "gateway_disponibili": "📋 GATEWAY DISPONIBILI:",
+    "gateway_peers_db_metriche": "   - gateway_peers.db (metriche)",
+    "inserisci_un_numero_valido": "❌ Inserisci un numero valido",
+    "n_rimuovi_gateway_manualmente": "\n🗑️ RIMUOVI GATEWAY MANUALMENTE",
+    "n_stai_per_rimuovere_name_gw_id_16": "\n⚠️ Stai per rimuovere: {name} ({arg2}...)",
+    "nessun_gateway_trovato": "⚠️ Nessun gateway trovato",
+    "numero_gateway_da_rimuovere_o_invio_per_": "Numero gateway da rimuovere (o Invio per annullare): ",
+    "numero_non_valido": "❌ Numero non valido",
+    "operazione_annullata": "❌ Operazione annullata",
+    "operazione_annullata_2": "❌ Operazione annullata",
+    "questa_operazione_rimuove_il_gateway_da": "   Questa operazione rimuove il gateway da:",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}",
+    "result_get_message_rimosso_con_successo": "✅ {arg1}",
+    "rimosso_da_announce_cache_db": "   ✅ Rimosso da announce_cache.db",
+    "rimosso_da_gateway_peers_db": "   ✅ Rimosso da gateway_peers.db"
+  },
+  "cmd_request_info": {
+    "gateway_disponibili": "🔍 Gateway disponibili:",
+    "gateway_id_non_valido": "❌ Gateway ID non valido",
+    "inserisci_un_numero_valido": "❌ Inserisci un numero valido",
+    "metriche_non_disponibili": "❌ Metriche non disponibili",
+    "nscegli_gateway_numero": "\nScegli gateway (numero): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}",
+    "richiedo_info_a_gateway_id": "📡 Richiedo info a {gateway_id}",
+    "richiesta_inviata_e_risposta_ricevuta": "✅ Richiesta inviata e risposta ricevuta!",
+    "scelta_non_valida": "❌ Scelta non valida",
+    "solo_il_proprio_gateway_trovato_nessun_p": "⚠️ Solo il proprio gateway trovato, nessun peer disponibile",
+    "trovati_len_gateways_gateway_escluso_se_": "   Trovati {arg1} gateway (escluso se stesso)"
+  },
+  "cmd_search_contacts": {
+    "4_3_nome_22_indirizzo_40_crypto_6_tipo_8": "{arg1:<4} {arg2:<3} {arg3:<22} {arg4:<40} {arg5:<6} {arg6:<8} {arg7:<6} {arg8}",
+    "cerca_nome_o_indirizzo": "Cerca (nome o indirizzo): ",
+    "inserisci_un_termine_di_ricerca": "❌ Inserisci un termine di ricerca",
+    "n_risultati_per_query_len_contacts_conta": "\n🔍 RISULTATI PER '{query}' ({arg2} contatti)",
+    "nessun_contatto_trovato_per_query": "📭 Nessun contatto trovato per '{query}'",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_send": {
+    "ammontare": "Ammontare: ",
+    "ammontare_2": "Ammontare: ",
+    "ammontare_non_valido_usa_il_punto_come_s": "❌ Ammontare non valido (usa il punto come separatore decimale)",
+    "ammontare_non_valido_usa_il_punto_come_s_2": "❌ Ammontare non valido (usa il punto come separatore decimale)",
+    "continuare_s_n": "   Continuare? (s/N): ",
+    "destination_tag_non_valido_deve_essere_u": "❌ Destination Tag non valido (deve essere un numero intero)",
+    "destination_tag_opzionale_numero": "Destination Tag (opzionale, numero): ",
+    "indirizzo_destinatario": "Indirizzo destinatario: ",
+    "indirizzo_destinatario_2": "Indirizzo destinatario: ",
+    "indirizzo_destinatario_obbligatorio": "❌ Indirizzo destinatario obbligatorio",
+    "indirizzo_destinatario_obbligatorio_2": "❌ Indirizzo destinatario obbligatorio",
+    "l_ammontare_deve_essere_maggiore_di_zero": "❌ L'ammontare deve essere maggiore di zero",
+    "l_ammontare_deve_essere_maggiore_di_zero_2": "❌ L'ammontare deve essere maggiore di zero",
+    "memo_inviato_in_chiaro_non_cifrato": "ℹ️ Memo inviato in chiaro (non cifrato)",
+    "memo_molto_lungo_oltre_700_caratteri_ass": "⚠️ Memo molto lungo (oltre 700 caratteri). Assicurati che sia sotto 1KB.",
+    "memo_opzionale": "Memo (opzionale): ",
+    "memo_opzionale_2": "Memo (opzionale): ",
+    "pagamento_inviato": "✅ Pagamento inviato!",
+    "pagamento_inviato_2": "✅ Pagamento inviato!",
+    "result_get_message_errore_sconosciuto": "❌ {arg1}",
+    "result_get_message_errore_sconosciuto_2": "❌ {arg1}",
+    "richiesta_transazione_via_reticulum": "📡 Richiesta transazione via Reticulum"
+  },
+  "cmd_switch": {
+    "n_cambia_wallet": "\n🔄 CAMBIA WALLET",
+    "nessun_wallet_salvato": "❌ Nessun wallet salvato",
+    "nnumero_wallet_o_invio": "\nNumero wallet (o Invio): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "rete_result_get_network_testnet_upper_cr": "   Rete: {arg1} | Crypto: {arg2}",
+    "wallet_cambiato_a_name": "✅ Wallet cambiato a: {name}"
+  },
+  "cmd_test_gateways": {
+    "3_nome_20_reticulum_12_internet_10_tor_8": "{arg1:<3} {arg2:<20} {arg3:<12} {arg4:<10} {arg5:<8} {arg6:<6}",
+    "gateway_testati_result_get_count_0": "   Gateway testati: {arg1}",
+    "internet_no_gateway_non_ha_accesso_a_int": "   Internet:  📡 NO  = gateway NON ha accesso a internet",
+    "internet_si_gateway_ha_accesso_a_interne": "   Internet:  🌐 SI  = gateway ha accesso a internet",
+    "n_dati_aggiornati_usa_6_peer_metriche_pe": "\n✅ Dati aggiornati! Usa '6) Peer metriche' per vedere la classifica completa.",
+    "n_legenda": "\n📌 Legenda:",
+    "n_risultati": "\n📋 RISULTATI:",
+    "n_test_completato": "\n📊 TEST COMPLETATO",
+    "n_test_di_tutti_i_gateway_attivi_in_cors": "\n📡 Test di tutti i gateway attivi in corso...",
+    "nessun_gateway_attivo_trovato": "⚠️ Nessun gateway attivo trovato",
+    "per_vedere_la_classifica_usa_6_peer_metr": "   Per vedere la classifica, usa '6) Peer metriche'.\n",
+    "questo_aggiorner_i_dati_dei_peer_nel_dat": "   Questo aggiornerà i dati dei peer nel database.",
+    "result_get_message_errore": "❌ {arg1}",
+    "reticulum_online_raggiungibile_via_rete_": "   Reticulum: ✅ ONLINE = raggiungibile via rete Reticulum",
+    "risposte_ricevute_result_get_successful_": "   Risposte ricevute: {arg1}",
+    "tor_tor_attivo_e_raggiungibile": "   TOR:       🧅✅  = TOR attivo e raggiungibile",
+    "tor_tor_attivo_ma_non_raggiungibile": "   TOR:       🧅❌  = TOR attivo ma non raggiungibile",
+    "tor_tor_non_attivo": "   TOR:       —      = TOR non attivo"
+  },
+  "cmd_toggle_favorite": {
+    "4_3_nome_22_indirizzo_40_crypto_6": "{arg1:<4} {arg2:<3} {arg3:<22} {arg4:<40} {arg5:<6}",
+    "n_toggle_preferito": "\n⭐ TOGGLE PREFERITO",
+    "name_aggiunto_ai_preferiti": "⭐ '{name}' aggiunto ai preferiti!",
+    "name_rimosso_dai_preferiti": "⭐ '{name}' rimosso dai preferiti",
+    "nessun_contatto_in_rubrica": "📭 Nessun contatto in rubrica",
+    "nnumero_contatto_o_invio": "\nNumero contatto (o Invio): ",
+    "numero_non_valido": "❌ Numero non valido",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}"
+  },
+  "cmd_toggle_internet": {
+    "le_operazioni_useranno_connessione_diret": "   Le operazioni useranno connessione diretta",
+    "le_operazioni_useranno_reticulum_se_disp": "   Le operazioni useranno Reticulum (se disponibile)",
+    "modalit_internet_attivata": "🌐 Modalità Internet attivata",
+    "modalit_internet_disattivata": "🌐 Modalità Internet disattivata"
+  },
+  "cmd_toggle_tor": {
+    "assicurati_che_tor_sia_in_esecuzione": "   Assicurati che TOR sia in esecuzione.",
+    "attivare_comunque_s_n": "   Attivare comunque? (s/N): ",
+    "le_connessioni_al_ledger_useranno_intern": "   Le connessioni al ledger useranno internet diretto",
+    "le_connessioni_al_ledger_useranno_rete_t": "   Le connessioni al ledger useranno rete TOR (più lento)",
+    "per_avviarlo_tor_in_un_terminale_separat": "   Per avviarlo: tor (in un terminale separato)",
+    "tor_attivato": "🧅 TOR attivato",
+    "tor_disattivato": "🧅 TOR disattivato",
+    "tor_non_attivato": "❌ TOR non attivato",
+    "tor_non_risponde_controlla_il_demone": "⚠️ TOR non risponde. Controlla il demone.",
+    "tor_non_risponde_su_localhost_9050": "⚠️ TOR non risponde su localhost:9050",
+    "tor_raggiungibile_e_funzionante": "✅ TOR raggiungibile e funzionante",
+    "verifica_connessione_tor": "🧅 Verifica connessione TOR..."
+  },
+  "cmd_trustline_allow_trustor": {
+    "asset_richiesto": "❌ Asset richiesto",
+    "indirizzo_issuer_richiesto": "❌ Indirizzo issuer richiesto",
+    "indirizzo_trustor_richiesto": "❌ Indirizzo trustor richiesto",
+    "issuer_il_tuo_indirizzo": "Issuer (il tuo indirizzo): ",
+    "nota_devi_essere_l_emittente_del_token": "   Nota: devi essere l'emittente del token!",
+    "result_get_message_errore": "❌ {arg1}",
+    "trustor_address_indirizzo_del_detentore": "Trustor address (indirizzo del detentore): ",
+    "trustor_autorizzato_per_asset": "Trustor autorizzato per {asset}!",
+    "wallet_non_caricato": "❌ Wallet non caricato"
+  },
+  "cmd_trustline_authorize": {
+    "result_get_message_operazione_completata": "✅ {arg1}"
+  },
+  "cmd_trustline_check_status": {
+    "disponibile_result_get_available_0_6f": "   Disponibile:  {arg1:.6f}",
+    "n_stato_trustline_asset": "\n📊 STATO TRUSTLINE {asset}",
+    "result_get_message_errore": "❌ {arg1}",
+    "ripple_result_get_rippling_status_attivo": "   Ripple:       {arg1}",
+    "stato_result_get_message_n_a": "   Stato:        {arg1}"
+  },
+  "cmd_trustline_clear_no_ripple": {
+    "indice_non_valido": "❌ Indice non valido",
+    "n_numero": "\n👉 Numero: ",
+    "n_seleziona_trustline": "\n📋 Seleziona trustline:",
+    "nessuna_trustline_trovata": "❌ Nessuna trustline trovata",
+    "numero_non_valido": "❌ Numero non valido",
+    "result_get_message_errore": "❌ {arg1}",
+    "ripple_gi_attivo_per_asset": "⚠️ Ripple già attivo per {asset}",
+    "ripple_permesso_per_asset": "✅ Ripple permesso per {asset}!"
+  },
+  "cmd_trustline_create": {
+    "asset_es_rlusd": "Asset (es. RLUSD): ",
+    "limite_0_per_rimuovere": "Limite (0 per rimuovere): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "trustline_creata_per_asset": "✅ Trustline creata per {asset}!"
+  },
+  "cmd_trustline_freeze": {
+    "indice_non_valido": "❌ Indice non valido",
+    "n_numero": "\n👉 Numero: ",
+    "n_seleziona_trustline_da_congelare": "\n📋 Seleziona trustline da congelare:",
+    "nessuna_trustline_trovata": "❌ Nessuna trustline trovata",
+    "numero_non_valido": "❌ Numero non valido",
+    "operazione_disponibile_solo_per_xrp": "❌ Operazione disponibile solo per XRP",
+    "result_get_message_errore": "❌ {arg1}",
+    "trustline_asset_congelata": "✅ Trustline {asset} congelata!",
+    "wallet_non_caricato": "❌ Wallet non caricato"
+  },
+  "cmd_trustline_get_issuer_flags": {
+    "n_stato_flag_issuer": "\n📊 STATO FLAG ISSUER",
+    "result_get_message_errore": "❌ {arg1}",
+    "wallet_non_caricato": "❌ Wallet non caricato"
+  },
+  "cmd_trustline_info": {
+    "authorized_s": "   Authorized:   ✅ Sì",
+    "issuer_opzionale": "Issuer (opzionale): ",
+    "n_info_trustline_asset": "\n📊 INFO TRUSTLINE {asset}",
+    "peer_auth_s": "   Peer Auth:    ✅ Sì",
+    "result_get_message_errore": "❌ {arg1}",
+    "ripple_attivo_ripple_ok": "   Ripple:       🔓 Attivo (Ripple OK)",
+    "ripple_bloccato_no_ripple": "   Ripple:       🔒 Bloccato (No Ripple)",
+    "status_attiva_if_result_get_is_active_el": "   Status:       {arg1}"
+  },
+  "cmd_trustline_issuer_info": {
+    "0_inserisci_indirizzo_manualmente": "  0. Inserisci indirizzo manualmente",
+    "indice_non_valido": "❌ Indice non valido",
+    "indirizzo_issuer": "Indirizzo issuer: ",
+    "info_get_message_errore": "❌ {arg1}",
+    "n_info_issuer_issuer_address": "\nℹ️ INFO ISSUER: {issuer_address}",
+    "n_numero": "\n👉 Numero: ",
+    "n_seleziona_trustline_per_vedere_info_is": "\n📋 Seleziona trustline per vedere info issuer:",
+    "nessuna_trustline_trovata": "❌ Nessuna trustline trovata",
+    "scelta_non_valida": "❌ Scelta non valida"
+  },
+  "cmd_trustline_modify_limit": {
+    "limite_modificato_per_asset": "✅ Limite modificato per {asset}!",
+    "limite_non_valido": "❌ Limite non valido",
+    "nuovo_limite": "Nuovo limite: ",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_trustline_no_ripple": {
+    "indice_non_valido": "❌ Indice non valido",
+    "n_numero": "\n👉 Numero: ",
+    "n_seleziona_trustline": "\n📋 Seleziona trustline:",
+    "nessuna_trustline_trovata": "❌ Nessuna trustline trovata",
+    "numero_non_valido": "❌ Numero non valido",
+    "result_get_message_errore": "❌ {arg1}",
+    "ripple_bloccato_per_asset": "✅ Ripple bloccato per {asset}!",
+    "ripple_gi_bloccato_per_asset": "⚠️ Ripple già bloccato per {asset}"
+  },
+  "cmd_trustline_remove": {
+    "result_get_message_errore": "❌ {arg1}",
+    "trustline_rimossa_per_asset": "✅ Trustline rimossa per {asset}!"
+  },
+  "cmd_trustline_revoke_trustor": {
+    "asset_richiesto": "❌ Asset richiesto",
+    "autorizzazione_revocata_per_asset": "✅ Autorizzazione revocata per {asset}!",
+    "il_trustor_deve_rimuovere_la_trustline": "   il trustor deve rimuovere la trustline.",
+    "indirizzo_issuer_richiesto": "❌ Indirizzo issuer richiesto",
+    "indirizzo_trustor_richiesto": "❌ Indirizzo trustor richiesto",
+    "issuer_il_tuo_indirizzo": "Issuer (il tuo indirizzo): ",
+    "nota_su_xrp_la_revoca_diretta_non_suppor": "   Nota: su XRP la revoca diretta non è supportata,",
+    "result_get_message_errore": "❌ {arg1}",
+    "su_xlm_la_revoca_possibile": "   Su XLM la revoca è possibile.",
+    "wallet_non_caricato": "❌ Wallet non caricato"
+  },
+  "cmd_trustline_set_issuer_flag": {
+    "1_auth_required_richiedi_autorizzazione_": "   1. auth_required - Richiedi autorizzazione per trustline",
+    "1_requireauth_richiedi_autorizzazione_pe": "   1. RequireAuth - Richiedi autorizzazione per trustline",
+    "2_auth_revocable_permetti_revoca_autoriz": "   2. auth_revocable - Permetti revoca autorizzazione",
+    "2_requiredest_richiedi_destination_tag_p": "   2. RequireDest - Richiedi destination tag per pagamenti",
+    "3_auth_clawback_enabled_permetti_clawbac": "   3. auth_clawback_enabled - Permetti clawback",
+    "3_disallowxrp_non_permettere_invio_xrp_a": "   3. DisallowXRP - Non permettere invio XRP al tuo account",
+    "attivare_flag_name_s_n": "   Attivare {flag_name}? (s/N): ",
+    "flag_disponibili": "   Flag disponibili:",
+    "flag_disponibili_2": "   Flag disponibili:",
+    "flag_flag_name_attivato_if_enable_else_d": "✅ Flag {flag_name} {arg2}!",
+    "n_imposta_flag_issuer": "\n🏳️ IMPOSTA FLAG ISSUER",
+    "result_get_message_errore": "❌ {arg1}",
+    "scegli_flag_1_3": "   Scegli flag (1-3): ",
+    "scegli_flag_1_3_2": "   Scegli flag (1-3): ",
+    "scelta_non_valida": "❌ Scelta non valida",
+    "scelta_non_valida_2": "❌ Scelta non valida",
+    "wallet_non_caricato": "❌ Wallet non caricato"
+  },
+  "cmd_trustline_unauthorize": {
+    "autorizzazione_revocata_per_asset": "✅ Autorizzazione revocata per {asset}!",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_trustline_unfreeze": {
+    "indice_non_valido": "❌ Indice non valido",
+    "n_numero": "\n👉 Numero: ",
+    "n_seleziona_trustline_da_scongelare": "\n📋 Seleziona trustline da scongelare:",
+    "nessuna_trustline_trovata": "❌ Nessuna trustline trovata",
+    "numero_non_valido": "❌ Numero non valido",
+    "operazione_disponibile_solo_per_xrp": "❌ Operazione disponibile solo per XRP",
+    "result_get_message_errore": "❌ {arg1}",
+    "trustline_asset_scongelata": "Trustline {asset} scongelata!",
+    "wallet_non_caricato": "❌ Wallet non caricato"
+  },
+  "cmd_trustlines": {
+    "n_trustlines_crypto_su_network": "\n🔗 TRUSTLINES ({crypto}) su {network}",
+    "nessuna_trustline_trovata": "❌ Nessuna trustline trovata",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "commands": {
+    "xlm": {
+      "check_stellar_available": {
+        "installa_con_pip_install_stellar_sdk": "   Installa con: pip install stellar-sdk",
+        "stellar_sdk_non_installato": "❌ stellar-sdk non installato!"
+      },
+      "faucet_xlm": {
+        "controlla_il_saldo_con_balance": "💰 Controlla il saldo con 'balance'",
+        "dettaglio_error_data_get_detail_n_a": "   Dettaglio: {arg1}",
+        "errore_di_connessione_a_friendbot": "❌ Errore di connessione a Friendbot",
+        "errore_response_status_code": "❌ Errore: {arg1}",
+        "il_faucet_xlm_funziona_solo_su_testnet": "❌ Il faucet XLM funziona SOLO su TESTNET!",
+        "n_faucet_xlm_richiesta_xlm_di_test": "\n💰 FAUCET XLM - RICHIESTA XLM DI TEST",
+        "nessun_wallet_caricato_crea_un_wallet_pr": "❌ Nessun wallet caricato. Crea un wallet prima.",
+        "nuovo_saldo_balance_7f_xlm": "💰 Nuovo saldo: {balance:.7f} XLM",
+        "richiesta_per_address": "📤 Richiesta per: {address}",
+        "risposta_response_text_200": "   Risposta: {arg1}",
+        "timeout_nella_richiesta_a_friendbot": "❌ Timeout nella richiesta a Friendbot",
+        "xlm_di_test_ricevuti": "✅ XLM DI TEST RICEVUTI!"
+      },
+      "history_xlm": {
+        "data_ora_tipo_importo_fee_da_a_memo": "│ #  │ Data/Ora            │ Tipo       │ Importo          │ Fee            │ Da/A                                                                                                │ Memo                 │",
+        "errore_di_connessione_a_horizon": "❌ Errore di connessione a Horizon",
+        "errore_e": "❌ Errore: {e}",
+        "errore_horizon_response_status_code": "❌ Errore Horizon: {arg1}",
+        "idx_2_date_str_19_19_direction_10_amount": "│ {idx:<2} │ {arg2:<19} │ {direction:<10} │ {amount_str:<16} │ {fee_display:<15} │ {from_to_display:<100} │ {memo_display:<20} │",
+        "indirizzo_address": "Indirizzo: {address}",
+        "limite_limit_transazioni": "Limite:    {limit} transazioni",
+        "limite_massimo_200_transazioni": "⚠️  Limite massimo 200 transazioni",
+        "mostrate_min_len_transactions_limit_di_l": "📊 Mostrate {arg1} di {arg2} transazioni",
+        "msg": "├────┼─────────────────────┼────────────┼──────────────────┼────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────┤",
+        "msg_2": "└────┴─────────────────────┴────────────┴──────────────────┴────────────────┴────────────────────────────────────────────────────────────────────────────────────────────────────┴──────────────────────┘",
+        "n": "\n┌────┬─────────────────────┬────────────┬──────────────────┬────────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────┬──────────────────────┐",
+        "n_storico_transazioni_xlm": "\n📜 STORICO TRANSAZIONI XLM",
+        "n_visualizza_tutto_explorer": "\n🔗 Visualizza tutto: {explorer}",
+        "nessun_wallet_caricato": "❌ Nessun wallet caricato!",
+        "nessuna_transazione_trovata": "❌ Nessuna transazione trovata.",
+        "response_text_200": "   {arg1}",
+        "saldo_attuale_balance_7f_xlm": "💰 Saldo attuale: {balance:.7f} XLM",
+        "timeout_nella_richiesta_a_horizon": "❌ Timeout nella richiesta a Horizon",
+        "wallet_wallet_name": "Wallet:    {wallet_name}"
+      },
+      "info_xlm": {
+        "crypto_xlm": "Crypto:    XLM",
+        "frase_info_get_seed_phrase": "Frase: {arg1}",
+        "indirizzo_address": "🏠 Indirizzo: {address}",
+        "n_info_account_stellar": "\n📊 Info Account Stellar:",
+        "n_info_wallet_xlm": "\n📋 INFO WALLET XLM",
+        "nindirizzi_derivati_len_derived": "\nIndirizzi derivati: {arg1}",
+        "parole_info_get_word_count": "Parole: {arg1}",
+        "passphrase_info_get_passphrase": "🔐 Passphrase: {arg1}",
+        "rete_rete": "Rete:      {rete}",
+        "saldo_balance_7f_xlm": "💰 Saldo:   {balance:.7f} XLM",
+        "saldo_e": "💰 Saldo:   ❌ {e}",
+        "seed_stellar_info_get_seed_stellar": "Seed Stellar: {arg1}",
+        "sequence_account_info_get_sequence_n_a": "   Sequence: {arg1}",
+        "signers_len_account_info_get_signers": "   Signers: {arg1}",
+        "tipo_seed_info_get_seed_type": "Tipo seed: {arg1}"
+      },
+      "send_xlm": {
+        "a_destination": "A:         {destination}",
+        "da_source_address": "Da:        {source_address}",
+        "errore_nella_transazione_response": "❌ Errore nella transazione: {response}",
+        "errore_richiesta_e": "❌ Errore richiesta: {e}",
+        "esempio_send_g_10": "Esempio: send G... 10",
+        "hai_balance_7f_xlm": "   Hai:      {balance:.7f} XLM",
+        "hash_response_get_hash_unknown": "Hash:   {arg1}",
+        "importo_amount_xlm": "Importo:   {amount} XLM",
+        "importo_non_valido": "❌ Importo non valido.",
+        "l_importo_deve_essere_maggiore_di_0": "❌ L'importo deve essere maggiore di 0",
+        "ledger_response_get_ledger_0": "Ledger: {arg1}",
+        "manager_stellar_non_inizializzato": "❌ Manager Stellar non inizializzato",
+        "memo_memo_text": "📝 Memo:    {memo_text}",
+        "n_invio_xlm_rete": "\n📤 INVIO XLM ({rete})",
+        "n_transazione_inviata": "\n✅ TRANSAZIONE INVIATA!",
+        "nuovo_saldo_new_balance_7f_xlm": "💰 Nuovo saldo: {new_balance:.7f} XLM",
+        "saldo_insufficiente_inclusa_fee_minima": "❌ Saldo insufficiente (inclusa fee minima)!",
+        "saldo_insufficiente_per_la_transazione_i": "   Saldo insufficiente per la transazione (inclusa la fee)",
+        "servono_total_needed_7f_xlm_importo_fee": "   Servono:  {total_needed:.7f} XLM (importo + fee)",
+        "specifica_destinatario_e_importo": "❌ Specifica destinatario e importo."
+      }
+    }
+  },
+  "handle_main_choice": {
+    "scelta_non_valida": "❌ Scelta non valida"
+  },
+  "menu_address_book": {
+    "0_torna_al_menu_principale": "  0) Torna al menu principale",
+    "1_lista_contatti": "  1) Lista contatti",
+    "2_cerca_contatto": "  2) Cerca contatto",
+    "3_aggiungi_contatto": "  3) Aggiungi contatto",
+    "4_modifica_contatto": "  4) Modifica contatto",
+    "5_elimina_contatto": "  5) Elimina contatto",
+    "6_toggle_preferito": "  6) Toggle preferito",
+    "manuali_stats_get_manual_0_automatici_st": "  Manuali: {arg1} | Automatici: {arg2}",
+    "nscelta": "\nScelta: ",
+    "preferiti_stats_get_favorites_0": "  Preferiti: {arg1}",
+    "rubrica_indirizzi": "  📇 RUBRICA INDIRIZZI",
+    "scelta_non_valida": "❌ Scelta non valida",
+    "totale_contatti_stats_get_total_0": "  Totale contatti: {arg1}"
+  },
+  "menu_trustline": {
+    "0_torna_al_menu_principale": "  0) Torna al menu principale",
+    "10_verifica_stato": " 10) Verifica stato",
+    "17_info_issuer": " 17) Info Issuer",
+    "1_mostra_trustline": "  1) Mostra trustline",
+    "2_crea_trustline": "  2) Crea trustline",
+    "3_rimuovi_trustline": "  3) Rimuovi trustline",
+    "4_info_trustline": "  4) Info trustline",
+    "5_autorizza_emittente": "  5) Autorizza emittente",
+    "6_revoca_autorizzazione_emittente": "  6) Revoca autorizzazione emittente",
+    "7_blocca_rippling": "  7) Blocca rippling",
+    "8_permetti_rippling": "  8) Permetti rippling",
+    "9_modifica_limite": "  9) Modifica limite",
+    "n_gestione_trustline": "\n GESTIONE TRUSTLINE",
+    "nscelta": "\nScelta: ",
+    "scelta_non_valida": "❌ Scelta non valida"
+  },
+  "menu_wallet": {
+    "0_torna_al_menu_principale": "  0) Torna al menu principale",
+    "1_crea_wallet": "  1) Crea wallet",
+    "2_importa_wallet": "  2) Importa wallet",
+    "3_rimuovi_wallet": "  3) Rimuovi wallet",
+    "4_cambia_wallet": "  4) Cambia wallet",
+    "n_lista_wallet": "\n  📋 Lista wallet:",
+    "nessun_wallet_salvato": "    ❌ Nessun wallet salvato",
+    "nscelta": "\nScelta: ",
+    "scelta_non_valida": "❌ Scelta non valida",
+    "wallet_attivo_active_get_name_or_nessuno": "  Wallet attivo: {arg1}"
+  },
+  "print_transactions": {
+    "data_ora_tipo_importo_fee_da_a_memo": "│ #  │ Data/Ora            │ Tipo       │ Importo          │ Fee        │ Da/A                                              │ Memo               │",
+    "totale_len_transactions_transazioni_most": "Totale: {arg1} transazioni mostrate"
+  },
+  "run": {
+    "arrivederci": "👋 Arrivederci!",
+    "errore_e": "❌ Errore: {e}",
+    "impossibile_avviare_pax_wallet": "❌ Impossibile avviare PAX Wallet",
+    "interrotto": "⚠️ Interrotto",
+    "nscelta": "\nScelta: ",
+    "reticulum_attivo_if_self_backend_reticul": "📡 Reticulum: {arg1}",
+    "wallet_cifrato_con_aes_256_gcm": "🔐 Wallet cifrato con AES-256-GCM"
+  },
+  "show_main_menu": {
+    "0_esci": "  0) Esci",
+    "11_invia_token": " 11) Invia token",
+    "13_rubrica": " 13) Rubrica",
+    "14_cambia_password": " 14) Cambia password",
+    "2_mostra_saldo": "  2) Mostra saldo",
+    "3_mostra_indirizzo": "  3) Mostra indirizzo",
+    "4_deriva_indirizzi": "  4) Deriva indirizzi",
+    "5_invia_pagamento": "  5) Invia pagamento",
+    "6_info_wallet": "  6) Info wallet",
+    "7_storico": "  7) Storico",
+    "9_esporta": "  9) Esporta",
+    "gateway_attivo": "  📡 Gateway attivo",
+    "nessun_wallet_caricato": "  📂 Nessun wallet caricato"
+  },
+  "unlock": {
+    "conferma_password": "   Conferma password: ",
+    "crea_una_nuova_password_per_proteggere_i": "   Crea una nuova password per proteggere i tuoi wallet.",
+    "inserisci_la_password_per_sbloccare_il_w": "   Inserisci la password per sbloccare il wallet.",
+    "la_password_non_pu_essere_vuota": "❌ La password non può essere vuota",
+    "la_password_non_pu_essere_vuota_2": "❌ La password non può essere vuota",
+    "le_password_non_corrispondono": "❌ Le password non corrispondono",
+    "nessun_wallet_cifrato_trovato": "   🔑 Nessun wallet cifrato trovato.",
+    "nuova_password": "🔐 Nuova password: ",
+    "password_creata": "✅ Password creata",
+    "password_errata_tentativi_rimasti_remain": "❌ Password errata. Tentativi rimasti: {remaining}",
+    "password_verificata": "✅ Password verificata",
+    "troppi_tentativi_falliti": "❌ Troppi tentativi falliti."
+  }
+}

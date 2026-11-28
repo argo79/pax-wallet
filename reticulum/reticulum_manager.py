@@ -43,11 +43,14 @@ from typing import Optional, Dict, Any, List
 from datetime import datetime
 from io import BytesIO
 from .announce_cache import AnnounceCache
+from paths import config_path as app_config_path, data_file as persistent_file
 
 
 class ReticulumConfig:
-    def __init__(self, config_path: Path = Path("annuncio_config.json")):
-        self.identity_file = Path("gateway_identity.rid")
+    def __init__(self, config_path: Optional[Path] = None):
+        if config_path is None:
+            config_path = app_config_path()
+        self.identity_file = persistent_file("gateway_identity.rid")
         self.app_name = "rns"
         self.aspect1 = "rec"
         self.aspect2 = "gateway"
@@ -342,10 +345,8 @@ class GatewayServerHandler:
                 print("⚠️ Pacchetto vuoto ricevuto")
                 return
 
-            # Se packet è None, significa che viene da Resource
             is_from_resource = (packet is None)
 
-            # Gestisci sia str che bytes
             if isinstance(message, bytes):
                 message_str = message.decode('utf-8', errors='ignore')
             elif isinstance(message, str):
@@ -354,7 +355,6 @@ class GatewayServerHandler:
                 print(f"⚠️ Tipo messaggio non supportato: {type(message)}")
                 return
 
-            # Parsa JSON
             try:
                 data = json.loads(message_str)
             except (json.JSONDecodeError, UnicodeDecodeError):
@@ -367,142 +367,12 @@ class GatewayServerHandler:
 
             print(f"📥 Pacchetto ricevuto: {data.get('type', 'unknown')}")
 
-            # ============================================================
-            # GESTIONE INFO REQUEST
-            # ============================================================
             if data.get("type") == "info_request":
-                if not self.metrics:
-                    print("⚠️ Metrics non disponibile, ignoro richiesta info")
-                    return
-
-                try:
-                    response = self.metrics.process_info_request(data)
-
-                    if response:
-                        response_bytes = response.encode()
-
-                        link_to_use = self.latest_link
-                        if packet and hasattr(packet, 'link') and packet.link:
-                            link_to_use = packet.link
-
-                        # Usa SEMPRE Resource per info_request? No, Packet va bene se piccolo
-                        if len(response_bytes) > 450:
-                            self._send_response_as_resource(link_to_use, response_bytes)
-                            print(f"📤 Risposta info inviata via Resource ({len(response_bytes)} bytes)")
-                        else:
-                            Packet(link_to_use, response_bytes).send()
-                            print(f"📤 Risposta info inviata via Packet ({len(response_bytes)} bytes)")
-
-                        if not is_from_resource:
-                            try:
-                                time.sleep(1.0)
-                                if packet and packet.link and packet.link.is_established():
-                                    packet.link.teardown()
-                                    print("🔗 Link chiuso dopo risposta info")
-                            except:
-                                pass
-                    else:
-                        print("⚠️ Nessuna risposta generata")
-                except Exception as e:
-                    print(f"⚠️ Errore generazione risposta info: {e}")
-                    import traceback
-                    traceback.print_exc()
+                self._handle_info_request_packet(data, packet, is_from_resource)
                 return
 
-            # ============================================================
-            # GESTIONE LEDGER RELAY
-            # ============================================================
             if data.get("type") == "ledger_relay":
-                if not self.metrics:
-                    print("⚠️ Metrics non disponibile, ignoro richiesta ledger_relay")
-                    return
-
-                operation = data.get("operation")
-                payload = data.get("payload", {})
-                print(f"📥 Richiesta ledger_relay: {operation}")
-
-                if operation == "get_balance":
-                    result = self._handle_get_balance(payload)
-                elif operation == "get_history":
-                    result = self._handle_get_history(payload)
-                elif operation == "submit_transaction":
-                    result = self._handle_submit_transaction(payload)
-                elif operation == "get_account_info":
-                    result = self._handle_get_account_info(payload)
-                elif operation == "get_ledger_info":
-                    result = self._handle_get_ledger_info(payload)
-                elif operation == "get_trustlines":
-                    result = self._handle_get_trustlines(payload)
-                elif operation == "set_no_ripple":
-                    result = self._handle_set_no_ripple(payload)
-                elif operation == "clear_no_ripple":
-                    result = self._handle_clear_no_ripple(payload)
-                elif operation == "freeze_trustline":
-                    result = self._handle_freeze_trustline(payload)
-                elif operation == "unfreeze_trustline":
-                    result = self._handle_unfreeze_trustline(payload)
-                elif operation == "authorize_trustline":
-                    result = self._handle_authorize_trustline(payload)
-                elif operation == "unauthorize_trustline":
-                    result = self._handle_unauthorize_trustline(payload)
-                elif operation == "modify_trustline_limit":
-                    result = self._handle_modify_trustline_limit(payload)
-                elif operation == "check_trustline_status":
-                    result = self._handle_check_trustline_status(payload)
-                elif operation == "allow_trust_issuer":
-                    result = self._handle_allow_trust_issuer(payload)
-                elif operation == "revoke_trust_issuer":
-                    result = self._handle_revoke_trust_issuer(payload)
-                elif operation == "set_issuer_flag":
-                    result = self._handle_set_issuer_flag(payload)
-                elif operation == "get_issuer_flags":
-                    result = self._handle_get_issuer_flags(payload)
-                else:
-                    result = {"error": f"Operazione non supportata: {operation}"}
-
-                use_tor = self.metrics._use_tor if hasattr(self.metrics, '_use_tor') else False
-                tor_reachable = self.metrics._tor_reachable if hasattr(self.metrics, '_tor_reachable') else False
-
-                if result.get("error"):
-                    response_data = {
-                        "type": "ledger_relay_response",
-                        "success": False,
-                        "error": result["error"],
-                        "timestamp": int(time.time()),
-                        "gateway_id": self._my_gateway_id,
-                        "tor_enabled": use_tor,
-                        "tor_reachable": tor_reachable
-                    }
-                else:
-                    response_data = {
-                        "type": "ledger_relay_response",
-                        "success": True,
-                        "result": result,
-                        "timestamp": int(time.time()),
-                        "gateway_id": self._my_gateway_id,
-                        "tor_enabled": use_tor,
-                        "tor_reachable": tor_reachable
-                    }
-
-                response_bytes = json.dumps(response_data).encode()
-
-                link_to_use = self.latest_link
-                if packet and hasattr(packet, 'link') and packet.link:
-                    link_to_use = packet.link
-
-                # 🔥 IMPORTANTE: per ledger_relay usa SEMPRE Resource,
-                # perché il client si è dimostrato più affidabile nella ricezione Resource.
-                self._send_response_as_resource(link_to_use, response_bytes)
-                print(f"📤 Risposta ledger inviata via Resource ({len(response_bytes)} bytes)")
-
-                if not is_from_resource:
-                    try:
-                        time.sleep(1.0)
-                        if packet and packet.link and packet.link.is_established():
-                            packet.link.teardown()
-                            print("🔗 Link chiuso dopo risposta ledger")
-                    except:
-                        pass
+                self._handle_ledger_relay_packet(data, packet, is_from_resource)
                 return
 
             print(f"📥 Tipo pacchetto sconosciuto: {data.get('type')}")
@@ -512,9 +382,122 @@ class GatewayServerHandler:
             import traceback
             traceback.print_exc()
         finally:
-            # NIENTE TEARDOWN QUI: gestita esplicitamente nei rami sopra
             pass
-    
+
+    def _handle_info_request_packet(self, data, packet, is_from_resource):
+        """Gestisce un pacchetto info_request rispondendo via Packet o Resource."""
+        if not self.metrics:
+            print("⚠️ Metrics non disponibile, ignoro richiesta info")
+            return
+        try:
+            response = self.metrics.process_info_request(data)
+            if response:
+                response_bytes = response.encode()
+                link_to_use = self.latest_link
+                if packet and hasattr(packet, 'link') and packet.link:
+                    link_to_use = packet.link
+                if len(response_bytes) > 450:
+                    self._send_response_as_resource(link_to_use, response_bytes)
+                    print(f"📤 Risposta info inviata via Resource ({len(response_bytes)} bytes)")
+                else:
+                    Packet(link_to_use, response_bytes).send()
+                    print(f"📤 Risposta info inviata via Packet ({len(response_bytes)} bytes)")
+                if not is_from_resource:
+                    try:
+                        time.sleep(1.0)
+                        if packet and packet.link and packet.link.is_established():
+                            packet.link.teardown()
+                            print("🔗 Link chiuso dopo risposta info")
+                    except Exception:
+                        pass
+            else:
+                print("⚠️ Nessuna risposta generata")
+        except Exception as e:
+            print(f"⚠️ Errore generazione risposta info: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def _dispatch_ledger_operation(self, operation, payload):
+        """Mappa l'operazione ledger_relay al relativo handler."""
+        handlers = {
+            "get_balance": self._handle_get_balance,
+            "get_history": self._handle_get_history,
+            "submit_transaction": self._handle_submit_transaction,
+            "get_account_info": self._handle_get_account_info,
+            "get_ledger_info": self._handle_get_ledger_info,
+            "get_trustlines": self._handle_get_trustlines,
+            "set_no_ripple": self._handle_set_no_ripple,
+            "clear_no_ripple": self._handle_clear_no_ripple,
+            "freeze_trustline": self._handle_freeze_trustline,
+            "unfreeze_trustline": self._handle_unfreeze_trustline,
+            "authorize_trustline": self._handle_authorize_trustline,
+            "unauthorize_trustline": self._handle_unauthorize_trustline,
+            "modify_trustline_limit": self._handle_modify_trustline_limit,
+            "check_trustline_status": self._handle_check_trustline_status,
+            "allow_trust_issuer": self._handle_allow_trust_issuer,
+            "revoke_trust_issuer": self._handle_revoke_trust_issuer,
+            "set_issuer_flag": self._handle_set_issuer_flag,
+            "get_issuer_flags": self._handle_get_issuer_flags,
+        }
+        handler = handlers.get(operation)
+        if not handler:
+            return {"error": f"Operazione non supportata: {operation}"}
+        return handler(payload)
+
+    def _handle_ledger_relay_packet(self, data, packet, is_from_resource):
+        """Gestisce un pacchetto ledger_relay e invia la risposta via Resource."""
+        if not self.metrics:
+            print("⚠️ Metrics non disponibile, ignoro richiesta ledger_relay")
+            return
+
+        operation = data.get("operation")
+        payload = data.get("payload", {})
+        print(f"📥 Richiesta ledger_relay: {operation}")
+
+        result = self._dispatch_ledger_operation(operation, payload)
+
+        use_tor = self.metrics._use_tor if hasattr(self.metrics, '_use_tor') else False
+        tor_reachable = self.metrics._tor_reachable if hasattr(self.metrics, '_tor_reachable') else False
+
+        if result.get("error"):
+            response_data = {
+                "type": "ledger_relay_response",
+                "success": False,
+                "error": result["error"],
+                "timestamp": int(time.time()),
+                "gateway_id": self._my_gateway_id,
+                "tor_enabled": use_tor,
+                "tor_reachable": tor_reachable
+            }
+        else:
+            response_data = {
+                "type": "ledger_relay_response",
+                "success": True,
+                "result": result,
+                "timestamp": int(time.time()),
+                "gateway_id": self._my_gateway_id,
+                "tor_enabled": use_tor,
+                "tor_reachable": tor_reachable
+            }
+
+        response_bytes = json.dumps(response_data).encode()
+        link_to_use = self.latest_link
+        if packet and hasattr(packet, 'link') and packet.link:
+            link_to_use = packet.link
+
+        # Per ledger_relay usa SEMPRE Resource (più affidabile in ricezione)
+        self._send_response_as_resource(link_to_use, response_bytes)
+        print(f"📤 Risposta ledger inviata via Resource ({len(response_bytes)} bytes)")
+
+        if not is_from_resource:
+            try:
+                time.sleep(1.0)
+                if packet and packet.link and packet.link.is_established():
+                    packet.link.teardown()
+                    print("🔗 Link chiuso dopo risposta ledger")
+            except Exception:
+                pass
+
     def _send_response_as_resource(self, link, data: bytes):
         """Invia dati grandi come Resource usando un file temporaneo"""
         import tempfile
@@ -1203,7 +1186,7 @@ class ReticulumManager:
         self._initialized = True
         
         if config_path is None:
-            config_path = Path("annuncio_config.json")
+            config_path = app_config_path()
         self.config = ReticulumConfig(config_path)
         
         self.identity = None
@@ -1333,12 +1316,35 @@ class ReticulumManager:
         self.metrics = metrics
         print("📡 Metrics impostate")
 
+    @staticmethod
+    def _rns_configdir():
+        """Directory di configurazione RNS.
+
+        Su Android ``HOME`` non e' scrivibile (/data), quindi si usa la
+        directory privata dell'app.
+        """
+        import os as _os
+
+        private = _os.environ.get("ANDROID_PRIVATE") or _os.environ.get("ANDROID_APP_PATH")
+        if not private:
+            return None
+        path = _os.path.join(private, ".reticulum")
+        try:
+            _os.makedirs(path, exist_ok=True)
+        except OSError:
+            return None
+        return path
+
     def init(self):
         if ReticulumManager._reticulum is not None:
             print("📡 Reticulum già in esecuzione")
             return
         
-        ReticulumManager._reticulum = Reticulum()
+        _configdir = self._rns_configdir()
+        if _configdir:
+            ReticulumManager._reticulum = Reticulum(configdir=_configdir)
+        else:
+            ReticulumManager._reticulum = Reticulum()
         print("📡 Reticulum avviato")
         
         ReticulumManager._handler_gateway = AnnounceHandler("rns.rec.gateway")

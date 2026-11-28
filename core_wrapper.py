@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional, Dict, Any, List, Union
 from dataclasses import dataclass
 import json
+import shutil
 
 # ============================================================
 # 1. CARICA IL CORE RUST
@@ -47,8 +48,88 @@ def is_encrypted_file(path: str) -> bool:
     """Verifica se un file è cifrato"""
     return _rust.is_encrypted_file(path)
 
+# ============================================================
+# KEY DERIVATION / ADDRESSES (Rust core — Fase R1)
+# ============================================================
+
+def _core_fn(name: str):
+    """Ottiene una funzione dal core Rust, con errore chiaro se il .so è vecchio."""
+    fn = getattr(_rust, name, None)
+    if fn is None:
+        raise RuntimeError(
+            f"wallet_core non aggiornato: manca '{name}'. Ricompila il core Rust."
+        )
+    return fn
+
+
+def derive_xrp_keys(mnemonic: str, passphrase: str = ""):
+    """Mnemonic -> (private_key_hex, public_key_compresso_hex, address)."""
+    return _core_fn("derive_xrp_keys")(mnemonic, passphrase)
+
+
+def derive_xlm_keys(mnemonic: str, passphrase: str = ""):
+    """Mnemonic -> (secret StrKey 'S...', address StrKey 'G...')."""
+    return _core_fn("derive_xlm_keys")(mnemonic, passphrase)
+
+
+def xrp_keys_from_private(private_key_hex: str):
+    """Private key hex -> (public_key_compresso_hex, address)."""
+    return _core_fn("xrp_keys_from_private")(private_key_hex)
+
+
+def xlm_keys_from_seed(seed_hex: str):
+    """Seed Ed25519 (hex) -> (secret StrKey 'S...', address StrKey 'G...')."""
+    return _core_fn("xlm_keys_from_seed")(seed_hex)
+
+
+def check_xrp_address(address: str) -> bool:
+    return _core_fn("check_xrp_address")(address)
+
+
+def check_xlm_address(address: str) -> bool:
+    return _core_fn("check_xlm_address")(address)
+
+
+def _android_bundled_core() -> Optional[Path]:
+    """Su Android il core Rust viaggia come lib nativa ``lib/arm64-v8a/libwallet_core.so``.
+
+    Python però può importare solo un modulo chiamato ``wallet_core.so``, quindi
+    copiamo la libreria accanto a questo file (una sola volta) e la usiamo.
+    """
+    if not (sys.platform == "android" or "ANDROID_ARGUMENT" in os.environ):
+        return None
+
+    lib_dirs = []
+    try:
+        from android import mActivity  # type: ignore
+        lib_dirs.append(mActivity.getApplicationInfo().nativeLibraryDir)
+    except Exception:
+        pass
+    if os.environ.get("ANDROID_APP_PATH"):
+        lib_dirs.append(os.environ["ANDROID_APP_PATH"])
+
+    for lib_dir in lib_dirs:
+        if not lib_dir:
+            continue
+        candidate = Path(lib_dir) / "libwallet_core.so"
+        if not candidate.exists():
+            continue
+        target = Path(__file__).parent / "wallet_core.so"
+        try:
+            if (not target.exists()) or target.stat().st_size != candidate.stat().st_size:
+                shutil.copyfile(candidate, target)
+            return target
+        except Exception:
+            continue
+    return None
+
+
 def get_core_path() -> Path:
     """Trova il percorso del modulo core compilato"""
+    android_core = _android_bundled_core()
+    if android_core is not None:
+        return android_core
+
     possible_paths = [
         Path(__file__).parent / "wallet_core.so",
         Path(__file__).parent / "target/release/libwallet_core.so",

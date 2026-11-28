@@ -5,6 +5,7 @@ Settings View - Impostazioni completo
 from PySide6.QtWidgets import *
 from PySide6.QtCore import *
 from PySide6.QtGui import *
+from paths import config_path as app_config_path
 
 
 class SettingsView(QWidget):
@@ -130,7 +131,7 @@ class SettingsView(QWidget):
         try:
             import json
             from pathlib import Path
-            config_path = Path("annuncio_config.json")
+            config_path = app_config_path()
             if config_path.exists():
                 with open(config_path) as f:
                     config = json.load(f)

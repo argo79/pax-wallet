@@ -1,0 +1,937 @@
+{
+  "backend": {
+    "add_contact": {
+      "contatto_salvato": "Контакт сохранён",
+      "errore_salvataggio": "Ошибка сохранения",
+      "indirizzo_richiesto": "Требуется адрес"
+    },
+    "change_password": {
+      "errore_aggiornamento_rubrica_e": "⚠️ Ошибка обновления адресной книги: {e}",
+      "new_password_cannot_be_empty": "Новый пароль не может быть пустым",
+      "old_password_is_incorrect": "Старый пароль неверен",
+      "password_changed_successfully": "Пароль успешно изменён",
+      "wallet_reencrypt_error": "⚠️ Ошибка повторного шифрования кошелька: {e}"
+    },
+    "common": {
+      "error": "Ошибка",
+      "no_response": "Нет ответа",
+      "ok": "OK",
+      "ret_request_error": "Ошибка запроса Reticulum",
+      "send_error": "Ошибка отправки",
+      "send_error_reticulum": "Ошибка отправки через Reticulum",
+      "unknown_error": "Неизвестная ошибка"
+    },
+    "create_wallet": {
+      "crypto_non_supportata_crypto": "Неподдерживаемая криптовалюта: {crypto}",
+      "invalid_wallet_name": "Неверное имя кошелька",
+      "rete_non_supportata_network": "Неподдерживаемая сеть: {network}",
+      "wallet_name_created": "Кошелёк '{name}' создан"
+    },
+    "delete_contact": {
+      "contatto_eliminato": "Контакт удалён"
+    },
+    "ensure_correct_network": {
+      "crypto_impostata_a_saved_crypto": "🪙 Криптовалюта установлена: {saved_crypto}",
+      "rete_impostata_a_saved_network_upper": "🌐 Сеть установлена: {arg1}"
+    },
+    "extract_contacts_from_result": {
+      "errore_estrazione_contatto_e": "⚠️ Ошибка извлечения контакта: {e}"
+    },
+    "freeze_trustline": {
+      "operazione_disponibile_solo_per_xrp": "Операция доступна только для XRP"
+    },
+    "fund_testnet": {
+      "xlm_testnet_funded": "Тестовая сеть XLM пополнена",
+      "xrp_faucet_non_disponibile_automaticamen": "Кран XRP недоступен автоматически.\nИспользуйте вручную: https://xrpl.org/resources/dev-tools/xrp-faucet.html?account={address}"
+    },
+    "get_account_info_reticulum": {
+      "account_info_estratta_json_dumps_account": "✅ Информация об аккаунте получена: {arg1}",
+      "errore_dal_gateway_error_msg": "❌ Ошибка шлюза: {error_msg}",
+      "nessuna_risposta": "Нет ответа",
+      "nessuna_risposta_dal_gateway": "❌ Нет ответа от шлюза",
+      "richiesta_account_info_via_reticulum_a_g": "📡 Запрос информации об аккаунте через Reticulum к {arg1}",
+      "risposta_raw_json_dumps_response_indent_": "📥 Сырой ответ: {arg1}"
+    },
+    "get_address": {
+      "no_address": "Нет адреса"
+    },
+    "get_balance": {
+      "internet_fallito_e_fallback_a_reticulum": "⚠️ Интернет недоступен ({e}), переключаюсь на Reticulum",
+      "internet_off_uso_reticulum_per_il_saldo": "📡 Интернет выключен — баланс через Reticulum",
+      "ok": "OK"
+    },
+    "get_balance_reticulum": {
+      "reticulum_non_disponibile": "Reticulum недоступен",
+      "richiesta_saldo_via_reticulum_a_gateway_": "📡 Запрос баланса через Reticulum к {arg1}",
+      "saldo_da_gateway_gateway_get_name_unknow": "Баланс от шлюза {arg1}"
+    },
+    "get_best_gateway": {
+      "no_gateway_found": "Шлюз не найден"
+    },
+    "get_contact": {
+      "contatto_non_trovato": "Контакт не найден"
+    },
+    "get_contacts": {
+      "rubrica_non_disponibile": "Адресная книга недоступна"
+    },
+    "get_gateway_status": {
+      "reticulum_not_available": "Reticulum недоступен"
+    },
+    "get_history": {
+      "horizon_error_response_status_code": "Ошибка Horizon: {arg1}"
+    },
+    "get_history_reticulum": {
+      "richiesta_storico_via_reticulum_a_gatewa": "📡 Запрос истории через Reticulum к {arg1}",
+      "storico_da_gateway_gateway_get_name_unkn": "История от шлюза {arg1}"
+    },
+    "get_issuer_flags": {
+      "errore_xrpl_response_status": "Ошибка XRPL: {arg1}"
+    },
+    "get_peer_metrics": {
+      "metrics_not_available": "Метрики недоступны",
+      "nessun_peer_tor_disponibile": "Нет доступных пиров TOR",
+      "no_peers_in_db": "Нет пиров в БД"
+    },
+    "get_public_ip": {
+      "errore_ip_pubblico_e": "⚠️ Ошибка получения публичного IP: {e}"
+    },
+    "get_trustline_info": {
+      "nessuna_trustline_trovata": "Trustline не найдена",
+      "trustline_asset_non_trovata": "Trustline {asset} не найдена"
+    },
+    "get_trustlines_reticulum": {
+      "errore_normalizzazione_trustline_e": "⚠️ Ошибка нормализации trustline: {e}",
+      "richiesta_trustlines_via_reticulum_a_gat": "📡 Запрос trustlines через Reticulum к {arg1}",
+      "trustlines_da_gateway_gateway_get_name_u": "Trustlines от шлюза {arg1}"
+    },
+    "get_wallet_info": {
+      "no_wallet_loaded": "Кошелёк не загружен",
+      "ok": "OK"
+    },
+    "get_xlm_account_info": {
+      "libreria_mancante_e": "Missing library: {e}"
+    },
+    "get_xrp_account_info": {
+      "errore_response_status": "Error: {arg1}"
+    },
+    "import_wallet": {
+      "crypto_non_supportata_crypto_param": "Неподдерживаемая криптовалюта: {crypto_param}",
+      "wallet_name_imported": "Кошелёк '{name}' импортирован"
+    },
+    "init": {
+      "errore_caricamento_wallet_active_e": "⚠️ Ошибка загрузки кошелька '{active}': {e}",
+      "errore_lettura_wallet_e": "⚠️ Ошибка чтения кошелька: {e}",
+      "impossibile_decifrare_active_uso_valori_": "⚠️ Не удалось расшифровать {active}, использую значения по умолчанию",
+      "nome_wallet_attivo_non_valido_active": "⚠️ Неверное имя активного кошелька: {active}",
+      "percorso_non_valido_wallet_file": "❌ Неверный путь: {wallet_file}",
+      "wallet_active_caricato": "✅ Кошелёк '{active}' загружен",
+      "wallet_active_non_caricato_decifratura_f": "⚠️ Кошелёк '{active}' не загружен (ошибка расшифрования)",
+      "wallet_active_or_nuovo_rete_final_networ": "✅ Кошелёк: {arg1} | Сеть: {arg2} | Криптовалюта: {final_crypto}"
+    },
+    "init__": {
+      "errore_inizializzazione_rubrica_e": "⚠️ Ошибка инициализации адресной книги: {e}",
+      "modalit_internet_on_if_self_use_internet": "🌐 Режим интернета: {arg1}",
+      "tor_attivo_su_localhost_self_tor_socks_p": "🧅 TOR активен на localhost:{arg1}",
+      "tor_off": "🧅 TOR: ВЫКЛ"
+    },
+    "init_reticulum": {
+      "errore_avvio_metriche_e": "⚠️ Ошибка запуска метрик: {e}",
+      "errore_avvio_query_loop_e": "⚠️ Ошибка запуска цикла запросов: {e}",
+      "gateway_hash_status_get_gateway_address_": "   Хэш шлюза: {arg1}",
+      "metriche_gateway_avviate": "📡 Метрики шлюза запущены",
+      "metrics_create_e_collegate_nome_gateway_": "📡 Метрики созданы и связаны (имя: {gateway_name})",
+      "metrics_disponibili": "   Метрики: ✅ Доступны",
+      "metrics_non_disponibili": "⚠️ Метрики недоступны",
+      "metrics_non_disponibili_2": "   Метрики: ❌ НЕДОСТУПНЫ",
+      "reticulum_attivo_per_tutta_la_sessione": "📡 Reticulum активен на всю сессию",
+      "wallet_hash_status_get_wallet_address_n_": "   Хэш кошелька:  {arg1}"
+    },
+    "module": {
+      "address_book_unavailable": "⚠️ Адресная книга недоступна: {e}",
+      "metrics_unavailable": "⚠️ Метрики недоступны: {e}",
+      "reticulum_unavailable": "⚠️ Reticulum недоступен: {e}",
+      "xlm_command_missing": "❌ Команда XLM недоступна. Установите stellar-sdk",
+      "xlm_unavailable": "⚠️ Команды XLM недоступны: {e}"
+    },
+    "remove_gateway": {
+      "errore_rimozione_da_announce_cache_e": "⚠️ Ошибка удаления из announce_cache: {e}",
+      "errore_rimozione_da_gateway_peers_e": "⚠️ Ошибка удаления из gateway_peers: {e}",
+      "gateway_gateway_id_16_rimosso": "Шлюз {arg1}... удалён",
+      "gateway_non_trovato": "Шлюз не найден"
+    },
+    "remove_wallet": {
+      "cannot_remove_active_wallet": "Нельзя удалить активный кошелёк",
+      "wallet_name_removed": "Кошелёк '{name}' удалён"
+    },
+    "request_gateway_info": {
+      "request_failed": "Запрос не выполнен",
+      "request_sent_and_response_received": "Запрос отправлен, ответ получен",
+      "request_sent_but_peer_not_found_in_cache": "Запрос отправлен, но пир не найден в кэше"
+    },
+    "reticulum_gateway_start": {
+      "avvio_gateway_reticulum": "📡 Запуск шлюза Reticulum...",
+      "errore_nell_avvio_del_gateway": "❌ Ошибка запуска шлюза",
+      "gateway_avviato_pid_status_get_pid": "✅ Шлюз запущен (PID: {arg1})",
+      "gateway_gi_avviato_pid_status_get_pid": "⚠️ Шлюз уже запущен (PID: {arg1})",
+      "gateway_name_status_get_gateway_name_gat": "   Имя шлюза: {arg1}"
+    },
+    "revoke_trust_issuer": {
+      "su_xrp_la_revoca_dell_autorizzazione_da_": "На XRP отзыв авторизации эмитентом напрямую не поддерживается. Держатель trustline должен удалить её (limit=0)."
+    },
+    "save": {
+      "no_wallet_to_save": "Нет кошелька для сохранения",
+      "state_saved": "Состояние сохранено"
+    },
+    "save_wallet_as": {
+      "encryption_error_e": "❌ Ошибка шифрования: {e}",
+      "invalid_path_dest": "❌ Неверный путь: {dest}"
+    },
+    "select_best_gateway": {
+      "gateway_scelto_best_get_name_unknown": "🌐 Выбран шлюз: {arg1}",
+      "metrics_non_disponibili": "❌ Метрики недоступны",
+      "nessun_gateway_disponibile_con_internet": "❌ Нет шлюза с доступом в интернет",
+      "tor_on_gateway_con_tor_best_get_name_unk": "🧅 TOR ВКЛ: шлюз с TOR: {arg1}",
+      "tor_on_nessun_gateway_con_tor_internet_d": "🧅 TOR ВКЛ: НЕТ шлюза с TOR + интернет!",
+      "tor_on_usando_gateway_con_tor_best_get_n": "🧅 TOR ВКЛ: использую шлюз с TOR: {arg1}"
+    },
+    "send_payment": {
+      "internet_off_invio_via_reticulum": "📡 Интернет ВЫКЛ — отправка через Reticulum",
+      "memo_too_long_max_1024_chars": "Памятка слишком длинная (макс. 1024 символа)",
+      "xlm_sent": "XLM отправлен"
+    },
+    "send_payment_reticulum": {
+      "errore_costruzione_xlm_e": "Ошибка сборки XLM: {e}",
+      "invio_transazione_via_reticulum_a_gatewa": "📡 Отправка транзакции через Reticulum к {arg1}",
+      "nessuna_seed_stellar_disponibile": "Нет доступного Stellar seed",
+      "transazione_inviata_via_gateway_gateway_": "Транзакция отправлена через шлюз {arg1}"
+    },
+    "send_reticulum_request": {
+      "errore_decodifica_resource_e": "❌ Resource decode error: {e}",
+      "errore_invio_resource_e": "⚠️ Resource send error: {e}",
+      "errore_lettura_resource_e": "❌ Resource read error: {e}",
+      "errore_parsing_pacchetto_e": "⚠️ Packet parsing error: {e}",
+      "errore_resource_resource_error": "❌ Resource error: {resource_error}",
+      "errore_richiesta_reticulum_e": "❌ Reticulum request error: {e}",
+      "identity_del_gateway_non_trovata": "❌ Gateway identity not found",
+      "link_chiuso_dopo_risposta": "🔗 Link closed after response",
+      "pacchetto_ricevuto_data_get_type_unknown": "📥 Packet received: {arg1}",
+      "resource_error": "❌ {resource_error}",
+      "resource_inviato_len_request_bytes_bytes": "📤 Resource sent ({arg1} bytes)",
+      "resource_ricevuto_len_resource_data_byte": "✅ Resource received ({arg1} bytes)",
+      "reticulum_non_disponibile": "❌ Reticulum not available",
+      "ricezione_resource_iniziata_resource_tot": "📥 Resource reception started ({arg1} bytes)",
+      "richiesta_grande_len_request_bytes_bytes": "📤 Large request ({arg1} bytes), sending via Resource...",
+      "richiesta_inviata_a_gateway_id_16_len_re": "📤 Request sent to {arg1}... ({arg2} bytes)",
+      "richiesta_inviata_a_gateway_id_16_pacche": "📤 Request sent to {arg1}... (packet, {arg2} bytes)",
+      "timeout_attesa_risposta_timeout_s": "⏰ Response timeout ({timeout}s)",
+      "timeout_connessione_al_gateway": "❌ Gateway connection timeout"
+    },
+    "send_token": {
+      "amount_token_sent": "{amount} {token} отправлено"
+    },
+    "send_xrp": {
+      "nessuna_private_key_disponibile": "Нет доступного приватного ключа",
+      "pagamento_inviato_con_successo": "Платёж успешно отправлен!",
+      "saldo_insufficiente_balance_xrp_6f_xrp": "Недостаточно средств: {balance_xrp:.6f} XRP",
+      "transazione_fallita_result_code": "Транзакция не удалась: {result_code}"
+    },
+    "set_use_internet": {
+      "config_aggiornato_internet_on_if_enabled": "✅ Конфигурация обновлена: интернет = {arg1}",
+      "errore_salvataggio_config_e": "⚠️ Ошибка сохранения конфигурации: {e}",
+      "internet_off_usa_reticulum": "📡 Интернет: ВЫКЛ (используется Reticulum)",
+      "internet_on": "🌐 Интернет: ВКЛ"
+    },
+    "set_use_tor": {
+      "config_tor_aggiornato_on_if_enabled_else": "🧅 Конфигурация TOR обновлена: {arg1}",
+      "errore_salvataggio_config_tor_e": "❌ Ошибка сохранения конфигурации TOR: {e}"
+    },
+    "show_single_peer": {
+      "assets_join_assets": "   Активы: {arg1}",
+      "fee_fee_fee_asset": "   Комиссия: {fee} {fee_asset}",
+      "gid_38_hops_str_6_latency_str_10_xrp_str": "{gid:<38} {hops_str:<6} {latency_str:<10} {xrp_str:<14} {stellar_str:<14} {rep:<5} {internet_icon:<9} {tor_str:<6} {last_seen_str:<15}",
+      "id_38_hops_6_rtt_10_xrp_14_stellar_14_re": "{arg1:<38} {arg2:<6} {arg3:<10} {arg4:<14} {arg5:<14} {arg6:<5} {arg7:<9} {arg8:<6} {arg9:<15}",
+      "n_peer_peer_get_name_unknown": "\n🔍 ПИР: {arg1}",
+      "networks_join_peer_get_networks": "   Сети: {arg1}",
+      "reliability_peer_get_reliability_0_2f": "   Надёжность: {arg1:.2f}",
+      "tor_non_attivo": "   TOR: ❌ Не активен",
+      "tor_raggiungibile_if_tor_reachable_else_": "   TOR: {arg1}"
+    },
+    "sign_and_submit_trustline_reticulum": {
+      "errore_tx_blob_vuoto": "Ошибка: пустой tx_blob",
+      "impossibile_ottenere_info_account_dal_ga": "Не удалось получить информацию об аккаунте от шлюза",
+      "invio_trustset_firmata_via_reticulum_a_g": "📡 Отправка подписанного TrustSet через Reticulum к {arg1}",
+      "nessun_gateway_disponibile": "Нет доступного шлюза",
+      "no_wallet": "Нет кошелька",
+      "sequence_non_valida": "Неверная последовательность (sequence)",
+      "transazione_inviata_via_gateway": "Транзакция отправлена через шлюз"
+    },
+    "start_gateway": {
+      "gateway_started": "Шлюз запущен"
+    },
+    "stop_gateway": {
+      "gateway_stopped": "Шлюз остановлен"
+    },
+    "switch_wallet": {
+      "crypto_saved_crypto": "🪙 Криптовалюта: {saved_crypto}",
+      "error_switching_wallet_e": "❌ Ошибка переключения кошелька: {e}",
+      "invalid_path_source": "❌ Неверный путь: {source}",
+      "network_saved_network_upper": "🌐 Сеть: {arg1}",
+      "switched_to_name": "Переключено на '{name}'",
+      "switched_to_wallet_name": "✅ Переключено на кошелёк: {name}",
+      "wallet_encrypted_but_no_password": "❌ Кошелёк зашифрован, но нет пароля!",
+      "wallet_name_not_found": "Кошелёк '{name}' не найден"
+    },
+    "test_all_gateways": {
+      "errore_e": "   ❌ Ошибка: {e}",
+      "nessun_gateway_attivo_trovato": "Активные шлюзы не найдены",
+      "nessuna_risposta": "   ❌ Нет ответа",
+      "risposta_ricevuta": "   ✅ Ответ получен!",
+      "test_completato_successful_tested_gatewa": "Тест завершён: ответили {successful}/{tested} шлюзов",
+      "timestamp_testando_name_gw_id": "[{timestamp}] 📡 Проверка: {name} ({gw_id})"
+    },
+    "toggle_favorite": {
+      "preferito_aggiornato": "Избранное обновлено"
+    },
+    "update_proxy": {
+      "tor_attivo_proxy_su_proxy": "🧅 TOR активен: прокси на {proxy}",
+      "tor_disattivato_connessione_diretta": "🌐 TOR отключён, прямое соединение"
+    },
+    "validate_wallet_name": {
+      "nome_wallet_non_valido_name": "❌ Неверное имя кошелька: {name}",
+      "nome_wallet_vuoto": "❌ Пустое имя кошелька",
+      "usa_solo_lettere_numeri_underscore_e_tra": "   Используйте только буквы, цифры, подчёркивание (_) и дефис (-)"
+    },
+    "verify_password": {
+      "password_is_correct": "Пароль верен",
+      "password_is_incorrect": "Пароль неверен"
+    }
+  },
+  "cmd_add_contact": {
+    "contatto_gi_esistente_existing_contact_g": "⚠️ Контакт уже существует: {arg1}",
+    "contatto_name_aggiunto": "✅ Контакт '{name}' добавлен!",
+    "indirizzo": "Адрес: ",
+    "indirizzo_obbligatorio": "❌ Требуется адрес",
+    "nome": "Имя: ",
+    "note": "Заметки: ",
+    "preferito_s_n": "Избранное? (д/Н): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "sovrascrivere_s_n": "   Перезаписать? (д/Н): ",
+    "tags_separati_da_virgola": "Теги (через запятую): "
+  },
+  "cmd_address": {
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_balance": {
+    "result_get_message_errore": "❌ {arg1}",
+    "saldo_result_get_balance_0_6f_result_get": "💰 Баланс: {arg1:.6f} {arg2}"
+  },
+  "cmd_best_gateway": {
+    "affidabilit_gw_get_reliability_0_2f": "   Надёжность:    {arg1:.2f}",
+    "asset_es_rlusd": "Актив (напр. RLUSD): ",
+    "n_miglior_gateway_per_asset_upper": "\n🏆 ЛУЧШИЙ ШЛЮЗ ДЛЯ {arg1}",
+    "nessun_gateway_trovato_per_asset": "⚠️ Шлюз для {asset} не найден",
+    "nome_gw_get_name_unknown": "   Имя:            {arg1}",
+    "reputazione_gw_get_reputation_50": "   Репутация:      {arg1}",
+    "result_get_message_errore": "❌ {arg1}",
+    "specifica_un_asset": "❌ Укажите актив",
+    "stellar_non_raggiungibile": "   Stellar:        ❌ Недоступен",
+    "stellar_raggiungibile_gw_get_stellar_lat": "   Stellar:        ✅ Доступен ({arg1}мс)",
+    "xrp_non_raggiungibile": "   XRP:            ❌ Недоступен",
+    "xrp_raggiungibile_gw_get_xrp_latency_ms_": "   XRP:            ✅ Доступен ({arg1}мс)"
+  },
+  "cmd_change_password": {
+    "conferma_password": "Подтвердите пароль: ",
+    "le_password_non_corrispondono": "❌ Пароли не совпадают",
+    "nuova_password": "Новый пароль: ",
+    "password_attuale": "Текущий пароль: ",
+    "password_cambiata_con_successo": "✅ Пароль успешно изменён!",
+    "password_errata": "❌ Неверный пароль",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_create": {
+    "1_12_parole_standard": "      1) 12 слов (стандарт)",
+    "2_24_parole_massima_sicurezza": "      2) 24 слова (максимальная безопасность)",
+    "conferma_passphrase": "   Подтвердите passphrase: ",
+    "conservala_in_un_luogo_sicuro_separato_d": "   Храните её в надёжном месте, ОТДЕЛЬНО от seed.",
+    "errore_result_get_error_unknown_error": "❌ Ошибка: {arg1}",
+    "le_passphrase_non_corrispondono": "❌ Passphrase не совпадают!",
+    "n_attenzione_la_passphrase_non_memorizza": "\n   ⚠️ ВНИМАНИЕ: passphrase НЕ сохраняется в кошельке!",
+    "n_passphrase_opzionale_invio_per_saltare": "\n   🔐 Passphrase (необязательно, Enter — пропустить):",
+    "n_scegli_il_numero_di_parole": "\n   🔐 Выберите число слов:",
+    "n_wallet_creato_su_network_upper": "\n✅ Кошелёк создан в сети {arg1}!",
+    "nessuna_passphrase": "   ⚠️ Без passphrase",
+    "nome_default": "Имя (по умолчанию): ",
+    "passphrase_impostata": "   🔐 Passphrase задана",
+    "rete_testnet_mainnet": "Сеть (testnet/mainnet): ",
+    "scelta_1_o_2_default_2": "   Выбор (1 или 2, по умолчанию 2): ",
+    "se_la_dimentichi_il_wallet_irrecuperabil": "      Если забудете — кошелёк не восстановить.",
+    "senza_la_passphrase_non_puoi_recuperare_": "   Без passphrase вы НЕ сможете восстановить кошелёк."
+  },
+  "cmd_delete_contact": {
+    "4_nome_22_indirizzo_40_crypto_6_tipo_8": "{arg1:<4} {arg2:<22} {arg3:<40} {arg4:<6} {arg5:<8}",
+    "confermi_s_n": "   Подтвердить? (д/Н): ",
+    "contatto_name_eliminato": "✅ Контакт '{name}' удалён!",
+    "n_seleziona_contatto_da_eliminare": "\n🗑️ ВЫБЕРИТЕ КОНТАКТ ДЛЯ УДАЛЕНИЯ",
+    "n_stai_per_eliminare_name_address_16": "\n⚠️ Вы собираетесь удалить: {name} ({arg2}...)",
+    "nessun_contatto_in_rubrica": "📭 Нет контактов в адресной книге",
+    "nnumero_contatto_da_eliminare_o_invio": "\nНомер контакта для удаления (или Enter): ",
+    "numero_non_valido": "❌ Неверный номер",
+    "operazione_annullata": "❌ Операция отменена",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}"
+  },
+  "cmd_derive": {
+    "6_indirizzo_40_private_key_35_public_key": "{arg1:<6} {arg2:<40} {arg3:<35} {arg4}",
+    "n_indirizzi_derivati_keyword_0_len_addre": "\n📤 ПРОИЗВОДНЫЕ АДРЕСА ({keyword}: 0-{arg2})",
+    "nessun_indirizzo_derivato": "❌ Нет производных адресов.",
+    "numero_5": "Количество (5): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_addresses_indirizzi_derivati": "Всего: {arg1} производных адресов"
+  },
+  "cmd_discover_gateways": {
+    "n_gateway_trovati_len_gateways": "\n🔍 НАЙДЕНО ШЛЮЗОВ ({arg1})",
+    "nome_20_hash_36_first_seen_20_last_seen_": "{arg1:<20} {arg2:<36} {arg3:<20} {arg4:<20} {arg5:<6}",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_gateways_gateway_in_cache": "Всего: {arg1} шлюзов в кэше"
+  },
+  "cmd_discover_wallets": {
+    "n_wallet_trovati_len_wallets": "\n🔍 НАЙДЕНО КОШЕЛЬКОВ ({arg1})",
+    "nome_20_hash_36_first_seen_20_last_seen_": "{arg1:<20} {arg2:<36} {arg3:<20} {arg4:<20} {arg5:<6}",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_wallets_wallet_in_cache": "Всего: {arg1} кошельков в кэше"
+  },
+  "cmd_edit_contact": {
+    "4_nome_22_indirizzo_40_crypto_6_tipo_8": "{arg1:<4} {arg2:<22} {arg3:<40} {arg4:<6} {arg5:<8}",
+    "contatto_name_aggiornato": "✅ Контакт '{name}' обновлён!",
+    "n_modifica_contatto_contact_get_name": "\n📝 РЕДАКТИРОВАНИЕ КОНТАКТА: {arg1}",
+    "n_seleziona_contatto_da_modificare": "\n📇 ВЫБЕРИТЕ КОНТАКТ ДЛЯ РЕДАКТИРОВАНИЯ",
+    "nessun_contatto_in_rubrica": "📭 Нет контактов в адресной книге",
+    "nnumero_contatto_o_invio": "\nНомер контакта (или Enter): ",
+    "nome_contact_get_name": "Имя [{arg1}]: ",
+    "note_contact_get_notes": "Заметки [{arg1}]: ",
+    "numero_non_valido": "❌ Неверный номер",
+    "preferito_s_n_s_if_is_favorite_else_n": "Избранное? (д/Н) [{arg1}]: ",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}"
+  },
+  "cmd_export": {
+    "includi_chiave_privata_s_n": "Включить приватный ключ? (д/Н): ",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_fund_testnet": {
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_gateway_start": {
+    "gateway_avviato": "✅ Шлюз запущен",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_gateway_status": {
+    "ip_pubblico_public_ip_tor_status": "   Публичный IP:  {public_ip} ({tor_status})"
+  },
+  "cmd_gateway_stop": {
+    "gateway_fermato": "✅ Шлюз остановлен",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_history": {
+    "4_data_ora_20_tipo_12_importo_22_fee_12_": "{arg1:<4} {arg2:<20} {arg3:<12} {arg4:<22} {arg5:<12} {arg6:<70} {arg7:<28}",
+    "backend_non_inizializzato": "❌ Бэкенд не инициализирован",
+    "n_storico_transazioni_crypto": "\n📜 ИСТОРИЯ ТРАНЗАКЦИЙ ({crypto})",
+    "nessuna_transazione_trovata": "📭 Транзакции не найдены.",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_transactions_transazioni_most": "📊 Всего показано транзакций: {arg1}"
+  },
+  "cmd_import": {
+    "errore_result_get_error_unknown_error": "❌ Ошибка: {arg1}",
+    "inserisci_la_passphrase_se_il_wallet_sta": "      Введите passphrase, если кошелёк создан с ней.",
+    "inserisci_seed_mnemonic_numeri": "Введите seed/мнемонику/номера: ",
+    "n_passphrase_opzionale_invio_per_saltare": "\n   🔐 Passphrase (необязательно, Enter — пропустить):",
+    "n_wallet_importato": "\n✅ Кошелёк импортирован!",
+    "nessuna_passphrase": "   ⚠️ Без passphrase",
+    "nome_imported": "Имя (imported): ",
+    "passphrase_usata": "   🔐 Passphrase использована",
+    "rete_testnet_mainnet": "Сеть (testnet/mainnet): "
+  },
+  "cmd_info": {
+    "n_info_wallet": "\n📊 ИНФОРМАЦИЯ О КОШЕЛЬКЕ",
+    "n_wallet_derivati_len_result_get_derived": "\n   📂 Производные кошельки: {arg1}",
+    "nome_self_backend_get_active_wallet_name": "   Имя:       {arg1}",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_list_contacts": {
+    "4_3_nome_22_indirizzo_40_crypto_6_tipo_8": "{arg1:<4} {arg2:<3} {arg3:<22} {arg4:<40} {arg5:<6} {arg6:<8} {arg7:<6} {arg8}",
+    "n_rubrica_len_contacts_contatti": "\n📇 АДРЕСНАЯ КНИГА ({arg1} контактов)",
+    "nessun_contatto_in_rubrica": "📭 Нет контактов в адресной книге",
+    "ordina_per_name_last_used_tx_count_name": "Сортировать по (name/last_used/tx_count) [name]: ",
+    "result_get_message_errore": "❌ {arg1}",
+    "totale_len_contacts_contatti": "Всего: {arg1} контактов"
+  },
+  "cmd_peer_metrics": {
+    "3_nome_22_score_6_rel_6_rep_4_hops_5_rtt": "{arg1:<3} {arg2:<22} {arg3:<6} {arg4:<6} {arg5:<4} {arg6:<5} {arg7:<8} {arg8:<14} {arg9:<14} {arg10:<9} {arg11:<6} {arg12:<15} {arg13:<36} {arg14}",
+    "gateway_con_stellar_stats_get_stellar_pe": "   Шлюзы со Stellar: {arg1}",
+    "gateway_con_tor_stats_get_tor_peers": "   Шлюзы с TOR: {arg1}",
+    "gateway_con_xrp_stats_get_xrp_peers": "   Шлюзы с XRP: {arg1}",
+    "latenza_media_round_stats_get_avg_latenc": "   Средняя задержка: {arg1}мс",
+    "n_miglior_peer_b_get_name_unknown": "\n🏆 ЛУЧШИЙ ПИР: {arg1}",
+    "n_peer_metriche_len_peers_peer": "\n📊 МЕТРИКИ ПИРОВ ({arg1} пиров)",
+    "n_statistiche": "\n📊 Статистика:",
+    "nessun_peer_trovato": "❌ Пиры не найдены",
+    "result_get_message_errore": "❌ {arg1}",
+    "tor_attivo_e_raggiungibile": "   TOR: ✅ Активен и доступен",
+    "tor_attivo_ma_non_raggiungibile": "   TOR: ⚠️ Активен, но недоступен",
+    "tor_non_attivo": "   TOR: ❌ Не активен",
+    "tor_off_gateway_filtrati_per_internet": "🌐 TOR ВЫКЛ: шлюзы отфильтрованы по интернету",
+    "tor_on_gateway_filtrati_per_tor_internet": "🧅 TOR ВКЛ: шлюзы отфильтрованы по TOR + интернет",
+    "totale_peer_stats_get_total_peers_0": "   Всего пиров: {arg1}"
+  },
+  "cmd_remove": {
+    "n_rimuovi_wallet": "\n🗑️ УДАЛИТЬ КОШЕЛЁК",
+    "nessun_wallet_salvato": "❌ Нет сохранённых кошельков",
+    "nnumero_wallet_da_rimuovere_o_invio": "\nНомер кошелька для удаления (или Enter): ",
+    "non_puoi_rimuovere_il_wallet_attivo": "❌ Нельзя удалить активный кошелёк",
+    "result_get_message_errore": "❌ {arg1}",
+    "rimuovere_name_s_n": "   Удалить '{name}'? (д/Н): "
+  },
+  "cmd_remove_gateway": {
+    "4_nome_20_id_38_last_seen": "{arg1:<4} {arg2:<20} {arg3:<38} {arg4}",
+    "announce_cache_db_annunci": "   - announce_cache.db (анонсы)",
+    "confermi_s_n": "   Подтвердить? (д/Н): ",
+    "gateway_disponibili": "📋 ДОСТУПНЫЕ ШЛЮЗЫ:",
+    "gateway_peers_db_metriche": "   - gateway_peers.db (метрики)",
+    "inserisci_un_numero_valido": "❌ Введите корректный номер",
+    "n_rimuovi_gateway_manualmente": "\n🗑️ УДАЛИТЬ ШЛЮЗ ВРУЧНУЮ",
+    "n_stai_per_rimuovere_name_gw_id_16": "\n⚠️ Вы собираетесь удалить: {name} ({arg2}...)",
+    "nessun_gateway_trovato": "⚠️ Шлюзы не найдены",
+    "numero_gateway_da_rimuovere_o_invio_per_": "Номер шлюза для удаления (или Enter — отмена): ",
+    "numero_non_valido": "❌ Неверный номер",
+    "operazione_annullata": "❌ Операция отменена",
+    "operazione_annullata_2": "❌ Операция отменена",
+    "questa_operazione_rimuove_il_gateway_da": "   Эта операция удаляет шлюз из:",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}",
+    "result_get_message_rimosso_con_successo": "✅ {arg1}",
+    "rimosso_da_announce_cache_db": "   ✅ Удалено из announce_cache.db",
+    "rimosso_da_gateway_peers_db": "   ✅ Удалено из gateway_peers.db"
+  },
+  "cmd_request_info": {
+    "gateway_disponibili": "🔍 Доступные шлюзы:",
+    "gateway_id_non_valido": "❌ Неверный ID шлюза",
+    "inserisci_un_numero_valido": "❌ Введите корректный номер",
+    "metriche_non_disponibili": "❌ Метрики недоступны",
+    "nscegli_gateway_numero": "\nВыберите шлюз (номер): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}",
+    "richiedo_info_a_gateway_id": "📡 Запрашиваю информацию у {gateway_id}",
+    "richiesta_inviata_e_risposta_ricevuta": "✅ Запрос отправлен, ответ получен!",
+    "scelta_non_valida": "❌ Неверный выбор",
+    "solo_il_proprio_gateway_trovato_nessun_p": "⚠️ Найден только свой шлюз, пиров нет",
+    "trovati_len_gateways_gateway_escluso_se_": "   Найдено {arg1} шлюзов (исключая себя)"
+  },
+  "cmd_search_contacts": {
+    "4_3_nome_22_indirizzo_40_crypto_6_tipo_8": "{arg1:<4} {arg2:<3} {arg3:<22} {arg4:<40} {arg5:<6} {arg6:<8} {arg7:<6} {arg8}",
+    "cerca_nome_o_indirizzo": "Поиск (имя или адрес): ",
+    "inserisci_un_termine_di_ricerca": "❌ Введите поисковый запрос",
+    "n_risultati_per_query_len_contacts_conta": "\n🔍 РЕЗУЛЬТАТЫ ДЛЯ '{query}' ({arg2} контактов)",
+    "nessun_contatto_trovato_per_query": "📭 Контакты для '{query}' не найдены",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_send": {
+    "ammontare": "Сумма: ",
+    "ammontare_2": "Сумма: ",
+    "ammontare_non_valido_usa_il_punto_come_s": "❌ Неверная сумма (используйте точку как десятичный разделитель)",
+    "ammontare_non_valido_usa_il_punto_come_s_2": "❌ Неверная сумма (используйте точку как десятичный разделитель)",
+    "continuare_s_n": "   Продолжить? (д/Н): ",
+    "destination_tag_non_valido_deve_essere_u": "❌ Неверный Destination Tag (должно быть целым числом)",
+    "destination_tag_opzionale_numero": "Destination Tag (необязательно, число): ",
+    "indirizzo_destinatario": "Адрес получателя: ",
+    "indirizzo_destinatario_2": "Адрес получателя: ",
+    "indirizzo_destinatario_obbligatorio": "❌ Требуется адрес получателя",
+    "indirizzo_destinatario_obbligatorio_2": "❌ Требуется адрес получателя",
+    "l_ammontare_deve_essere_maggiore_di_zero": "❌ Сумма должна быть больше нуля",
+    "l_ammontare_deve_essere_maggiore_di_zero_2": "❌ Сумма должна быть больше нуля",
+    "memo_inviato_in_chiaro_non_cifrato": "ℹ️ Памятка отправлена в открытом виде (не зашифрована)",
+    "memo_molto_lungo_oltre_700_caratteri_ass": "⚠️ Очень длинная памятка (более 700 символов). Убедитесь, что она меньше 1 КБ.",
+    "memo_opzionale": "Памятка (необязательно): ",
+    "memo_opzionale_2": "Памятка (необязательно): ",
+    "pagamento_inviato": "✅ Платёж отправлен!",
+    "pagamento_inviato_2": "✅ Платёж отправлен!",
+    "result_get_message_errore_sconosciuto": "❌ {arg1}",
+    "result_get_message_errore_sconosciuto_2": "❌ {arg1}",
+    "richiesta_transazione_via_reticulum": "📡 Запрос транзакции через Reticulum"
+  },
+  "cmd_switch": {
+    "n_cambia_wallet": "\n🔄 СМЕНИТЬ КОШЕЛЁК",
+    "nessun_wallet_salvato": "❌ Нет сохранённых кошельков",
+    "nnumero_wallet_o_invio": "\nНомер кошелька (или Enter): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "rete_result_get_network_testnet_upper_cr": "   Сеть: {arg1} | Криптовалюта: {arg2}",
+    "wallet_cambiato_a_name": "✅ Кошелёк переключён на: {name}"
+  },
+  "cmd_test_gateways": {
+    "3_nome_20_reticulum_12_internet_10_tor_8": "{arg1:<3} {arg2:<20} {arg3:<12} {arg4:<10} {arg5:<8} {arg6:<6}",
+    "gateway_testati_result_get_count_0": "   Протестировано шлюзов: {arg1}",
+    "internet_no_gateway_non_ha_accesso_a_int": "   Интернет:  📡 НЕТ = у шлюза НЕТ доступа в интернет",
+    "internet_si_gateway_ha_accesso_a_interne": "   Интернет:  🌐 ДА  = у шлюза есть доступ в интернет",
+    "n_dati_aggiornati_usa_6_peer_metriche_pe": "\n✅ Данные обновлены! Используйте '6) Метрики пиров' для полного рейтинга.",
+    "n_legenda": "\n📌 Легенда:",
+    "n_risultati": "\n📋 РЕЗУЛЬТАТЫ:",
+    "n_test_completato": "\n📊 ТЕСТ ЗАВЕРШЁН",
+    "n_test_di_tutti_i_gateway_attivi_in_cors": "\n📡 Идёт проверка всех активных шлюзов...",
+    "nessun_gateway_attivo_trovato": "⚠️ Активные шлюзы не найдены",
+    "per_vedere_la_classifica_usa_6_peer_metr": "   Для рейтинга используйте '6) Метрики пиров'.\n",
+    "questo_aggiorner_i_dati_dei_peer_nel_dat": "   Это обновит данные пиров в базе данных.",
+    "result_get_message_errore": "❌ {arg1}",
+    "reticulum_online_raggiungibile_via_rete_": "   Reticulum: ✅ ОНЛАЙН = доступен через сеть Reticulum",
+    "risposte_ricevute_result_get_successful_": "   Получено ответов: {arg1}",
+    "tor_tor_attivo_e_raggiungibile": "   TOR:       🧅✅  = TOR активен и доступен",
+    "tor_tor_attivo_ma_non_raggiungibile": "   TOR:       🧅❌  = TOR активен, но недоступен",
+    "tor_tor_non_attivo": "   TOR:       —      = TOR не активен"
+  },
+  "cmd_toggle_favorite": {
+    "4_3_nome_22_indirizzo_40_crypto_6": "{arg1:<4} {arg2:<3} {arg3:<22} {arg4:<40} {arg5:<6}",
+    "n_toggle_preferito": "\n⭐ ПЕРЕКЛЮЧИТЬ ИЗБРАННОЕ",
+    "name_aggiunto_ai_preferiti": "⭐ '{name}' добавлен в избранное!",
+    "name_rimosso_dai_preferiti": "⭐ '{name}' удалён из избранного",
+    "nessun_contatto_in_rubrica": "📭 Нет контактов в адресной книге",
+    "nnumero_contatto_o_invio": "\nНомер контакта (или Enter): ",
+    "numero_non_valido": "❌ Неверный номер",
+    "result_get_message_errore": "❌ {arg1}",
+    "result_get_message_errore_2": "❌ {arg1}"
+  },
+  "cmd_toggle_internet": {
+    "le_operazioni_useranno_connessione_diret": "   Операции будут использовать прямое соединение",
+    "le_operazioni_useranno_reticulum_se_disp": "   Операции будут использовать Reticulum (если доступен)",
+    "modalit_internet_attivata": "🌐 Режим интернета включён",
+    "modalit_internet_disattivata": "🌐 Режим интернета выключен"
+  },
+  "cmd_toggle_tor": {
+    "assicurati_che_tor_sia_in_esecuzione": "   Убедитесь, что TOR запущен.",
+    "attivare_comunque_s_n": "   Всё равно включить? (д/Н): ",
+    "le_connessioni_al_ledger_useranno_intern": "   Подключения к ledger будут через прямой интернет",
+    "le_connessioni_al_ledger_useranno_rete_t": "   Подключения к ledger будут через сеть TOR (медленнее)",
+    "per_avviarlo_tor_in_un_terminale_separat": "   Для запуска: tor (в отдельном терминале)",
+    "tor_attivato": "🧅 TOR включён",
+    "tor_disattivato": "🧅 TOR выключен",
+    "tor_non_attivato": "❌ TOR не включён",
+    "tor_non_risponde_controlla_il_demone": "⚠️ TOR не отвечает. Проверьте демон.",
+    "tor_non_risponde_su_localhost_9050": "⚠️ TOR не отвечает на localhost:9050",
+    "tor_raggiungibile_e_funzionante": "✅ TOR доступен и работает",
+    "verifica_connessione_tor": "🧅 Проверка соединения TOR..."
+  },
+  "cmd_trustline_allow_trustor": {
+    "asset_richiesto": "❌ Требуется актив",
+    "indirizzo_issuer_richiesto": "❌ Требуется адрес эмитента",
+    "indirizzo_trustor_richiesto": "❌ Требуется адрес доверителя",
+    "issuer_il_tuo_indirizzo": "Эмитент (ваш адрес): ",
+    "nota_devi_essere_l_emittente_del_token": "   Примечание: вы должны быть эмитентом токена!",
+    "result_get_message_errore": "❌ {arg1}",
+    "trustor_address_indirizzo_del_detentore": "Адрес доверителя (адрес держателя): ",
+    "trustor_autorizzato_per_asset": "Доверитель авторизован для {asset}!",
+    "wallet_non_caricato": "❌ Кошелёк не загружен"
+  },
+  "cmd_trustline_authorize": {
+    "result_get_message_operazione_completata": "✅ {arg1}"
+  },
+  "cmd_trustline_check_status": {
+    "disponibile_result_get_available_0_6f": "   Доступно:     {arg1:.6f}",
+    "n_stato_trustline_asset": "\n📊 СТАТУС TRUSTLINE {asset}",
+    "result_get_message_errore": "❌ {arg1}",
+    "ripple_result_get_rippling_status_attivo": "   Ripple:       {arg1}",
+    "stato_result_get_message_n_a": "   Статус:       {arg1}"
+  },
+  "cmd_trustline_clear_no_ripple": {
+    "indice_non_valido": "❌ Неверный индекс",
+    "n_numero": "\n👉 Номер: ",
+    "n_seleziona_trustline": "\n📋 Выберите trustline:",
+    "nessuna_trustline_trovata": "❌ Trustlines не найдены",
+    "numero_non_valido": "❌ Неверный номер",
+    "result_get_message_errore": "❌ {arg1}",
+    "ripple_gi_attivo_per_asset": "⚠️ Ripple уже активен для {asset}",
+    "ripple_permesso_per_asset": "✅ Ripple разрешён для {asset}!"
+  },
+  "cmd_trustline_create": {
+    "asset_es_rlusd": "Актив (напр. RLUSD): ",
+    "limite_0_per_rimuovere": "Лимит (0 для удаления): ",
+    "result_get_message_errore": "❌ {arg1}",
+    "trustline_creata_per_asset": "✅ Trustline создана для {asset}!"
+  },
+  "cmd_trustline_freeze": {
+    "indice_non_valido": "❌ Неверный индекс",
+    "n_numero": "\n👉 Номер: ",
+    "n_seleziona_trustline_da_congelare": "\n📋 Выберите trustline для заморозки:",
+    "nessuna_trustline_trovata": "❌ Trustlines не найдены",
+    "numero_non_valido": "❌ Неверный номер",
+    "operazione_disponibile_solo_per_xrp": "❌ Операция доступна только для XRP",
+    "result_get_message_errore": "❌ {arg1}",
+    "trustline_asset_congelata": "✅ Trustline {asset} заморожена!",
+    "wallet_non_caricato": "❌ Кошелёк не загружен"
+  },
+  "cmd_trustline_get_issuer_flags": {
+    "n_stato_flag_issuer": "\n📊 СТАТУС ФЛАГОВ ЭМИТЕНТА",
+    "result_get_message_errore": "❌ {arg1}",
+    "wallet_non_caricato": "❌ Кошелёк не загружен"
+  },
+  "cmd_trustline_info": {
+    "authorized_s": "   Авторизовано: ✅ Да",
+    "issuer_opzionale": "Эмитент (необязательно): ",
+    "n_info_trustline_asset": "\n📊 ИНФО TRUSTLINE {asset}",
+    "peer_auth_s": "   Peer Auth:    ✅ Да",
+    "result_get_message_errore": "❌ {arg1}",
+    "ripple_attivo_ripple_ok": "   Ripple:       🔓 Активен (Ripple OK)",
+    "ripple_bloccato_no_ripple": "   Ripple:       🔒 Заблокирован (No Ripple)",
+    "status_attiva_if_result_get_is_active_el": "   Статус:       {arg1}"
+  },
+  "cmd_trustline_issuer_info": {
+    "0_inserisci_indirizzo_manualmente": "  0. Ввести адрес вручную",
+    "indice_non_valido": "❌ Неверный индекс",
+    "indirizzo_issuer": "Адрес эмитента: ",
+    "info_get_message_errore": "❌ {arg1}",
+    "n_info_issuer_issuer_address": "\nℹ️ ИНФО ЭМИТЕНТА: {issuer_address}",
+    "n_numero": "\n👉 Номер: ",
+    "n_seleziona_trustline_per_vedere_info_is": "\n📋 Выберите trustline для просмотра инфо эмитента:",
+    "nessuna_trustline_trovata": "❌ Trustlines не найдены",
+    "scelta_non_valida": "❌ Неверный выбор"
+  },
+  "cmd_trustline_modify_limit": {
+    "limite_modificato_per_asset": "✅ Лимит изменён для {asset}!",
+    "limite_non_valido": "❌ Неверный лимит",
+    "nuovo_limite": "Новый лимит: ",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_trustline_no_ripple": {
+    "indice_non_valido": "❌ Неверный индекс",
+    "n_numero": "\n👉 Номер: ",
+    "n_seleziona_trustline": "\n📋 Выберите trustline:",
+    "nessuna_trustline_trovata": "❌ Trustlines не найдены",
+    "numero_non_valido": "❌ Неверный номер",
+    "result_get_message_errore": "❌ {arg1}",
+    "ripple_bloccato_per_asset": "✅ Ripple заблокирован для {asset}!",
+    "ripple_gi_bloccato_per_asset": "⚠️ Ripple уже заблокирован для {asset}"
+  },
+  "cmd_trustline_remove": {
+    "result_get_message_errore": "❌ {arg1}",
+    "trustline_rimossa_per_asset": "✅ Trustline удалена для {asset}!"
+  },
+  "cmd_trustline_revoke_trustor": {
+    "asset_richiesto": "❌ Требуется актив",
+    "autorizzazione_revocata_per_asset": "✅ Авторизация отозвана для {asset}!",
+    "il_trustor_deve_rimuovere_la_trustline": "   доверитель должен удалить trustline.",
+    "indirizzo_issuer_richiesto": "❌ Требуется адрес эмитента",
+    "indirizzo_trustor_richiesto": "❌ Требуется адрес доверителя",
+    "issuer_il_tuo_indirizzo": "Эмитент (ваш адрес): ",
+    "nota_su_xrp_la_revoca_diretta_non_suppor": "   Примечание: на XRP прямой отзыв не поддерживается,",
+    "result_get_message_errore": "❌ {arg1}",
+    "su_xlm_la_revoca_possibile": "   На XLM отзыв возможен.",
+    "wallet_non_caricato": "❌ Кошелёк не загружен"
+  },
+  "cmd_trustline_set_issuer_flag": {
+    "1_auth_required_richiedi_autorizzazione_": "   1. auth_required - Требовать авторизацию для trustlines",
+    "1_requireauth_richiedi_autorizzazione_pe": "   1. RequireAuth - Требовать авторизацию для trustlines",
+    "2_auth_revocable_permetti_revoca_autoriz": "   2. auth_revocable - Разрешить отзыв авторизации",
+    "2_requiredest_richiedi_destination_tag_p": "   2. RequireDest - Требовать destination tag для платежей",
+    "3_auth_clawback_enabled_permetti_clawbac": "   3. auth_clawback_enabled - Разрешить clawback",
+    "3_disallowxrp_non_permettere_invio_xrp_a": "   3. DisallowXRP - Запретить отправку XRP на ваш аккаунт",
+    "attivare_flag_name_s_n": "   Включить {flag_name}? (д/Н): ",
+    "flag_disponibili": "   Доступные флаги:",
+    "flag_disponibili_2": "   Доступные флаги:",
+    "flag_flag_name_attivato_if_enable_else_d": "✅ Флаг {flag_name} {arg2}!",
+    "n_imposta_flag_issuer": "\n🏳️ УСТАНОВИТЬ ФЛАГ ЭМИТЕНТА",
+    "result_get_message_errore": "❌ {arg1}",
+    "scegli_flag_1_3": "   Выберите флаг (1-3): ",
+    "scegli_flag_1_3_2": "   Выберите флаг (1-3): ",
+    "scelta_non_valida": "❌ Неверный выбор",
+    "scelta_non_valida_2": "❌ Неверный выбор",
+    "wallet_non_caricato": "❌ Кошелёк не загружен"
+  },
+  "cmd_trustline_unauthorize": {
+    "autorizzazione_revocata_per_asset": "✅ Авторизация отозвана для {asset}!",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "cmd_trustline_unfreeze": {
+    "indice_non_valido": "❌ Неверный индекс",
+    "n_numero": "\n👉 Номер: ",
+    "n_seleziona_trustline_da_scongelare": "\n📋 Выберите trustline для разморозки:",
+    "nessuna_trustline_trovata": "❌ Trustlines не найдены",
+    "numero_non_valido": "❌ Неверный номер",
+    "operazione_disponibile_solo_per_xrp": "❌ Операция доступна только для XRP",
+    "result_get_message_errore": "❌ {arg1}",
+    "trustline_asset_scongelata": "Trustline {asset} разморожена!",
+    "wallet_non_caricato": "❌ Кошелёк не загружен"
+  },
+  "cmd_trustlines": {
+    "n_trustlines_crypto_su_network": "\n🔗 TRUSTLINES ({crypto}) в сети {network}",
+    "nessuna_trustline_trovata": "❌ Trustlines не найдены",
+    "result_get_message_errore": "❌ {arg1}"
+  },
+  "commands": {
+    "xlm": {
+      "check_stellar_available": {
+        "installa_con_pip_install_stellar_sdk": "   Установите: pip install stellar-sdk",
+        "stellar_sdk_non_installato": "❌ stellar-sdk не установлен!"
+      },
+      "faucet_xlm": {
+        "controlla_il_saldo_con_balance": "💰 Проверьте баланс командой 'balance'",
+        "dettaglio_error_data_get_detail_n_a": "   Детали: {arg1}",
+        "errore_di_connessione_a_friendbot": "❌ Ошибка подключения к Friendbot",
+        "errore_response_status_code": "❌ Ошибка: {arg1}",
+        "il_faucet_xlm_funziona_solo_su_testnet": "❌ Кран XLM работает ТОЛЬКО в TESTNET!",
+        "n_faucet_xlm_richiesta_xlm_di_test": "\n💰 FAUCET XLM - ЗАПРОС ТЕСТОВЫХ XLM",
+        "nessun_wallet_caricato_crea_un_wallet_pr": "❌ Кошелёк не загружен. Сначала создайте кошелёк.",
+        "nuovo_saldo_balance_7f_xlm": "💰 Новый баланс: {balance:.7f} XLM",
+        "richiesta_per_address": "📤 Запрос для: {address}",
+        "risposta_response_text_200": "   Ответ: {arg1}",
+        "timeout_nella_richiesta_a_friendbot": "❌ Таймаут запроса к Friendbot",
+        "xlm_di_test_ricevuti": "✅ ТЕСТОВЫЕ XLM ПОЛУЧЕНЫ!"
+      },
+      "history_xlm": {
+        "data_ora_tipo_importo_fee_da_a_memo": "│ #  │ Data/Ora            │ Tipo       │ Importo          │ Fee            │ Da/A                                                                                                │ Memo                 │",
+        "errore_di_connessione_a_horizon": "❌ Ошибка подключения к Horizon",
+        "errore_e": "❌ Ошибка: {e}",
+        "errore_horizon_response_status_code": "❌ Ошибка Horizon: {arg1}",
+        "idx_2_date_str_19_19_direction_10_amount": "│ {idx:<2} │ {arg2:<19} │ {direction:<10} │ {amount_str:<16} │ {fee_display:<15} │ {from_to_display:<100} │ {memo_display:<20} │",
+        "indirizzo_address": "Адрес: {address}",
+        "limite_limit_transazioni": "Лимит:     {limit} транзакций",
+        "limite_massimo_200_transazioni": "⚠️  Максимум 200 транзакций",
+        "mostrate_min_len_transactions_limit_di_l": "📊 Показано {arg1} из {arg2} транзакций",
+        "msg": "├────┼─────────────────────┼────────────┼──────────────────┼────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────┤",
+        "msg_2": "└────┴─────────────────────┴────────────┴──────────────────┴────────────────┴────────────────────────────────────────────────────────────────────────────────────────────────────┴──────────────────────┘",
+        "n": "\n┌────┬─────────────────────┬────────────┬──────────────────┬────────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────┬──────────────────────┐",
+        "n_storico_transazioni_xlm": "\n📜 ИСТОРИЯ ТРАНЗАКЦИЙ XLM",
+        "n_visualizza_tutto_explorer": "\n🔗 Смотреть всё: {explorer}",
+        "nessun_wallet_caricato": "❌ Кошелёк не загружен!",
+        "nessuna_transazione_trovata": "❌ Транзакции не найдены.",
+        "response_text_200": "   {arg1}",
+        "saldo_attuale_balance_7f_xlm": "💰 Текущий баланс: {balance:.7f} XLM",
+        "timeout_nella_richiesta_a_horizon": "❌ Таймаут запроса к Horizon",
+        "wallet_wallet_name": "Кошелёк:   {wallet_name}"
+      },
+      "info_xlm": {
+        "crypto_xlm": "Криптовалюта: XLM",
+        "frase_info_get_seed_phrase": "Фраза: {arg1}",
+        "indirizzo_address": "🏠 Адрес: {address}",
+        "n_info_account_stellar": "\n📊 Инфо аккаунта Stellar:",
+        "n_info_wallet_xlm": "\n📋 ИНФО КОШЕЛЬКА XLM",
+        "nindirizzi_derivati_len_derived": "\nПроизводные адреса: {arg1}",
+        "parole_info_get_word_count": "Слова: {arg1}",
+        "passphrase_info_get_passphrase": "🔐 Passphrase: {arg1}",
+        "rete_rete": "Сеть:      {rete}",
+        "saldo_balance_7f_xlm": "💰 Баланс: {balance:.7f} XLM",
+        "saldo_e": "💰 Баланс: ❌ {e}",
+        "seed_stellar_info_get_seed_stellar": "Stellar seed: {arg1}",
+        "sequence_account_info_get_sequence_n_a": "   Sequence: {arg1}",
+        "signers_len_account_info_get_signers": "   Подписанты: {arg1}",
+        "tipo_seed_info_get_seed_type": "Тип seed: {arg1}"
+      },
+      "send_xlm": {
+        "a_destination": "Кому:      {destination}",
+        "da_source_address": "От:        {source_address}",
+        "errore_nella_transazione_response": "❌ Ошибка транзакции: {response}",
+        "errore_richiesta_e": "❌ Ошибка запроса: {e}",
+        "esempio_send_g_10": "Пример: send G... 10",
+        "hai_balance_7f_xlm": "   У вас: {balance:.7f} XLM",
+        "hash_response_get_hash_unknown": "Hash:   {arg1}",
+        "importo_amount_xlm": "Сумма:     {amount} XLM",
+        "importo_non_valido": "❌ Неверная сумма.",
+        "l_importo_deve_essere_maggiore_di_0": "❌ Сумма должна быть больше 0",
+        "ledger_response_get_ledger_0": "Ledger: {arg1}",
+        "manager_stellar_non_inizializzato": "❌ Stellar manager не инициализирован",
+        "memo_memo_text": "📝 Памятка: {memo_text}",
+        "n_invio_xlm_rete": "\n📤 ОТПРАВКА XLM ({rete})",
+        "n_transazione_inviata": "\n✅ ТРАНЗАКЦИЯ ОТПРАВЛЕНА!",
+        "nuovo_saldo_new_balance_7f_xlm": "💰 Новый баланс: {new_balance:.7f} XLM",
+        "saldo_insufficiente_inclusa_fee_minima": "❌ Недостаточно средств (включая минимальную комиссию)!",
+        "saldo_insufficiente_per_la_transazione_i": "   Недостаточно средств для транзакции (включая комиссию)",
+        "servono_total_needed_7f_xlm_importo_fee": "   Нужно:  {total_needed:.7f} XLM (сумма + комиссия)",
+        "specifica_destinatario_e_importo": "❌ Укажите получателя и сумму."
+      }
+    }
+  },
+  "handle_main_choice": {
+    "scelta_non_valida": "❌ Неверный выбор"
+  },
+  "menu_address_book": {
+    "0_torna_al_menu_principale": "  0) Вернуться в главное меню",
+    "1_lista_contatti": "  1) Список контактов",
+    "2_cerca_contatto": "  2) Поиск контакта",
+    "3_aggiungi_contatto": "  3) Добавить контакт",
+    "4_modifica_contatto": "  4) Редактировать контакт",
+    "5_elimina_contatto": "  5) Удалить контакт",
+    "6_toggle_preferito": "  6) Переключить избранное",
+    "manuali_stats_get_manual_0_automatici_st": "  Вручную: {arg1} | Автоматически: {arg2}",
+    "nscelta": "\nВыбор: ",
+    "preferiti_stats_get_favorites_0": "  Избранные: {arg1}",
+    "rubrica_indirizzi": "  📇 АДРЕСНАЯ КНИГА",
+    "scelta_non_valida": "❌ Неверный выбор",
+    "totale_contatti_stats_get_total_0": "  Всего контактов: {arg1}"
+  },
+  "menu_trustline": {
+    "0_torna_al_menu_principale": "  0) Вернуться в главное меню",
+    "10_verifica_stato": " 10) Проверить статус",
+    "17_info_issuer": " 17) Инфо эмитента",
+    "1_mostra_trustline": "  1) Показать trustlines",
+    "2_crea_trustline": "  2) Создать trustline",
+    "3_rimuovi_trustline": "  3) Удалить trustline",
+    "4_info_trustline": "  4) Инфо trustline",
+    "5_autorizza_emittente": "  5) Авторизовать эмитента",
+    "6_revoca_autorizzazione_emittente": "  6) Отозвать авторизацию эмитента",
+    "7_blocca_rippling": "  7) Заблокировать rippling",
+    "8_permetti_rippling": "  8) Разрешить rippling",
+    "9_modifica_limite": "  9) Изменить лимит",
+    "n_gestione_trustline": "\n УПРАВЛЕНИЕ TRUSTLINE",
+    "nscelta": "\nВыбор: ",
+    "scelta_non_valida": "❌ Неверный выбор"
+  },
+  "menu_wallet": {
+    "0_torna_al_menu_principale": "  0) Вернуться в главное меню",
+    "1_crea_wallet": "  1) Создать кошелёк",
+    "2_importa_wallet": "  2) Импортировать кошелёк",
+    "3_rimuovi_wallet": "  3) Удалить кошелёк",
+    "4_cambia_wallet": "  4) Сменить кошелёк",
+    "n_lista_wallet": "\n  📋 Список кошельков:",
+    "nessun_wallet_salvato": "    ❌ Нет сохранённых кошельков",
+    "nscelta": "\nВыбор: ",
+    "scelta_non_valida": "❌ Неверный выбор",
+    "wallet_attivo_active_get_name_or_nessuno": "  Активный кошелёк: {arg1}"
+  },
+  "print_transactions": {
+    "data_ora_tipo_importo_fee_da_a_memo": "│ #  │ Дата/Время         │ Тип        │ Сумма            │ Комиссия   │ От/Кому                                           │ Памятка            │",
+    "totale_len_transactions_transazioni_most": "Всего показано транзакций: {arg1}"
+  },
+  "run": {
+    "arrivederci": "👋 До свидания!",
+    "errore_e": "❌ Ошибка: {e}",
+    "impossibile_avviare_pax_wallet": "❌ Не удалось запустить PAX Wallet",
+    "interrotto": "⚠️ Прервано",
+    "nscelta": "\nВыбор: ",
+    "reticulum_attivo_if_self_backend_reticul": "📡 Reticulum: {arg1}",
+    "wallet_cifrato_con_aes_256_gcm": "🔐 Кошелёк зашифрован AES-256-GCM"
+  },
+  "show_main_menu": {
+    "0_esci": "  0) Выход",
+    "11_invia_token": " 11) Отправить токен",
+    "13_rubrica": " 13) Адресная книга",
+    "14_cambia_password": " 14) Сменить пароль",
+    "2_mostra_saldo": "  2) Показать баланс",
+    "3_mostra_indirizzo": "  3) Показать адрес",
+    "4_deriva_indirizzi": "  4) Производные адреса",
+    "5_invia_pagamento": "  5) Отправить платёж",
+    "6_info_wallet": "  6) Инфо кошелька",
+    "7_storico": "  7) История",
+    "9_esporta": "  9) Экспорт",
+    "gateway_attivo": "  📡 Шлюз активен",
+    "nessun_wallet_caricato": "  📂 Кошелёк не загружен"
+  },
+  "unlock": {
+    "conferma_password": "   Подтвердите пароль: ",
+    "crea_una_nuova_password_per_proteggere_i": "   Создайте новый пароль для защиты ваших кошельков.",
+    "inserisci_la_password_per_sbloccare_il_w": "   Введите пароль для разблокировки кошелька.",
+    "la_password_non_pu_essere_vuota": "❌ Пароль не может быть пустым",
+    "la_password_non_pu_essere_vuota_2": "❌ Пароль не может быть пустым",
+    "le_password_non_corrispondono": "❌ Пароли не совпадают",
+    "nessun_wallet_cifrato_trovato": "   🔑 Зашифрованный кошелёк не найден.",
+    "nuova_password": "🔐 Новый пароль: ",
+    "password_creata": "✅ Пароль создан",
+    "password_errata_tentativi_rimasti_remain": "❌ Неверный пароль. Осталось попыток: {remaining}",
+    "password_verificata": "✅ Пароль подтверждён",
+    "troppi_tentativi_falliti": "❌ Слишком много неудачных попыток."
+  }
+}

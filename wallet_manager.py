@@ -64,17 +64,13 @@ except ImportError as e:
 # CONSTANTS AND CONFIGURATION
 # ============================================================
 
-XRP_NODE_URLS = {
-    "mainnet": "https://s1.ripple.com:51234/",
-    "testnet": "https://s.altnet.rippletest.net:51234/",
-    "devnet": "https://s.devnet.rippletest.net:51234/"
-}
-
-STELLAR_NODE_URLS = {
-    "mainnet": "https://horizon.stellar.org",
-    "testnet": "https://horizon-testnet.stellar.org",
-    "devnet": "https://horizon-testnet.stellar.org"
-}
+from utils.constants import (
+    DROPS_PER_XRP,
+    STELLAR_BASE_FEE,
+    STELLAR_FRIENDBOT_URL,
+    STELLAR_NODE_URLS,
+    XRP_NODE_URLS,
+)
 
 
 def get_app_dir() -> Path:
@@ -95,7 +91,13 @@ def is_termux() -> bool:
 
 
 APP_DIR = get_app_dir()
-if is_termux():
+_android_private = os.environ.get("ANDROID_PRIVATE")
+if _android_private:
+    # Su Android (p4a) ``files/app`` viene rigenerata ad ogni aggiornamento
+    # dell'APK: i dati del wallet devono stare in ``files/`` (persistente).
+    DATA_DIR = Path(_android_private)
+    print(f"📱 Android detected - Using directory: {DATA_DIR}")
+elif is_termux():
     DATA_DIR = APP_DIR
     print(f"📱 Termux detected - Using directory: {DATA_DIR}")
 else:
@@ -464,7 +466,7 @@ class StellarManager:
             return False
         try:
             import requests
-            url = f"https://friendbot.stellar.org?addr={address}"
+            url = f"{STELLAR_FRIENDBOT_URL}?addr={address}"
             response = requests.get(url, timeout=30)
             if response.status_code == 200:
                 logger.info(f"✅ Wallet {address} funded on Testnet!")
@@ -484,7 +486,7 @@ class StellarManager:
             builder = TransactionBuilder(
                 source_account=source_account,
                 network_passphrase=self.network_passphrase,
-                base_fee=100
+                base_fee=STELLAR_BASE_FEE
             )
             builder.set_timeout(300)
             builder.append_payment_op(
@@ -497,7 +499,8 @@ class StellarManager:
             elif memo_text:
                 builder.add_memo(TextMemo(memo_text[:28]))
             transaction = builder.build()
-            transaction.sign(keypair)
+            from crypto_signing import sign_xlm_transaction
+            sign_xlm_transaction(transaction, keypair)
             response = self.server.submit_transaction(transaction)
             return {
                 "success": True,
@@ -532,7 +535,621 @@ class StellarManager:
 # MAIN HYBRID MANAGER
 # ============================================================
 
-class HybridXRPManager:
+class _XrpMixin:
+    """Metodi XRP-specifici estratti da HybridXRPManager (split R7.5, step 1)."""
+
+    def _xrp_from_mnemonic(self, mnemonic: str, passphrase: str = "") -> Tuple[str, str, str]:
+        """(private_key_hex, public_key_hex, address) — Rust first, Python fallback."""
+        if self._rust_has("derive_xrp_keys"):
+            try:
+                return _rust.derive_xrp_keys(mnemonic, passphrase)
+            except Exception as e:
+                logger.warning(f"Rust derive_xrp_keys fallito, uso fallback Python: {e}")
+        return self._derive_secp256k1_from_mnemonic_coinomi(mnemonic, passphrase)
+
+    def _xrp_from_private(self, private_key_hex: str) -> Tuple[str, str]:
+        """(public_key_hex, address) — Rust first, Python fallback."""
+        if self._rust_has("xrp_keys_from_private"):
+            try:
+                return _rust.xrp_keys_from_private(private_key_hex)
+            except Exception as e:
+                logger.warning(f"Rust xrp_keys_from_private fallito, uso fallback Python: {e}")
+        return self._private_key_to_keypair_standard(private_key_hex)
+
+    def _get_xrp_trustlines(self, force_refresh: bool = False) -> List[Dict]:
+        """Get XRP trustlines"""
+        from xrpl.models.requests import AccountLines
+        
+        client = self._get_xrpl_client()
+        address = self.get_address()
+        request = AccountLines(account=address, limit=200)
+        response = client.request(request)
+        
+        token_names = self._load_token_names()
+        trustlines = []
+        
+        for line in response.result.get("lines", []):
+            currency_hex = line.get("currency", "")
+            currency = token_names.get(currency_hex, currency_hex)
+            
+            if currency == currency_hex:
+                currency = self._decode_currency_hex(currency_hex)
+            
+            issuer = line.get("account", "")
+            balance = float(line.get("balance", 0))
+            limit = float(line.get("limit", 0))
+            is_active = (line.get("authorized", False) and line.get("peer_authorized", False)) or (balance > 0)
+            
+            trustlines.append({
+                "currency": currency,
+                "currency_hex": currency_hex,
+                "issuer": issuer,
+                "balance": balance,
+                "limit": limit,
+                "limit_peer": float(line.get("limit_peer", 0)),
+                "authorized": line.get("authorized", False),
+                "peer_authorized": line.get("peer_authorized", False),
+                "is_active": is_active,
+                "network": "XRPL",
+                "address": address,
+            })
+        
+        return trustlines
+
+    def _set_xrp_trustline(self, asset_code: str, issuer: str, limit: float = None) -> Dict:
+        """Set XRP trustline"""
+        from xrpl.models.transactions import TrustSet
+        from crypto_signing import autofill, sign, submit_and_wait
+        
+        try:
+            client = self._get_xrpl_client()
+            wallet = self.get_wallet("default", 0)
+            
+            if len(asset_code) == 3:
+                currency = asset_code
+            else:
+                currency_hex = asset_code.encode('utf-8').hex().upper()
+                currency = currency_hex.ljust(40, '0')
+            
+            if limit == 0:
+                limit_value = "0"
+                flags = 0x00020000
+                print(f"🗑️ Removing trustline for {asset_code} (flags=0x00020000)")
+            else:
+                limit_value = str(limit) if limit else "1000000000"
+                flags = 0x00020000
+                print(f"📤 Creating trustline for {asset_code}")
+            
+            trust_set = TrustSet(
+                account=wallet.classic_address,
+                limit_amount={
+                    "currency": currency,
+                    "issuer": issuer,
+                    "value": limit_value
+                },
+                flags=flags
+            )
+            
+            tx = autofill(trust_set, client)
+            signed_tx = sign(tx, wallet)
+            response = submit_and_wait(signed_tx, client)
+            tx_hash = response.result.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "limit": limit_value,
+                "network": "XRPL",
+                "action": "removed" if limit == 0 else "created"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def _import_bip39_coinomi(self, seed_phrase: str, passphrase: str = "") -> Dict[str, Any]:
+        """
+        Import mnemonic Coinomi - USA LA LIBRERIA STANDARD!
+        """
+        if not self.mnemo.check(seed_phrase):
+            raise ValueError("❌ Invalid seed phrase!")
+        
+        print("🔍 Importing Coinomi wallet (SECP256k1 + BIP44)...")
+        
+        # 1. Derivazione tramite core Rust (fallback Python)
+        private_key_hex, public_key_hex, address = self._xrp_from_mnemonic(
+            seed_phrase, passphrase
+        )
+        private_key_bytes = bytes.fromhex(private_key_hex)
+        
+        print(f"   Private Key: {private_key_hex[:20]}...")
+        print(f"   Public Key:  {public_key_hex}")
+        print(f"   Address:     {address}")
+        
+        # Salva stato
+        self.seed_type = SeedType.BIP39.value
+        self.seed_phrase = seed_phrase
+        self.seed_numbers = None
+        self.passphrase = passphrase
+        self.crypto_type = "XRP"
+        self.base_private = private_key_bytes
+        self.base_seed_xrp = None
+        self._correct_address = address
+        
+        self.save()
+        
+        print(f"✅ Coinomi wallet imported successfully!")
+        print(f"   Address: {address}")
+        
+        return {
+            "seed_type": SeedType.BIP39.value,
+            "seed_phrase": seed_phrase,
+            "passphrase": passphrase,
+            "word_count": len(seed_phrase.split()),
+            "first_address": address,
+            "first_private_key": private_key_hex,
+            "first_public_key": public_key_hex,
+        }
+
+    def _import_bip39_ed25519(self, seed_phrase: str, passphrase: str = "") -> Dict[str, Any]:
+        """Import mnemonic with ED25519 (Xaman compatible)"""
+        if not self.mnemo.check(seed_phrase):
+            raise ValueError("❌ Invalid seed phrase!")
+        
+        self.seed_type = SeedType.BIP39.value
+        self.seed_phrase = seed_phrase
+        self.seed_numbers = None
+        self.passphrase = passphrase
+        self.crypto_type = "XRP"
+        
+        private_key_bytes, public_key_hex, address = self._derive_ed25519_from_mnemonic(
+            seed_phrase, passphrase
+        )
+        private_key_hex = private_key_bytes.hex()
+        
+        self.base_private = private_key_bytes
+        self.base_seed_xrp = self._derive_seed_from_private_key(private_key_hex)
+        self._correct_address = address
+        
+        self.save()
+        
+        if CORE_AVAILABLE:
+            self._sync_core_identity()
+        
+        return {
+            "seed_type": SeedType.BIP39.value,
+            "seed_phrase": seed_phrase,
+            "passphrase": passphrase,
+            "word_count": len(seed_phrase.split()),
+            "first_address": address,
+            "first_private_key": private_key_hex,
+            "first_public_key": public_key_hex,
+            "first_seed_xrp": self.base_seed_xrp,
+        }
+
+    def _import_private_key(self, private_key_hex: str) -> Dict[str, Any]:
+        """
+        Import from private key (supports both ED25519 and SECP256K1)
+        ✅ USA LA COMPRESSIONE STANDARD DELLA LIBRERIA
+        """
+        try:
+            # 64 characters (32 bytes) → ED25519 o SECP256k1
+            if len(private_key_hex) == 64:
+                # Prova prima ED25519
+                try:
+                    import nacl.signing
+                    private_key_bytes = bytes.fromhex(private_key_hex)
+                    signing_key = nacl.signing.SigningKey(private_key_bytes)
+                    public_key_hex = signing_key.verify_key.encode().hex()
+                    temp_wallet = XRPWallet(public_key=public_key_hex, private_key=private_key_hex)
+                    address = temp_wallet.classic_address
+                    
+                    self.seed_type = SeedType.PRIVATE_KEY.value
+                    self.seed_phrase = None
+                    self.seed_numbers = None
+                    self.passphrase = ""
+                    self.base_private = private_key_bytes
+                    self.base_seed_xrp = self._derive_seed_from_private_key(private_key_hex)
+                    self._correct_address = address
+                    
+                    self.save()
+                    
+                    return {
+                        "seed_type": SeedType.PRIVATE_KEY.value,
+                        "first_address": address,
+                        "first_private_key": private_key_hex,
+                        "first_public_key": public_key_hex,
+                        "first_seed_xrp": self.base_seed_xrp,
+                    }
+                except:
+                    pass
+                
+                # Fallback SECP256K1 con compressione STANDARD della libreria
+                try:
+                    sk = ecdsa.SigningKey.from_string(
+                        bytes.fromhex(private_key_hex), 
+                        curve=ecdsa.SECP256k1
+                    )
+                    vk = sk.get_verifying_key()
+                    
+                    # ✅ USA LA LIBRERIA PER LA COMPRESSIONE
+                    public_key_hex = vk.to_string("compressed").hex()
+                    
+                    address = keypairs.derive_classic_address(public_key_hex)
+                    
+                    self.seed_type = SeedType.PRIVATE_KEY.value
+                    self.seed_phrase = None
+                    self.seed_numbers = None
+                    self.passphrase = ""
+                    self.base_private = bytes.fromhex(private_key_hex)
+                    self.base_seed_xrp = None
+                    self._correct_address = address
+                    
+                    self.save()
+                    
+                    return {
+                        "seed_type": SeedType.PRIVATE_KEY.value,
+                        "first_address": address,
+                        "first_private_key": private_key_hex,
+                        "first_public_key": public_key_hex,
+                    }
+                except:
+                    pass
+                
+                raise ValueError("Invalid private key format")
+            else:
+                raise ValueError(f"Invalid private key length: {len(private_key_hex)}")
+                
+        except Exception as e:
+            raise ValueError(f"Invalid private key: {e}")
+
+    def _import_xrp_seed(self, xrp_seed: str) -> Dict[str, Any]:
+        """Import from XRP seed - supports both ED25519 and SECP256K1"""
+        try:
+            xrp_seed = xrp_seed.strip()
+            if ' ' in xrp_seed:
+                raise ValueError("XRP seed cannot contain spaces")
+            
+            wallet = XRPWallet.from_seed(xrp_seed)
+            
+            self.seed_type = SeedType.XRP_SEED.value
+            self.seed_phrase = None
+            self.seed_numbers = None
+            self.passphrase = ""
+            self.base_private = bytes.fromhex(wallet.private_key)
+            self.base_seed_xrp = xrp_seed
+            self._correct_address = wallet.classic_address
+            
+            self.save()
+            
+            return {
+                "seed_type": SeedType.XRP_SEED.value,
+                "first_address": wallet.classic_address,
+                "first_private_key": wallet.private_key,
+                "first_public_key": wallet.public_key,
+                "first_seed_xrp": xrp_seed,
+            }
+        except Exception as e:
+            raise ValueError(f"Invalid XRP seed: {e}")
+
+    def _import_numbers(self, numbers: Union[str, List[str]]) -> Dict[str, Any]:
+        """Import from Xaman secret numbers"""
+        if isinstance(numbers, str):
+            numbers = self._clean_numbers_input(numbers)
+        
+        if len(numbers) != 8:
+            raise ValueError(f"❌ Need 8 numbers, got {len(numbers)}")
+        
+        for num in numbers:
+            if not re.match(r'^[0-9]{6}$', str(num).strip()):
+                raise ValueError(f"❌ '{num}' invalid (need 6 digits)")
+        
+        try:
+            # USA SEMPRE IL BRIDGE NODE.JS PER XAMAN
+            # MAI il fallback Python per i numeri!
+            xrp_seed = self.bridge.numbers_to_seed(numbers)
+            address = self.bridge.numbers_to_address(numbers)
+            wallet = XRPWallet.from_seed(xrp_seed)
+            
+            self.seed_type = SeedType.NUMBERS.value
+            self.seed_numbers = numbers
+            self.seed_phrase = None
+            self.passphrase = ""
+            self.base_private = bytes.fromhex(wallet.private_key)
+            self.base_seed_xrp = xrp_seed
+            self._correct_address = address
+            
+            self.save()
+            
+            if CORE_AVAILABLE:
+                self._sync_core_identity()
+            
+            return {
+                "seed_type": SeedType.NUMBERS.value,
+                "secret_numbers": numbers,
+                "secret_numbers_formatted": " ".join(numbers),
+                "first_address": address,
+                "first_private_key": wallet.private_key,
+                "first_public_key": wallet.public_key,
+                "first_seed_xrp": xrp_seed,
+            }
+        except Exception as e:
+            raise ValueError(f"Invalid numbers: {e}")
+
+    def _get_xrp_wallet(self, keyword: str = "default", index: int = 0) -> XRPWallet:
+        """
+        Get XRP wallet (legacy SECP256k1 for derived keys)
+        ✅ USA LA COMPRESSIONE STANDARD DELLA LIBRERIA
+        """
+        if self.seed_type in [SeedType.NUMBERS.value, SeedType.XRP_SEED.value]:
+            if self.base_seed_xrp is not None:
+                return XRPWallet.from_seed(self.base_seed_xrp)
+        
+        if self.base_private is None:
+            raise ValueError("❌ No wallet loaded!")
+        
+        if keyword == "default" and index == 0:
+            private_key_hex = self.base_private.hex()
+        else:
+            private_key_bytes = self._derive_private_key(keyword, index)
+            private_key_hex = private_key_bytes.hex()
+        
+        # ✅ USA LA COMPRESSIONE STANDARD DELLA LIBRERIA
+        public_key, _ = self._xrp_from_private(private_key_hex)
+        return XRPWallet(
+            public_key=public_key,
+            private_key=private_key_hex,
+            algorithm=CryptoAlgorithm.SECP256K1
+        )
+
+    def _check_recipient_trustline_xrp(self, to_address: str, asset_code: str, issuer: str) -> bool:
+        """Verifica che il destinatario abbia una trustline valida (True = procedi)."""
+        try:
+            from xrpl.models.requests import AccountLines
+            client = self._get_xrpl_client()
+            response = client.request(AccountLines(account=to_address, limit=200))
+            has_trustline = False
+            for line in response.result.get("lines", []):
+                if line.get("currency") == asset_code and line.get("account") == issuer:
+                    if line.get("authorized", False) and line.get("peer_authorized", False):
+                        has_trustline = True
+                        break
+            if not has_trustline:
+                print(f"⚠️  Recipient does not have trustline for {asset_code}")
+                print("   Transaction may fail.")
+                confirm = input("   Continue anyway? (y/n): ")
+                if confirm.lower() != 'y':
+                    return False
+        except Exception as e:
+            print(f"⚠️  Cannot verify trustline: {e}")
+        return True
+
+class _XlmMixin:
+    """Metodi XLM-specifici estratti da HybridXRPManager (split R7.5, step 1)."""
+
+    def _xlm_from_mnemonic(self, mnemonic: str, passphrase: str = "") -> Tuple[str, str]:
+        """(secret StrKey 'S...', address StrKey 'G...') — Rust first, Python fallback."""
+        if self._rust_has("derive_xlm_keys"):
+            try:
+                return _rust.derive_xlm_keys(mnemonic, passphrase)
+            except Exception as e:
+                logger.warning(f"Rust derive_xlm_keys fallito, uso fallback Python: {e}")
+        if not STELLAR_AVAILABLE:
+            raise ImportError(f"stellar-sdk non installato: {STELLAR_IMPORT_ERROR}")
+        keypair = Keypair.from_mnemonic_phrase(mnemonic, passphrase=passphrase)
+        return keypair.secret, keypair.public_key
+
+
+    def _get_xlm_trustlines(self, force_refresh: bool = False) -> List[Dict]:
+        """Get Stellar trustlines"""
+        self._init_stellar()
+        if not self.stellar_manager:
+            return []
+        
+        address = self.get_address()
+        account = self.stellar_manager.server.accounts().account_id(address).call()
+        
+        trustlines = []
+        for balance in account.get('balances', []):
+            if balance['asset_type'] != 'native':
+                trustlines.append({
+                    "asset_code": balance.get('asset_code', ''),
+                    "asset_issuer": balance.get('asset_issuer', ''),
+                    "balance": float(balance.get('balance', 0)),
+                    "limit": float(balance.get('limit', 0)),
+                    "authorized": True,
+                    "is_active": True,
+                    "network": "Stellar",
+                    "address": address,
+                })
+        
+        return trustlines
+
+    def _set_xlm_trustline(self, asset_code: str, issuer: str, limit: float = None) -> Dict:
+        """Set Stellar trustline"""
+        self._init_stellar()
+        if not self.stellar_manager:
+            return {"success": False, "error": "Stellar manager not initialized"}
+        
+        try:
+            from stellar_sdk import Keypair, TransactionBuilder, Network, Asset
+            from stellar_sdk.exceptions import BadRequestError
+            
+            keypair = Keypair.from_secret(self.base_seed_stellar)
+            source_account = self.stellar_manager.server.load_account(keypair.public_key)
+            asset = Asset(asset_code, issuer)
+            limit_value = str(limit) if limit else "922337203685.4775807"
+            
+            builder = TransactionBuilder(
+                source_account=source_account,
+                network_passphrase=self.stellar_manager.network_passphrase,
+                base_fee=STELLAR_BASE_FEE
+            )
+            builder.set_timeout(300)
+            builder.append_change_trust_op(
+                asset=asset,
+                limit=limit_value
+            )
+            
+            transaction = builder.build()
+            from crypto_signing import sign_xlm_transaction
+            sign_xlm_transaction(transaction, keypair)
+            response = self.stellar_manager.server.submit_transaction(transaction)
+            tx_hash = response.get("hash", "unknown")
+            
+            return {
+                "success": True,
+                "hash": tx_hash,
+                "asset": asset_code,
+                "issuer": issuer,
+                "limit": limit_value,
+                "network": "Stellar",
+            }
+        except BadRequestError as e:
+            return {"success": False, "error": str(e)}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def _init_stellar(self) -> None:
+        """Initialize stellar manager if needed"""
+        if self.stellar_manager is None:
+            if not STELLAR_AVAILABLE:
+                raise ImportError(f"stellar-sdk not installed: {STELLAR_IMPORT_ERROR}")
+            self.stellar_manager = StellarManager(self.network)
+        else:
+            self.stellar_manager.set_network(self.network)
+
+    def create_new_wallet_stellar(self, passphrase: str = "", strength: int = 256) -> Dict[str, Any]:
+        """Create new Stellar wallet"""
+        if not STELLAR_AVAILABLE:
+            raise ImportError(f"stellar-sdk not installed: {STELLAR_IMPORT_ERROR}")
+        
+        mnemonic = StellarMnemonic("english")
+        seed_phrase = mnemonic.generate(strength=strength)
+        self.seed_phrase = seed_phrase
+        self.seed_type = SeedType.BIP39.value
+        self.seed_numbers = None
+        self.passphrase = passphrase
+        self.crypto_type = "XLM"
+        
+        secret, address = self._xlm_from_mnemonic(seed_phrase, "")
+        self.base_seed_stellar = secret
+        self._correct_address = address
+        self.base_private = None
+        self.base_seed_xrp = None
+        
+        self.save()
+        
+        if CORE_AVAILABLE:
+            self._sync_core_identity()
+        
+        return {
+            "seed_type": SeedType.BIP39.value,
+            "seed_phrase": seed_phrase,
+            "passphrase": passphrase,
+            "word_count": len(seed_phrase.split()),
+            "first_address": address,
+            "first_private_key": secret,
+            "first_public_key": address,
+            "first_seed_stellar": secret,
+        }
+
+    def _import_bip39_as_stellar(self, seed_phrase: str, passphrase: str = "") -> Dict[str, Any]:
+        """Import BIP39 mnemonic as Stellar wallet"""
+        if not STELLAR_AVAILABLE:
+            raise ImportError(f"stellar-sdk not installed: {STELLAR_IMPORT_ERROR}")
+        
+        mnemonic = StellarMnemonic("english")
+        if not mnemonic.check(seed_phrase):
+            raise ValueError("❌ Invalid seed phrase!")
+        
+        self.seed_type = SeedType.BIP39.value
+        self.seed_phrase = seed_phrase
+        self.seed_numbers = None
+        self.passphrase = passphrase
+        self.crypto_type = "XLM"
+        
+        secret, address = self._xlm_from_mnemonic(seed_phrase, "")
+        self.base_seed_stellar = secret
+        self._correct_address = address
+        self.base_private = None
+        self.base_seed_xrp = None
+        
+        self.save()
+        
+        return {
+            "seed_type": SeedType.BIP39.value,
+            "seed_phrase": seed_phrase,
+            "passphrase": passphrase,
+            "word_count": len(seed_phrase.split()),
+            "first_address": address,
+            "first_private_key": secret,
+            "first_public_key": address,
+            "first_seed_stellar": secret,
+        }
+
+    def _import_stellar_seed(self, stellar_seed: str) -> Dict[str, Any]:
+        """Import from Stellar seed"""
+        if not STELLAR_AVAILABLE:
+            raise ImportError(f"stellar-sdk not installed: {STELLAR_IMPORT_ERROR}")
+        
+        try:
+            self._init_stellar()
+            wallet = self.stellar_manager.from_seed(stellar_seed)
+            
+            self.seed_type = SeedType.STELLAR_SEED.value
+            self.seed_phrase = None
+            self.seed_numbers = None
+            self.passphrase = ""
+            self.base_seed_stellar = stellar_seed
+            self._correct_address = wallet["public_key"]
+            self.crypto_type = "XLM"
+            
+            self.save()
+            
+            return {
+                "seed_type": SeedType.STELLAR_SEED.value,
+                "first_address": wallet["public_key"],
+                "first_private_key": wallet["secret_key"],
+                "first_seed_stellar": stellar_seed,
+            }
+        except Exception as e:
+            raise ValueError(f"Invalid Stellar seed: {e}")
+
+    def _get_stellar_wallet(self, keyword: str = "default", index: int = 0) -> Dict[str, str]:
+        """Get Stellar wallet"""
+        if self.base_seed_stellar:
+            self._init_stellar()
+            return self.stellar_manager.from_seed(self.base_seed_stellar)
+        
+        if self.seed_phrase and self.crypto_type == "XLM":
+            if keyword == "default" and index == 0:
+                passphrase = ""
+            else:
+                passphrase = f"{keyword}:{index}"
+            secret, address = self._xlm_from_mnemonic(self.seed_phrase, passphrase)
+            
+            self.base_seed_stellar = secret
+            self._correct_address = address
+            self.save()
+            
+            return {
+                "public_key": address,
+                "secret_key": secret,
+                "address": address
+            }
+        
+        raise ValueError("❌ No Stellar wallet loaded!")
+
+    def _send_xlm_payment(self, to_address: str, amount: float, memo_text: str = "", memo_id: int = None) -> Dict:
+        """Invia un pagamento XLM tramite StellarManager."""
+        self._init_stellar()
+        from_secret = self.base_seed_stellar
+        if not from_secret:
+            raise ValueError("❌ No Stellar seed available")
+        return self.stellar_manager.send_payment(from_secret, to_address, amount, memo_text, memo_id)
+
+class HybridXRPManager(_XrpMixin, _XlmMixin):
     """Main manager for XRP and XLM wallets - WITH RUST CORE INTEGRATION"""
     
     def __init__(self, data_file: str = "wallet_data.json", password: str = None):
@@ -874,6 +1491,14 @@ class HybridXRPManager:
         
         return private_key_hex, public_key_hex, address
     
+    # ============================================================
+    # RUST-FIRST DERIVATION (R3) con fallback Python
+    # ============================================================
+
+    def _rust_has(self, name: str) -> bool:
+        """True se il core Rust è disponibile e espone la funzione richiesta."""
+        return CORE_AVAILABLE and hasattr(_rust, name)
+
     def _private_key_to_keypair_standard(self, private_key_hex: str) -> Tuple[str, str]:
         """
         Convert private key to public key and address usando lo STANDARD SECP256k1.
@@ -998,22 +1623,13 @@ class HybridXRPManager:
         url = XRP_NODE_URLS.get(self.network, XRP_NODE_URLS["testnet"])
         return JsonRpcClient(url)
     
-    def _init_stellar(self) -> None:
-        """Initialize stellar manager if needed"""
-        if self.stellar_manager is None:
-            if not STELLAR_AVAILABLE:
-                raise ImportError(f"stellar-sdk not installed: {STELLAR_IMPORT_ERROR}")
-            self.stellar_manager = StellarManager(self.network)
-        else:
-            self.stellar_manager.set_network(self.network)
-    
     def _get_xrp_balance(self, address: str) -> float:
         """Get XRP balance for address"""
         try:
             from xrpl.account import get_balance
             client = self._get_xrpl_client()
             balance = get_balance(address, client)
-            return balance / 1_000_000
+            return balance / DROPS_PER_XRP
         except Exception as e:
             logger.error(f"Error getting XRP balance: {e}")
             return 0.0
@@ -1068,7 +1684,7 @@ class HybridXRPManager:
         self.passphrase = passphrase
         self.crypto_type = "XRP"
 
-        private_key_hex, public_key_hex, address = self._derive_secp256k1_from_mnemonic_coinomi(
+        private_key_hex, public_key_hex, address = self._xrp_from_mnemonic(
             self.seed_phrase, passphrase
         )
 
@@ -1088,41 +1704,6 @@ class HybridXRPManager:
             "first_address": address,
             "first_private_key": private_key_hex,
             "first_public_key": public_key_hex,
-        }
-    
-    def create_new_wallet_stellar(self, passphrase: str = "", strength: int = 256) -> Dict[str, Any]:
-        """Create new Stellar wallet"""
-        if not STELLAR_AVAILABLE:
-            raise ImportError(f"stellar-sdk not installed: {STELLAR_IMPORT_ERROR}")
-        
-        mnemonic = StellarMnemonic("english")
-        seed_phrase = mnemonic.generate(strength=strength)
-        self.seed_phrase = seed_phrase
-        self.seed_type = SeedType.BIP39.value
-        self.seed_numbers = None
-        self.passphrase = passphrase
-        self.crypto_type = "XLM"
-        
-        keypair = Keypair.from_mnemonic_phrase(seed_phrase)
-        self.base_seed_stellar = keypair.secret
-        self._correct_address = keypair.public_key
-        self.base_private = None
-        self.base_seed_xrp = None
-        
-        self.save()
-        
-        if CORE_AVAILABLE:
-            self._sync_core_identity()
-        
-        return {
-            "seed_type": SeedType.BIP39.value,
-            "seed_phrase": seed_phrase,
-            "passphrase": passphrase,
-            "word_count": len(seed_phrase.split()),
-            "first_address": keypair.public_key,
-            "first_private_key": keypair.secret,
-            "first_public_key": keypair.public_key,
-            "first_seed_stellar": keypair.secret,
         }
     
     def create_new_wallet_numbers(self) -> Dict[str, Any]:
@@ -1237,305 +1818,6 @@ class HybridXRPManager:
         else:
             raise ValueError(f"Unsupported type: {input_type}")
     
-    def _import_bip39_coinomi(self, seed_phrase: str, passphrase: str = "") -> Dict[str, Any]:
-        """
-        Import mnemonic Coinomi - USA LA LIBRERIA STANDARD!
-        """
-        if not self.mnemo.check(seed_phrase):
-            raise ValueError("❌ Invalid seed phrase!")
-        
-        print("🔍 Importing Coinomi wallet (SECP256k1 + BIP44)...")
-        
-        # 1. Deriva seed e private key
-        seed_bytes = self.mnemo.to_seed(seed_phrase, passphrase)
-        bip32 = BIP32.from_seed(seed_bytes)
-        private_key_bytes = bip32.get_privkey_from_path("m/44'/144'/0'/0/0")
-        private_key_hex = private_key_bytes.hex()
-        
-        # 2. ✅ USA LA LIBRERIA STANDARD PER LA COMPRESSIONE
-        sk = ecdsa.SigningKey.from_string(private_key_bytes, curve=ecdsa.SECP256k1)
-        vk = sk.get_verifying_key()
-        
-        # ✅ METODO STANDARD DELLA LIBRERIA
-        public_key_hex = vk.to_string("compressed").hex()
-        address = keypairs.derive_classic_address(public_key_hex)
-        
-        print(f"   Private Key: {private_key_hex[:20]}...")
-        print(f"   Public Key:  {public_key_hex}")
-        print(f"   Address:     {address}")
-        
-        # Salva stato
-        self.seed_type = SeedType.BIP39.value
-        self.seed_phrase = seed_phrase
-        self.seed_numbers = None
-        self.passphrase = passphrase
-        self.crypto_type = "XRP"
-        self.base_private = private_key_bytes
-        self.base_seed_xrp = None
-        self._correct_address = address
-        
-        self.save()
-        
-        print(f"✅ Coinomi wallet imported successfully!")
-        print(f"   Address: {address}")
-        
-        return {
-            "seed_type": SeedType.BIP39.value,
-            "seed_phrase": seed_phrase,
-            "passphrase": passphrase,
-            "word_count": len(seed_phrase.split()),
-            "first_address": address,
-            "first_private_key": private_key_hex,
-            "first_public_key": public_key_hex,
-        }
-    
-    def _import_bip39_ed25519(self, seed_phrase: str, passphrase: str = "") -> Dict[str, Any]:
-        """Import mnemonic with ED25519 (Xaman compatible)"""
-        if not self.mnemo.check(seed_phrase):
-            raise ValueError("❌ Invalid seed phrase!")
-        
-        self.seed_type = SeedType.BIP39.value
-        self.seed_phrase = seed_phrase
-        self.seed_numbers = None
-        self.passphrase = passphrase
-        self.crypto_type = "XRP"
-        
-        private_key_bytes, public_key_hex, address = self._derive_ed25519_from_mnemonic(
-            seed_phrase, passphrase
-        )
-        private_key_hex = private_key_bytes.hex()
-        
-        self.base_private = private_key_bytes
-        self.base_seed_xrp = self._derive_seed_from_private_key(private_key_hex)
-        self._correct_address = address
-        
-        self.save()
-        
-        if CORE_AVAILABLE:
-            self._sync_core_identity()
-        
-        return {
-            "seed_type": SeedType.BIP39.value,
-            "seed_phrase": seed_phrase,
-            "passphrase": passphrase,
-            "word_count": len(seed_phrase.split()),
-            "first_address": address,
-            "first_private_key": private_key_hex,
-            "first_public_key": public_key_hex,
-            "first_seed_xrp": self.base_seed_xrp,
-        }
-    
-    def _import_bip39_as_stellar(self, seed_phrase: str, passphrase: str = "") -> Dict[str, Any]:
-        """Import BIP39 mnemonic as Stellar wallet"""
-        if not STELLAR_AVAILABLE:
-            raise ImportError(f"stellar-sdk not installed: {STELLAR_IMPORT_ERROR}")
-        
-        mnemonic = StellarMnemonic("english")
-        if not mnemonic.check(seed_phrase):
-            raise ValueError("❌ Invalid seed phrase!")
-        
-        self.seed_type = SeedType.BIP39.value
-        self.seed_phrase = seed_phrase
-        self.seed_numbers = None
-        self.passphrase = passphrase
-        self.crypto_type = "XLM"
-        
-        keypair = Keypair.from_mnemonic_phrase(seed_phrase)
-        self.base_seed_stellar = keypair.secret
-        self._correct_address = keypair.public_key
-        self.base_private = None
-        self.base_seed_xrp = None
-        
-        self.save()
-        
-        return {
-            "seed_type": SeedType.BIP39.value,
-            "seed_phrase": seed_phrase,
-            "passphrase": passphrase,
-            "word_count": len(seed_phrase.split()),
-            "first_address": keypair.public_key,
-            "first_private_key": keypair.secret,
-            "first_public_key": keypair.public_key,
-            "first_seed_stellar": keypair.secret,
-        }
-    
-    def _import_private_key(self, private_key_hex: str) -> Dict[str, Any]:
-        """
-        Import from private key (supports both ED25519 and SECP256K1)
-        ✅ USA LA COMPRESSIONE STANDARD DELLA LIBRERIA
-        """
-        try:
-            # 64 characters (32 bytes) → ED25519 o SECP256k1
-            if len(private_key_hex) == 64:
-                # Prova prima ED25519
-                try:
-                    import nacl.signing
-                    private_key_bytes = bytes.fromhex(private_key_hex)
-                    signing_key = nacl.signing.SigningKey(private_key_bytes)
-                    public_key_hex = signing_key.verify_key.encode().hex()
-                    temp_wallet = XRPWallet(public_key=public_key_hex, private_key=private_key_hex)
-                    address = temp_wallet.classic_address
-                    
-                    self.seed_type = SeedType.PRIVATE_KEY.value
-                    self.seed_phrase = None
-                    self.seed_numbers = None
-                    self.passphrase = ""
-                    self.base_private = private_key_bytes
-                    self.base_seed_xrp = self._derive_seed_from_private_key(private_key_hex)
-                    self._correct_address = address
-                    
-                    self.save()
-                    
-                    return {
-                        "seed_type": SeedType.PRIVATE_KEY.value,
-                        "first_address": address,
-                        "first_private_key": private_key_hex,
-                        "first_public_key": public_key_hex,
-                        "first_seed_xrp": self.base_seed_xrp,
-                    }
-                except:
-                    pass
-                
-                # Fallback SECP256K1 con compressione STANDARD della libreria
-                try:
-                    sk = ecdsa.SigningKey.from_string(
-                        bytes.fromhex(private_key_hex), 
-                        curve=ecdsa.SECP256k1
-                    )
-                    vk = sk.get_verifying_key()
-                    
-                    # ✅ USA LA LIBRERIA PER LA COMPRESSIONE
-                    public_key_hex = vk.to_string("compressed").hex()
-                    
-                    address = keypairs.derive_classic_address(public_key_hex)
-                    
-                    self.seed_type = SeedType.PRIVATE_KEY.value
-                    self.seed_phrase = None
-                    self.seed_numbers = None
-                    self.passphrase = ""
-                    self.base_private = bytes.fromhex(private_key_hex)
-                    self.base_seed_xrp = None
-                    self._correct_address = address
-                    
-                    self.save()
-                    
-                    return {
-                        "seed_type": SeedType.PRIVATE_KEY.value,
-                        "first_address": address,
-                        "first_private_key": private_key_hex,
-                        "first_public_key": public_key_hex,
-                    }
-                except:
-                    pass
-                
-                raise ValueError("Invalid private key format")
-            else:
-                raise ValueError(f"Invalid private key length: {len(private_key_hex)}")
-                
-        except Exception as e:
-            raise ValueError(f"Invalid private key: {e}")
-    
-    def _import_xrp_seed(self, xrp_seed: str) -> Dict[str, Any]:
-        """Import from XRP seed - supports both ED25519 and SECP256K1"""
-        try:
-            xrp_seed = xrp_seed.strip()
-            if ' ' in xrp_seed:
-                raise ValueError("XRP seed cannot contain spaces")
-            
-            wallet = XRPWallet.from_seed(xrp_seed)
-            
-            self.seed_type = SeedType.XRP_SEED.value
-            self.seed_phrase = None
-            self.seed_numbers = None
-            self.passphrase = ""
-            self.base_private = bytes.fromhex(wallet.private_key)
-            self.base_seed_xrp = xrp_seed
-            self._correct_address = wallet.classic_address
-            
-            self.save()
-            
-            return {
-                "seed_type": SeedType.XRP_SEED.value,
-                "first_address": wallet.classic_address,
-                "first_private_key": wallet.private_key,
-                "first_public_key": wallet.public_key,
-                "first_seed_xrp": xrp_seed,
-            }
-        except Exception as e:
-            raise ValueError(f"Invalid XRP seed: {e}")
-    
-    def _import_stellar_seed(self, stellar_seed: str) -> Dict[str, Any]:
-        """Import from Stellar seed"""
-        if not STELLAR_AVAILABLE:
-            raise ImportError(f"stellar-sdk not installed: {STELLAR_IMPORT_ERROR}")
-        
-        try:
-            self._init_stellar()
-            wallet = self.stellar_manager.from_seed(stellar_seed)
-            
-            self.seed_type = SeedType.STELLAR_SEED.value
-            self.seed_phrase = None
-            self.seed_numbers = None
-            self.passphrase = ""
-            self.base_seed_stellar = stellar_seed
-            self._correct_address = wallet["public_key"]
-            self.crypto_type = "XLM"
-            
-            self.save()
-            
-            return {
-                "seed_type": SeedType.STELLAR_SEED.value,
-                "first_address": wallet["public_key"],
-                "first_private_key": wallet["secret_key"],
-                "first_seed_stellar": stellar_seed,
-            }
-        except Exception as e:
-            raise ValueError(f"Invalid Stellar seed: {e}")
-    
-    def _import_numbers(self, numbers: Union[str, List[str]]) -> Dict[str, Any]:
-        """Import from Xaman secret numbers"""
-        if isinstance(numbers, str):
-            numbers = self._clean_numbers_input(numbers)
-        
-        if len(numbers) != 8:
-            raise ValueError(f"❌ Need 8 numbers, got {len(numbers)}")
-        
-        for num in numbers:
-            if not re.match(r'^[0-9]{6}$', str(num).strip()):
-                raise ValueError(f"❌ '{num}' invalid (need 6 digits)")
-        
-        try:
-            # USA SEMPRE IL BRIDGE NODE.JS PER XAMAN
-            # MAI il fallback Python per i numeri!
-            xrp_seed = self.bridge.numbers_to_seed(numbers)
-            address = self.bridge.numbers_to_address(numbers)
-            wallet = XRPWallet.from_seed(xrp_seed)
-            
-            self.seed_type = SeedType.NUMBERS.value
-            self.seed_numbers = numbers
-            self.seed_phrase = None
-            self.passphrase = ""
-            self.base_private = bytes.fromhex(wallet.private_key)
-            self.base_seed_xrp = xrp_seed
-            self._correct_address = address
-            
-            self.save()
-            
-            if CORE_AVAILABLE:
-                self._sync_core_identity()
-            
-            return {
-                "seed_type": SeedType.NUMBERS.value,
-                "secret_numbers": numbers,
-                "secret_numbers_formatted": " ".join(numbers),
-                "first_address": address,
-                "first_private_key": wallet.private_key,
-                "first_public_key": wallet.public_key,
-                "first_seed_xrp": xrp_seed,
-            }
-        except Exception as e:
-            raise ValueError(f"Invalid numbers: {e}")
-    
     def validate_seed(self, seed_input: Union[str, List[str]]) -> Dict[str, Any]:
         """Validate seed input and return info"""
         input_type = self.detect_input_type(seed_input)
@@ -1612,7 +1894,7 @@ class HybridXRPManager:
         
         # Se abbiamo seed phrase BIP39 - usa SECP256k1 (Coinomi standard)
         if self.seed_phrase and self.seed_type == SeedType.BIP39.value:
-            private_key_hex, public_key_hex, _ = self._derive_secp256k1_from_mnemonic_coinomi(
+            private_key_hex, public_key_hex, _ = self._xrp_from_mnemonic(
                 self.seed_phrase, self.passphrase
             )
             return XRPWallet(
@@ -1663,58 +1945,6 @@ class HybridXRPManager:
         else:
             raise ValueError("❌ No key available to create wallet")
     
-    def _get_xrp_wallet(self, keyword: str = "default", index: int = 0) -> XRPWallet:
-        """
-        Get XRP wallet (legacy SECP256k1 for derived keys)
-        ✅ USA LA COMPRESSIONE STANDARD DELLA LIBRERIA
-        """
-        if self.seed_type in [SeedType.NUMBERS.value, SeedType.XRP_SEED.value]:
-            if self.base_seed_xrp is not None:
-                return XRPWallet.from_seed(self.base_seed_xrp)
-        
-        if self.base_private is None:
-            raise ValueError("❌ No wallet loaded!")
-        
-        if keyword == "default" and index == 0:
-            private_key_hex = self.base_private.hex()
-        else:
-            private_key_bytes = self._derive_private_key(keyword, index)
-            private_key_hex = private_key_bytes.hex()
-        
-        # ✅ USA LA COMPRESSIONE STANDARD DELLA LIBRERIA
-        public_key, _ = self._private_key_to_keypair_standard(private_key_hex)
-        return XRPWallet(
-            public_key=public_key,
-            private_key=private_key_hex,
-            algorithm=CryptoAlgorithm.SECP256K1
-        )
-    
-    def _get_stellar_wallet(self, keyword: str = "default", index: int = 0) -> Dict[str, str]:
-        """Get Stellar wallet"""
-        if self.base_seed_stellar:
-            self._init_stellar()
-            return self.stellar_manager.from_seed(self.base_seed_stellar)
-        
-        if self.seed_phrase and self.crypto_type == "XLM":
-            from stellar_sdk import Keypair
-            if keyword == "default" and index == 0:
-                keypair = Keypair.from_mnemonic_phrase(self.seed_phrase)
-            else:
-                passphrase = f"{keyword}:{index}"
-                keypair = Keypair.from_mnemonic_phrase(self.seed_phrase, passphrase)
-            
-            self.base_seed_stellar = keypair.secret
-            self._correct_address = keypair.public_key
-            self.save()
-            
-            return {
-                "public_key": keypair.public_key,
-                "secret_key": keypair.secret,
-                "address": keypair.public_key
-            }
-        
-        raise ValueError("❌ No Stellar wallet loaded!")
-    
     def get_address(self, keyword: str = "default", index: int = 0) -> str:
         """Get wallet address"""
         if self._correct_address and keyword == "default" and index == 0:
@@ -1747,7 +1977,7 @@ class HybridXRPManager:
         address = wallet.classic_address
         if self.base_private:
             try:
-                _, address = self._private_key_to_keypair_standard(self.base_private.hex())
+                _, address = self._xrp_from_private(self.base_private.hex())
             except:
                 pass
         
@@ -1858,22 +2088,11 @@ class HybridXRPManager:
     
     def send_payment(self, to_address: str, amount: float, 
                     memo_text: str = "", memo_id: int = None) -> Dict:
-        """Send payment"""
+        """Send payment (dispatcher XRP/XLM)."""
         if self.crypto_type == "XLM":
-            self._init_stellar()
-            from_secret = self.base_seed_stellar
-            if not from_secret:
-                raise ValueError("❌ No Stellar seed available")
-            return self.stellar_manager.send_payment(
-                from_secret, to_address, amount, memo_text, memo_id
-            )
-        
+            return self._send_xlm_payment(to_address, amount, memo_text, memo_id)
         raise NotImplementedError("Use CLI send method for XRP")
-    
-    # ============================================================
-    # TRUSTLINE - METHODS FOR XRP AND XLM
-    # ============================================================
-    
+
     def get_trustlines(self, force_refresh: bool = False) -> List[Dict]:
         """Get trustlines for current wallet"""
         if self.crypto_type == "XRP":
@@ -1881,46 +2100,6 @@ class HybridXRPManager:
         elif self.crypto_type == "XLM":
             return self._get_xlm_trustlines(force_refresh)
         return []
-    
-    def _get_xrp_trustlines(self, force_refresh: bool = False) -> List[Dict]:
-        """Get XRP trustlines"""
-        from xrpl.models.requests import AccountLines
-        
-        client = self._get_xrpl_client()
-        address = self.get_address()
-        request = AccountLines(account=address, limit=200)
-        response = client.request(request)
-        
-        token_names = self._load_token_names()
-        trustlines = []
-        
-        for line in response.result.get("lines", []):
-            currency_hex = line.get("currency", "")
-            currency = token_names.get(currency_hex, currency_hex)
-            
-            if currency == currency_hex:
-                currency = self._decode_currency_hex(currency_hex)
-            
-            issuer = line.get("account", "")
-            balance = float(line.get("balance", 0))
-            limit = float(line.get("limit", 0))
-            is_active = (line.get("authorized", False) and line.get("peer_authorized", False)) or (balance > 0)
-            
-            trustlines.append({
-                "currency": currency,
-                "currency_hex": currency_hex,
-                "issuer": issuer,
-                "balance": balance,
-                "limit": limit,
-                "limit_peer": float(line.get("limit_peer", 0)),
-                "authorized": line.get("authorized", False),
-                "peer_authorized": line.get("peer_authorized", False),
-                "is_active": is_active,
-                "network": "XRPL",
-                "address": address,
-            })
-        
-        return trustlines
     
     def _load_token_names(self) -> Dict[str, str]:
         """Load token names from file"""
@@ -1942,31 +2121,6 @@ class HybridXRPManager:
         with open(token_file, 'w') as f:
             json.dump(tokens, f, indent=2)
     
-    def _get_xlm_trustlines(self, force_refresh: bool = False) -> List[Dict]:
-        """Get Stellar trustlines"""
-        self._init_stellar()
-        if not self.stellar_manager:
-            return []
-        
-        address = self.get_address()
-        account = self.stellar_manager.server.accounts().account_id(address).call()
-        
-        trustlines = []
-        for balance in account.get('balances', []):
-            if balance['asset_type'] != 'native':
-                trustlines.append({
-                    "asset_code": balance.get('asset_code', ''),
-                    "asset_issuer": balance.get('asset_issuer', ''),
-                    "balance": float(balance.get('balance', 0)),
-                    "limit": float(balance.get('limit', 0)),
-                    "authorized": True,
-                    "is_active": True,
-                    "network": "Stellar",
-                    "address": address,
-                })
-        
-        return trustlines
-    
     def set_trustline(self, asset_code: str, issuer: str, limit: float = None) -> Dict:
         """Set trustline"""
         if self.crypto_type == "XRP":
@@ -1974,101 +2128,6 @@ class HybridXRPManager:
         elif self.crypto_type == "XLM":
             return self._set_xlm_trustline(asset_code, issuer, limit)
         return {"success": False, "error": "Crypto not supported"}
-    
-    def _set_xrp_trustline(self, asset_code: str, issuer: str, limit: float = None) -> Dict:
-        """Set XRP trustline"""
-        from xrpl.models.transactions import TrustSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
-        
-        try:
-            client = self._get_xrpl_client()
-            wallet = self.get_wallet("default", 0)
-            
-            if len(asset_code) == 3:
-                currency = asset_code
-            else:
-                currency_hex = asset_code.encode('utf-8').hex().upper()
-                currency = currency_hex.ljust(40, '0')
-            
-            if limit == 0:
-                limit_value = "0"
-                flags = 0x00020000
-                print(f"🗑️ Removing trustline for {asset_code} (flags=0x00020000)")
-            else:
-                limit_value = str(limit) if limit else "1000000000"
-                flags = 0x00020000
-                print(f"📤 Creating trustline for {asset_code}")
-            
-            trust_set = TrustSet(
-                account=wallet.classic_address,
-                limit_amount={
-                    "currency": currency,
-                    "issuer": issuer,
-                    "value": limit_value
-                },
-                flags=flags
-            )
-            
-            tx = autofill(trust_set, client)
-            signed_tx = sign(tx, wallet)
-            response = submit_and_wait(signed_tx, client)
-            tx_hash = response.result.get("hash", "unknown")
-            
-            return {
-                "success": True,
-                "hash": tx_hash,
-                "asset": asset_code,
-                "issuer": issuer,
-                "limit": limit_value,
-                "network": "XRPL",
-                "action": "removed" if limit == 0 else "created"
-            }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
-    
-    def _set_xlm_trustline(self, asset_code: str, issuer: str, limit: float = None) -> Dict:
-        """Set Stellar trustline"""
-        self._init_stellar()
-        if not self.stellar_manager:
-            return {"success": False, "error": "Stellar manager not initialized"}
-        
-        try:
-            from stellar_sdk import Keypair, TransactionBuilder, Network, Asset
-            from stellar_sdk.exceptions import BadRequestError
-            
-            keypair = Keypair.from_secret(self.base_seed_stellar)
-            source_account = self.stellar_manager.server.load_account(keypair.public_key)
-            asset = Asset(asset_code, issuer)
-            limit_value = str(limit) if limit else "922337203685.4775807"
-            
-            builder = TransactionBuilder(
-                source_account=source_account,
-                network_passphrase=self.stellar_manager.network_passphrase,
-                base_fee=100
-            )
-            builder.set_timeout(300)
-            builder.append_change_trust_op(
-                asset=asset,
-                limit=limit_value
-            )
-            
-            transaction = builder.build()
-            transaction.sign(keypair)
-            response = self.stellar_manager.server.submit_transaction(transaction)
-            tx_hash = response.get("hash", "unknown")
-            
-            return {
-                "success": True,
-                "hash": tx_hash,
-                "asset": asset_code,
-                "issuer": issuer,
-                "limit": limit_value,
-                "network": "Stellar",
-            }
-        except BadRequestError as e:
-            return {"success": False, "error": str(e)}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
     
     def remove_trustline(self, asset_code: str, issuer: str) -> Dict:
         """Remove trustline"""
@@ -2109,7 +2168,7 @@ class HybridXRPManager:
             return {"success": False, "error": "Operazione disponibile solo per XRP"}
         
         from xrpl.models.transactions import TrustSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
+        from crypto_signing import autofill, sign, submit_and_wait
         
         try:
             client = self._get_xrpl_client()
@@ -2153,7 +2212,7 @@ class HybridXRPManager:
             return {"success": False, "error": "Operazione disponibile solo per XRP"}
         
         from xrpl.models.transactions import TrustSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
+        from crypto_signing import autofill, sign, submit_and_wait
         
         try:
             client = self._get_xrpl_client()
@@ -2197,7 +2256,7 @@ class HybridXRPManager:
             return {"success": False, "error": "Operazione disponibile solo per XRP"}
         
         from xrpl.models.transactions import TrustSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
+        from crypto_signing import autofill, sign, submit_and_wait
         
         try:
             client = self._get_xrpl_client()
@@ -2241,7 +2300,7 @@ class HybridXRPManager:
             return {"success": False, "error": "Operazione disponibile solo per XRP"}
         
         from xrpl.models.transactions import TrustSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
+        from crypto_signing import autofill, sign, submit_and_wait
         
         try:
             client = self._get_xrpl_client()
@@ -2317,7 +2376,7 @@ class HybridXRPManager:
             return {"success": False, "error": "Operazione disponibile solo per XRP"}
         
         from xrpl.models.transactions import TrustSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
+        from crypto_signing import autofill, sign, submit_and_wait
         
         try:
             client = self._get_xrpl_client()
@@ -2361,7 +2420,7 @@ class HybridXRPManager:
             return {"success": False, "error": "Operazione disponibile solo per XRP"}
         
         from xrpl.models.transactions import TrustSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
+        from crypto_signing import autofill, sign, submit_and_wait
         
         try:
             client = self._get_xrpl_client()
@@ -2405,7 +2464,7 @@ class HybridXRPManager:
             return {"success": False, "error": "Operazione disponibile solo per XRP"}
         
         from xrpl.models.transactions import TrustSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
+        from crypto_signing import autofill, sign, submit_and_wait
         
         try:
             client = self._get_xrpl_client()
@@ -2464,7 +2523,7 @@ class HybridXRPManager:
             builder = TransactionBuilder(
                 source_account=source_account,
                 network_passphrase=self.stellar_manager.network_passphrase,
-                base_fee=100
+                base_fee=STELLAR_BASE_FEE
             )
             builder.set_timeout(300)
             builder.append_set_trust_line_flags_op(
@@ -2474,7 +2533,8 @@ class HybridXRPManager:
             )
             
             transaction = builder.build()
-            transaction.sign(keypair)
+            from crypto_signing import sign_xlm_transaction
+            sign_xlm_transaction(transaction, keypair)
             response = self.stellar_manager.server.submit_transaction(transaction)
             tx_hash = response.get("hash", "unknown")
             
@@ -2508,7 +2568,7 @@ class HybridXRPManager:
             builder = TransactionBuilder(
                 source_account=source_account,
                 network_passphrase=self.stellar_manager.network_passphrase,
-                base_fee=100
+                base_fee=STELLAR_BASE_FEE
             )
             builder.set_timeout(300)
             builder.append_set_trust_line_flags_op(
@@ -2518,7 +2578,8 @@ class HybridXRPManager:
             )
             
             transaction = builder.build()
-            transaction.sign(keypair)
+            from crypto_signing import sign_xlm_transaction
+            sign_xlm_transaction(transaction, keypair)
             response = self.stellar_manager.server.submit_transaction(transaction)
             tx_hash = response.get("hash", "unknown")
             
@@ -2539,7 +2600,7 @@ class HybridXRPManager:
             return {"success": False, "error": "Operazione disponibile solo per XRP"}
         
         from xrpl.models.transactions import AccountSet
-        from xrpl.transaction import autofill, sign, submit_and_wait
+        from crypto_signing import autofill, sign, submit_and_wait
         
         flag_map = {
             "RequireAuth": 0x00010000,
@@ -2613,7 +2674,7 @@ class HybridXRPManager:
             builder = TransactionBuilder(
                 source_account=source_account,
                 network_passphrase=self.stellar_manager.network_passphrase,
-                base_fee=100
+                base_fee=STELLAR_BASE_FEE
             )
             builder.set_timeout(300)
             builder.append_set_options_op(
@@ -2622,7 +2683,8 @@ class HybridXRPManager:
             )
             
             transaction = builder.build()
-            transaction.sign(keypair)
+            from crypto_signing import sign_xlm_transaction
+            sign_xlm_transaction(transaction, keypair)
             response = self.stellar_manager.server.submit_transaction(transaction)
             tx_hash = response.get("hash", "unknown")
             
@@ -2638,36 +2700,12 @@ class HybridXRPManager:
     def send_with_trustline_check(self, to_address: str, amount: float, 
                                   asset_code: str = None, issuer: str = None,
                                   memo_text: str = "") -> Dict:
-        """Send with trustline check"""
+        """Send with trustline check (XRP) then dispatch payment."""
         if asset_code and issuer:
-            try:
-                from xrpl.models.requests import AccountLines
-                
-                client = self._get_xrpl_client()
-                request = AccountLines(account=to_address, limit=200)
-                response = client.request(request)
-                
-                has_trustline = False
-                for line in response.result.get("lines", []):
-                    if line.get("currency") == asset_code and line.get("account") == issuer:
-                        if line.get("authorized", False) and line.get("peer_authorized", False):
-                            has_trustline = True
-                            break
-                
-                if not has_trustline:
-                    print(f"⚠️  Recipient does not have trustline for {asset_code}")
-                    print("   Transaction may fail.")
-                    confirm = input("   Continue anyway? (y/n): ")
-                    if confirm.lower() != 'y':
-                        return {"success": False, "error": "Transaction cancelled"}
-            except Exception as e:
-                print(f"⚠️  Cannot verify trustline: {e}")
-        
-        if self.crypto_type == "XRP":
-            return self.send_payment(to_address, amount, memo_text)
-        else:
-            return self.send_payment(to_address, amount, memo_text)
-    
+            if not self._check_recipient_trustline_xrp(to_address, asset_code, issuer):
+                return {"success": False, "error": "Transaction cancelled"}
+        return self.send_payment(to_address, amount, memo_text)
+
     def _decode_currency_hex(self, currency_hex: str) -> str:
         """Decode currency hex to readable string"""
         if len(currency_hex) == 3:
@@ -2994,13 +3032,12 @@ class HybridXRPManager:
                 self.base_private = bytes.fromhex(base_private_hex)
             elif self.seed_type == SeedType.BIP39.value and self.seed_phrase:
                 if self.crypto_type == "XLM":
-                    from stellar_sdk import Keypair
-                    keypair = Keypair.from_mnemonic_phrase(self.seed_phrase)
-                    self.base_seed_stellar = keypair.secret
-                    self._correct_address = keypair.public_key
+                    secret, address = self._xlm_from_mnemonic(self.seed_phrase, "")
+                    self.base_seed_stellar = secret
+                    self._correct_address = address
                 else:
                     # Per Coinomi usa SECP256k1 con compressione STANDARD
-                    private_key_hex, public_key_hex, address = self._derive_secp256k1_from_mnemonic_coinomi(
+                    private_key_hex, public_key_hex, address = self._xrp_from_mnemonic(
                         self.seed_phrase, self.passphrase
                     )
                     self.base_private = bytes.fromhex(private_key_hex)

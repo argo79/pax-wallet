@@ -20,15 +20,284 @@ from kivy.uix.recycleview import RecycleView
 from kivy.uix.recycleboxlayout import RecycleBoxLayout
 from kivy.uix.behaviors import FocusBehavior
 from kivy.uix.recycleview.layout import LayoutSelectionBehavior
-from kivy.properties import StringProperty, ObjectProperty, ListProperty
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.widget import Widget
+from kivy.metrics import dp
+from kivy.properties import (StringProperty, ObjectProperty, ListProperty,
+                             BooleanProperty)
 from kivy.clock import Clock
+from kivy.core.window import Window
 
-from wallet_backend import WalletBackend, create_backend, format_time_ago
+from wallet_backend import (WalletBackend, create_backend,
+                           format_time_ago, VERSION)
 
 
 class SelectableRecycleBoxLayout(FocusBehavior, LayoutSelectionBehavior, RecycleBoxLayout):
-    """Aggiunge selezione al RecycleView"""
-    pass
+    """Layout selezionabile: replica le proprieta' della vecchia regola kv."""
+
+    default_size = (None, dp(44))
+    default_size_hint = (1, None)
+    size_hint_y = None
+    orientation = 'vertical'
+    spacing = dp(2)
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.bind(minimum_height=self.setter('height'))
+
+
+class SelectableLabel(Label):
+    """Viewclass delle liste selezionabili."""
+
+    is_selected = BooleanProperty(False)
+
+
+def make_scroll_list(size_hint_y):
+    """Crea una lista a righe: (ScrollView, BoxLayout) pronta da popolare."""
+    box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(2))
+    box.bind(minimum_height=box.setter('height'))
+    scroll = ScrollView(size_hint_y=size_hint_y)
+    scroll.add_widget(box)
+    return scroll, box
+
+
+def make_list_row(text, height=dp(52), on_press=None):
+    """Riga di lista: Label (sola lettura) oppure Button (toccabile)."""
+    cls = Button if on_press else Label
+    row = cls(text=text, size_hint_y=None, height=height,
+              halign='left', valign='middle')
+    row.bind(size=lambda inst, val: setattr(inst, 'text_size', (val[0] - dp(8), None)))
+    if on_press:
+        row.bind(on_release=on_press)
+    return row
+
+
+def make_selectable_list(size_hint_y, data=None):
+    """Crea una RecycleView con layout selezionabile.
+
+    In Python i figli vanno aggiunti esplicitamente (in kv lo faceva
+    ``RecycleBoxLayout:`` dentro la regola della RecycleView).
+    """
+    rv = RecycleView(
+        size_hint_y=size_hint_y,
+        viewclass=SelectableLabel,
+        data=data or [],
+    )
+    layout_manager = SelectableRecycleBoxLayout()
+    rv.add_widget(layout_manager)
+    rv.layout_manager = layout_manager
+
+    # L'originale si appoggiava a una regola kv che esponeva ``selected_index``:
+    # qui lo replichiamo agganciandolo alla selezione del layout.
+    rv.selected_index = None
+
+    def _on_selection(_inst, nodes):
+        try:
+            rv.selected_index = rv.data.index(nodes[0]) if nodes else None
+        except (ValueError, IndexError):
+            rv.selected_index = None
+
+    layout_manager.bind(selected_nodes=_on_selection)
+    return rv
+
+
+_GUI_TRANSLATIONS = None
+
+
+def _load_gui_translations():
+    """Carica ``translations/gui/*.json`` senza dipendere dal package ``ui``.
+
+    ``ui/__init__.py`` importa PySide6 (solo desktop): su Android va evitato.
+    """
+    global _GUI_TRANSLATIONS
+    if _GUI_TRANSLATIONS is not None:
+        return _GUI_TRANSLATIONS
+    import json
+
+    data = {}
+    try:
+        gui_dir = Path(__file__).resolve().parent / 'translations' / 'gui'
+        if gui_dir.is_dir():
+            for path in sorted(gui_dir.glob('*.json')):
+                try:
+                    data[path.stem] = json.loads(path.read_text(encoding='utf-8'))
+                except Exception as exc:
+                    print(f"[i18n] {path.name}: {exc}")
+    except Exception as exc:
+        print(f"[i18n] caricamento: {exc}")
+    _GUI_TRANSLATIONS = data
+    return data
+
+
+class I18N:
+    """Traduzioni EN/IT/ES/RU lette da translations/gui/*.json."""
+
+    language = 'en'
+
+    @classmethod
+    def set_language(cls, lang):
+        cls.language = lang or 'en'
+
+    @classmethod
+    def t(cls, key, default=None):
+        data = _load_gui_translations()
+        table = data.get(cls.language) or data.get('en') or {}
+        value = table.get(key)
+        if not value:
+            return default if default is not None else key
+        return value
+
+    @classmethod
+    def short(cls, key, default=None):
+        """Traduzione compatta (senza il prefisso decorativo)."""
+        text = cls.t(key, default)
+        if not text:
+            return text
+        return text.replace('\u25c8', '').strip()
+
+    @classmethod
+    def available(cls):
+        data = _load_gui_translations()
+        order = ['en', 'it', 'es', 'ru']
+        keys = [k for k in order if k in data]
+        keys += [k for k in data if k not in order]
+        return keys or ['en']
+
+
+def load_prefs():
+    """Preferenze UI (lingua, tema) in files/ui_prefs.json."""
+    try:
+        import json
+        from paths import data_file
+        path = data_file('ui_prefs.json', migrate=False)
+        if path.exists():
+            return json.loads(path.read_text(encoding='utf-8'))
+    except Exception as exc:
+        print(f"[ui] load_prefs: {exc}")
+    return {}
+
+
+def save_prefs(prefs):
+    """Salva le preferenze UI."""
+    try:
+        import json
+        from paths import data_file
+        path = data_file('ui_prefs.json', migrate=False)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(prefs, indent=2), encoding='utf-8')
+    except Exception as exc:
+        print(f"[ui] save_prefs: {exc}")
+
+
+def confirm_dialog(title, message, on_confirm, confirm_text="Conferma"):
+    """Popup di conferma: chiama ``on_confirm()`` solo se l'utente accetta."""
+    from kivy.uix.popup import Popup
+
+    content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+    content.add_widget(Label(text=message, font_size='12sp'))
+    btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
+    btn_yes = Button(text=confirm_text)
+    btn_no = Button(text=I18N.short('cancel', 'Annulla'))
+    btn_box.add_widget(btn_yes)
+    btn_box.add_widget(btn_no)
+    content.add_widget(btn_box)
+
+    popup = Popup(title=str(title), content=content, size_hint=(0.9, 0.38))
+    btn_no.bind(on_press=popup.dismiss)
+
+    def do_confirm(*_a):
+        popup.dismiss()
+        try:
+            on_confirm()
+        except Exception as exc:
+            print(f"[ui] conferma: {exc}")
+
+    btn_yes.bind(on_press=do_confirm)
+    popup.open()
+
+
+def open_qr_scanner(on_result, title="Scansiona QR"):
+    """Apre il popup con la fotocamera e chiama ``on_result(testo)`` al primo QR."""
+    # permesso CAMERA a runtime (Android 6+)
+    try:
+        from android.permissions import request_permissions, Permission
+        request_permissions([Permission.CAMERA])
+    except Exception as exc:
+        print(f"[qr] richiesta permesso camera non disponibile: {exc}")
+
+    try:
+        from kivy.uix.camera import Camera
+    except Exception as exc:
+        print(f"[qr] camera non disponibile: {exc}")
+        return
+    from kivy.uix.popup import Popup
+
+    content = BoxLayout(orientation='vertical', spacing=6)
+    cam = None
+    try:
+        cam = Camera(play=True, resolution=(640, 480))
+        content.add_widget(cam)
+    except Exception as exc:
+        content.add_widget(Label(text=f"Camera non disponibile: {exc}"))
+
+    status = Label(text="Inquadra il QR del destinatario",
+                   size_hint_y=None, height='36dp', font_size='12sp')
+    content.add_widget(status)
+    btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=4)
+    btn_close = Button(text="Chiudi")
+    btn_box.add_widget(btn_close)
+    content.add_widget(btn_box)
+
+    popup = Popup(title=title, content=content, size_hint=(0.95, 0.9))
+    btn_close.bind(on_press=popup.dismiss)
+
+    def _grab(_dt):
+        if cam is None or not popup.parent:
+            return True
+        try:
+            tex = getattr(cam, 'texture', None)
+            if tex is None:
+                return True
+            w, h = tex.size
+            if not w or not h:
+                return True
+            from PIL import Image as PILImage
+            img = PILImage.frombytes('RGBA', (w, h), bytes(tex.pixels))
+            img = img.convert('L')
+            from pyzbar.pyzbar import decode
+            results = decode(img)
+            if results:
+                code = results[0].data.decode('utf-8', 'ignore').strip()
+                if code:
+                    status.text = f"Letto: {code[:22]}..."
+                    popup.dismiss()
+                    try:
+                        on_result(code)
+                    except Exception as exc:
+                        print(f"[qr] errore callback: {exc}")
+                    return False
+        except ImportError as exc:
+            status.text = f"Libreria mancante: {exc}"
+            return False
+        except Exception as exc:
+            status.text = f"Errore: {str(exc)[:40]}"
+        return True
+
+    ev = Clock.schedule_interval(_grab, 0.6)
+
+    def _cleanup(*_a):
+        try:
+            ev.cancel()
+        except Exception:
+            pass
+        try:
+            if cam is not None:
+                cam.play = False
+        except Exception:
+            pass
+
+    popup.bind(on_dismiss=_cleanup)
+    popup.open()
 
 
 class HomeScreen(Screen):
@@ -37,55 +306,134 @@ class HomeScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.app = App.get_running_app()
-        self.balance = StringProperty("--.--")
-        self.address = StringProperty("")
+        self.balance = "--.--"
+        self.address = ""
         
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         
         # Header
         header = BoxLayout(size_hint_y=0.1)
-        header.add_widget(Label(text="💰 PAX WALLET", font_size='24sp', bold=True))
+        header.add_widget(Label(text="PAX WALLET", font_size='24sp', bold=True))
+        btn_refresh = Button(text="R", font_size='12sp', size_hint_x=0.12)
+        btn_refresh.bind(on_press=lambda *_: self.app.refresh_home())
+        header.add_widget(btn_refresh)
+        header.add_widget(Label(text=f"v{VERSION}", font_size='10sp',
+                                size_hint_x=0.22, color=(0.5, 0.5, 0.5, 1)))
         layout.add_widget(header)
         
         # Balance
         balance_card = BoxLayout(orientation='vertical', size_hint_y=0.3, padding=10, spacing=5)
         self.balance_label = Label(text=self.balance, font_size='32sp', bold=True)
-        self.address_label = Label(text=self.address, font_size='12sp', color=(0.5, 0.5, 0.5, 1))
+        self.address_label = Label(text=self.address, font_size='9sp',
+                                   size_hint_y=None, height='18dp',
+                                   color=(0.5, 0.5, 0.5, 1))
         balance_card.add_widget(self.balance_label)
         balance_card.add_widget(self.address_label)
+
+        actions_row = BoxLayout(size_hint_y=None, height='36dp', spacing=4)
+        self.copy_btn = Button(text="Copia indirizzo", font_size='12sp')
+        self.copy_btn.bind(on_press=self.copy_address)
+        self.qr_btn = Button(text="Ricevi (QR)", font_size='12sp')
+        self.qr_btn.bind(on_press=self.show_receive_qr)
+        actions_row.add_widget(self.copy_btn)
+        actions_row.add_widget(self.qr_btn)
+        balance_card.add_widget(actions_row)
         layout.add_widget(balance_card)
         
-        # Actions
-        actions = BoxLayout(orientation='vertical', size_hint_y=0.2, spacing=5)
-        btn_send = Button(text="📤 Send", size_hint_y=0.5)
+        # Actions (2x2)
+        actions = BoxLayout(orientation='vertical', size_hint_y=0.24, spacing=5)
+        row1 = BoxLayout(spacing=5)
+        row2 = BoxLayout(spacing=5)
+        btn_send = Button(text=I18N.short('send', 'Send'))
         btn_send.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'send'))
-        btn_history = Button(text="📜 History", size_hint_y=0.5)
+        btn_token = Button(text=I18N.short('send_token', 'Token'))
+        btn_token.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'send_token'))
+        btn_history = Button(text=I18N.short('history', 'History'))
         btn_history.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'history'))
-        actions.add_widget(btn_send)
-        actions.add_widget(btn_history)
+        btn_trustline = Button(text=I18N.short('trustline', 'Trustline'))
+        btn_trustline.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'trustline'))
+        row1.add_widget(btn_send)
+        row1.add_widget(btn_token)
+        row2.add_widget(btn_history)
+        row2.add_widget(btn_trustline)
+        actions.add_widget(row1)
+        actions.add_widget(row2)
         layout.add_widget(actions)
         
         # Navigation
         nav = BoxLayout(size_hint_y=0.08)
         nav_buttons = [
-            ("🏠", "home"),
-            ("👛", "wallet"),
-            ("📇", "address_book"),
-            ("📡", "reticulum"),
-            ("⚙️", "settings"),
+            (I18N.short('dashboard', 'Home'), "home"),
+            (I18N.short('wallet', 'Wallet'), "wallet"),
+            (I18N.short('address_book', 'Contacts'), "address_book"),
+            (I18N.short('reticulum', 'Reticulum'), "reticulum"),
+            (I18N.short('settings', 'Settings'), "settings"),
         ]
         for text, screen in nav_buttons:
-            btn = Button(text=text, font_size='18sp')
+            btn = Button(text=text, font_size='10sp')
             btn.bind(on_press=lambda x, s=screen: setattr(self.app, 'current_screen', s))
             nav.add_widget(btn)
         layout.add_widget(nav)
         self.add_widget(layout)
     
+    def copy_address(self, *args):
+        """Copia l'indirizzo del wallet attivo negli appunti."""
+        if not self.address:
+            return
+        try:
+            from kivy.core.clipboard import Clipboard
+            Clipboard.copy(self.address)
+            self.copy_btn.text = "Copiato!"
+        except Exception as exc:
+            print(f"[ui] copia non disponibile: {exc}")
+            self.copy_btn.text = "Copia non disponibile"
+        Clock.schedule_once(
+            lambda _dt: setattr(self.copy_btn, 'text', 'Copia indirizzo'), 2)
+
+    def show_receive_qr(self, *args):
+        """Mostra il QR del mio indirizzo (per ricevere pagamenti)."""
+        if not self.address:
+            return
+        from kivy.uix.popup import Popup
+        from kivy.uix.image import Image as KvImage
+
+        qr_path = None
+        try:
+            import qrcode
+            from paths import data_file
+            qr_path = str(data_file(f"qr_{self.address[-8:]}.png", migrate=False))
+            qrcode.make(self.address).save(qr_path)
+        except Exception as exc:
+            print(f"[qr] generazione non disponibile: {exc}")
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        if qr_path:
+            content.add_widget(KvImage(source=qr_path, allow_stretch=True,
+                                       keep_ratio=True, size_hint_y=None,
+                                       height='380dp'))
+        else:
+            content.add_widget(Label(text="QR non disponibile su questo device"))
+        content.add_widget(Label(text=self.address, font_size='10sp',
+                                 size_hint_y=None, height='36dp'))
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=4)
+        btn_copy = Button(text="Copia")
+        btn_copy.bind(on_press=lambda *_: self.copy_address())
+        btn_close = Button(text="Chiudi")
+        btn_box.add_widget(btn_copy)
+        btn_box.add_widget(btn_close)
+        content.add_widget(btn_box)
+
+        popup = Popup(title="Ricevi: scansiona questo QR", content=content,
+                      size_hint=(0.9, 0.9))
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
+
     def update_balance(self, balance, crypto):
         self.balance = f"{balance:.6f} {crypto}"
         self.balance_label.text = self.balance
     
     def update_address(self, address):
+        print(f"ADDRESS: {address}")
         self.address = address
         self.address_label.text = address
 
@@ -100,75 +448,112 @@ class WalletScreen(Screen):
         
         # Header
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="👛 Wallet", font_size='20sp', bold=True))
-        back_btn = Button(text="⬅️", size_hint_x=0.15)
+        header.add_widget(Label(text="Wallet", font_size='20sp', bold=True))
+        back_btn = Button(text="Back", size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
         
         # Lista wallet
-        self.wallet_list = RecycleView(
-            size_hint_y=0.7,
-            viewclass='SelectableLabel',
-            selected_index=None,
-            data=[],
-            RecycleBoxLayout=SelectableRecycleBoxLayout,
-        )
-        layout.add_widget(self.wallet_list)
+        self._selected_wallet = None
+        self.wallet_rows = BoxLayout(orientation='vertical', size_hint_y=None,
+                                     spacing=dp(4))
+        self.wallet_rows.bind(minimum_height=self.wallet_rows.setter('height'))
+        scroll = ScrollView(size_hint_y=0.6)
+        scroll.add_widget(self.wallet_rows)
+        layout.add_widget(scroll)
+
+        self.wallet_status = Label(text="", size_hint_y=None, height='20dp',
+                                   color=(0.8, 0.8, 0.8, 1))
+        layout.add_widget(self.wallet_status)
         
-        # Actions
-        actions = BoxLayout(orientation='vertical', size_hint_y=0.2, spacing=5)
-        btn_create = Button(text="➕ Create Wallet")
+        # Actions (2x2)
+        actions = BoxLayout(orientation='vertical', size_hint_y=0.32, spacing=5)
+        row1 = BoxLayout(spacing=5)
+        row2 = BoxLayout(spacing=5)
+        row3 = BoxLayout(spacing=5)
+        btn_create = Button(text="Create Wallet")
         btn_create.bind(on_press=self.create_wallet)
-        btn_switch = Button(text="🔄 Switch Wallet")
-        btn_switch.bind(on_press=self.switch_wallet)
-        actions.add_widget(btn_create)
-        actions.add_widget(btn_switch)
+        btn_import = Button(text="Import Wallet")
+        btn_import.bind(on_press=self.import_wallet)
+        btn_info = Button(text="Wallet info")
+        btn_info.bind(on_press=self.wallet_info)
+        btn_remove = Button(text="Remove")
+        btn_remove.bind(on_press=self.remove_wallet_popup)
+        row1.add_widget(btn_create)
+        row1.add_widget(btn_import)
+        row2.add_widget(btn_info)
+        row2.add_widget(btn_remove)
+        btn_faucet = Button(text="Faucet")
+        btn_faucet.bind(on_press=self.fund_testnet)
+        btn_export = Button(text="Export seed")
+        btn_export.bind(on_press=self.export_seed)
+        row3.add_widget(btn_faucet)
+        row3.add_widget(btn_export)
+        actions.add_widget(row1)
+        actions.add_widget(row2)
+        actions.add_widget(row3)
         layout.add_widget(actions)
         
         self.add_widget(layout)
         self.refresh_wallets()
     
+    def on_pre_enter(self, *args):
+        self.refresh_wallets()
+
     def refresh_wallets(self):
         if not self.app.backend:
             return
+        self.wallet_rows.clear_widgets()
         wallets = self.app.backend.list_wallets()
-        data = []
+        if not wallets:
+            self.wallet_status.text = "Nessun wallet salvato"
+            return
         for w in wallets:
-            marker = "▶ " if w.get("is_active") else "  "
-            data.append({
-                "text": f"{marker}{w['name']} ({w['crypto']} - {w['network']})",
-                "selectable": True,
-            })
-        self.wallet_list.data = data
+            marker = "> " if w.get("is_active") else "  "
+            btn = Button(
+                text=f"{marker}{w['name']}   [{w['crypto']}/{w['network']}]\n{w.get('address_short', '')}",
+                size_hint_y=None, height=dp(56),
+                halign='left', valign='middle',
+            )
+            btn.bind(size=lambda inst, val: setattr(inst, 'text_size', (val[0] - dp(8), None)))
+            btn.bind(on_release=lambda _b, name=w['name']: self._activate_wallet(name))
+            self.wallet_rows.add_widget(btn)
+        self.wallet_status.text = f"{len(wallets)} wallet salvati"
     
     def create_wallet(self, instance):
         from kivy.uix.popup import Popup
         from kivy.uix.boxlayout import BoxLayout
         from kivy.uix.textinput import TextInput
         
-        content = BoxLayout(orientation='vertical', spacing=10, padding=10)
-        name_input = TextInput(hint_text="Wallet name", multiline=False)
-        crypto_input = TextInput(text="XRP", hint_text="XRP/XLM", multiline=False)
-        network_input = TextInput(text="testnet", hint_text="testnet/mainnet", multiline=False)
-        
-        content.add_widget(Label(text="Create Wallet"))
+        content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+        name_input = TextInput(hint_text="Wallet name", multiline=False,
+                               size_hint_y=None, height='44dp')
+        crypto_input = TextInput(text="XRP", hint_text="XRP/XLM", multiline=False,
+                                 size_hint_y=None, height='44dp')
+        network_input = TextInput(text="testnet", hint_text="testnet/mainnet",
+                                  multiline=False, size_hint_y=None, height='44dp')
+
+        content.add_widget(Label(text="Create Wallet", size_hint_y=None, height='24dp'))
         content.add_widget(name_input)
-        content.add_widget(Label(text="Crypto:"))
+        content.add_widget(Label(text="Crypto:", size_hint_y=None, height='24dp'))
         content.add_widget(crypto_input)
-        content.add_widget(Label(text="Network:"))
+        content.add_widget(Label(text="Network:", size_hint_y=None, height='24dp'))
         content.add_widget(network_input)
-        
-        btn_box = BoxLayout(size_hint_y=0.3, spacing=5)
+
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
         btn_create = Button(text="Create")
         btn_cancel = Button(text="Cancel")
         btn_box.add_widget(btn_create)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
         
-        popup = Popup(title="Create Wallet", content=content, size_hint=(0.8, 0.6))
+        popup = Popup(title="Create Wallet", content=content, size_hint=(0.95, 0.9))
         
         def do_create(instance):
+            if self.app.backend is None:
+                content.add_widget(Label(text="Unlock first", color=(1, 0, 0, 1)))
+                return
             name = name_input.text or "default"
             crypto = crypto_input.text.upper() or "XRP"
             network = network_input.text.lower() or "testnet"
@@ -178,24 +563,210 @@ class WalletScreen(Screen):
                 self.refresh_wallets()
                 self.app.home_screen.update_address(result.get('address', ''))
             else:
-                content.add_widget(Label(text=f"❌ {result.get('error', 'Error')}", color=(1, 0, 0, 1)))
+                content.add_widget(Label(text=f"{result.get('error', 'Error')}", color=(1, 0, 0, 1)))
         
         btn_create.bind(on_press=do_create)
         btn_cancel.bind(on_press=popup.dismiss)
         popup.open()
     
-    def switch_wallet(self, instance):
-        idx = self.wallet_list.selected_index
-        if idx is None:
-            return
-        wallets = self.app.backend.list_wallets()
-        if idx < len(wallets):
-            name = wallets[idx]['name']
-            result = self.app.backend.switch_wallet(name)
+    def _activate_wallet(self, name):
+        """Attiva il wallet toccato nella lista."""
+        result = self.app.backend.switch_wallet(name)
+        if result.get("success"):
+            self.refresh_wallets()
+            active = self.app.backend.get_active_wallet()
+            self.app.home_screen.update_address(active.get('address', ''))
+            self.wallet_status.text = f"Wallet attivo: {name}"
+        else:
+            self.wallet_status.text = result.get("message", "Switch non riuscito")
+
+    def import_wallet(self, instance):
+        """Importa un wallet da seed/mnemonic/secret numbers."""
+        from kivy.uix.popup import Popup
+        from kivy.uix.boxlayout import BoxLayout
+        from kivy.uix.textinput import TextInput
+
+        content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+        seed_input = TextInput(hint_text="Seed / mnemonic / secret numbers",
+                               multiline=True, size_hint_y=None, height='110dp')
+        name_input = TextInput(hint_text="Wallet name", multiline=False,
+                               size_hint_y=None, height='44dp')
+        crypto_input = TextInput(text="auto", hint_text="auto/XRP/XLM",
+                                 multiline=False, size_hint_y=None, height='44dp')
+        network_input = TextInput(text="testnet", hint_text="testnet/mainnet",
+                                  multiline=False, size_hint_y=None, height='44dp')
+
+        content.add_widget(Label(text="Import Wallet", size_hint_y=None, height='24dp'))
+        content.add_widget(seed_input)
+        content.add_widget(name_input)
+        content.add_widget(Label(text="Crypto:", size_hint_y=None, height='20dp'))
+        content.add_widget(crypto_input)
+        content.add_widget(Label(text="Network:", size_hint_y=None, height='20dp'))
+        content.add_widget(network_input)
+
+        msg = Label(text="", size_hint_y=None, height='20dp', font_size='11sp',
+                    color=(1, 0.4, 0.4, 1))
+        content.add_widget(msg)
+
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
+        btn_import = Button(text="Import")
+        btn_cancel = Button(text="Cancel")
+        btn_box.add_widget(btn_import)
+        btn_box.add_widget(btn_cancel)
+        content.add_widget(btn_box)
+        content.add_widget(Widget())
+
+        popup = Popup(title="Import Wallet", content=content, size_hint=(0.95, 0.92))
+
+        def do_import(instance):
+            seed = seed_input.text.strip()
+            if not seed:
+                msg.text = "Seed required"
+                return
+            if self.app.backend is None:
+                msg.text = "Unlock first"
+                return
+            name = name_input.text.strip() or "imported"
+            crypto = (crypto_input.text.strip() or "auto").upper()
+            network = (network_input.text.strip() or "testnet").lower()
+            result = self.app.backend.import_wallet(seed, name, crypto, network)
             if result.get("success"):
+                popup.dismiss()
                 self.refresh_wallets()
                 active = self.app.backend.get_active_wallet()
-                self.app.home_screen.update_address(active.get('address', ''))
+                self.app.home_screen.update_address(active.get("address", ""))
+                self.wallet_status.text = f"Importato: {name}"
+            else:
+                msg.text = str(result.get("error") or result.get("message") or "Errore")[:60]
+
+        btn_import.bind(on_press=do_import)
+        btn_cancel.bind(on_press=popup.dismiss)
+        popup.open()
+
+    def wallet_info(self, instance):
+        """Mostra le informazioni del wallet attivo."""
+        from kivy.uix.popup import Popup
+        from kivy.uix.boxlayout import BoxLayout
+        from kivy.uix.textinput import TextInput
+
+        if self.app.backend is None:
+            return
+        result = self.app.backend.get_wallet_info()
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        if result.get("success"):
+            derived = result.get("derived_wallets") or []
+            text = (
+                f"Crypto: {result.get('crypto', '?')}\n"
+                f"Network: {result.get('network', '?')}\n"
+                f"Address: {result.get('address', '?')}\n"
+                f"Seed type: {result.get('seed_type', '?')}\n"
+                f"Balance: {result.get('balance', 0)}\n"
+                f"Derived wallets: {len(derived)}\n"
+                f"\nMnemonic:\n{result.get('mnemonic') or '-'}\n"
+                f"\nSecret numbers:\n{result.get('secret_numbers') or '-'}\n"
+                f"\nXRP seed: {result.get('xrp_seed') or '-'}\n"
+                f"XLM seed: {result.get('stellar_seed') or '-'}\n"
+                f"Private key: {result.get('private_key') or '-'}"
+            )
+        else:
+            text = str(result.get("message", "Wallet info non disponibile"))
+
+        info = TextInput(text=text, readonly=True, font_size='10sp')
+        content.add_widget(info)
+        content.add_widget(Label(text="Non condividere queste informazioni",
+                                 size_hint_y=None, height='20dp', font_size='10sp',
+                                 color=(1, 0.5, 0.4, 1)))
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        content.add_widget(btn_close)
+        popup = Popup(title="Wallet info", content=content, size_hint=(0.95, 0.92))
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
+
+    def remove_wallet_popup(self, instance):
+        """Rimuove un wallet (non quello attivo)."""
+        from kivy.uix.popup import Popup
+        from kivy.uix.boxlayout import BoxLayout
+
+        if self.app.backend is None:
+            return
+        wallets = self.app.backend.list_wallets() or []
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        scroll, rows = make_scroll_list(0.85)
+        content.add_widget(scroll)
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        content.add_widget(btn_close)
+
+        popup = Popup(title="Rimuovi wallet", content=content, size_hint=(0.9, 0.85))
+        btn_close.bind(on_press=popup.dismiss)
+
+        def do_remove(name):
+            def _confirm():
+                result = self.app.backend.remove_wallet(name)
+                if result.get("success"):
+                    popup.dismiss()
+                    self.refresh_wallets()
+                    self.wallet_status.text = f"Rimosso: {name}"
+                else:
+                    self.wallet_status.text = str(
+                        result.get("message", "Rimozione non riuscita"))
+            confirm_dialog("Rimuovi wallet",
+                           f"Rimuovere il wallet '{name}'?",
+                           _confirm, "Rimuovi")
+
+        for w in wallets:
+            marker = " (attivo)" if w.get("is_active") else ""
+            rows.add_widget(make_list_row(
+                f"{w['name']}{marker}",
+                on_press=lambda _b, n=w["name"]: do_remove(n)))
+        if not wallets:
+            rows.add_widget(make_list_row("Nessun wallet"))
+        popup.open()
+
+    def fund_testnet(self, instance):
+        """Richiede fondi dal faucet testnet (XLM; XRP mostra istruzioni)."""
+        if self.app.backend is None:
+            return
+
+        def _run():
+            result = self.app.backend.fund_testnet()
+            if result.get("success"):
+                self.wallet_status.text = str(result.get("message", "Fondi accreditati"))[:60]
+                self.app.refresh_home()
+            else:
+                self.wallet_status.text = str(result.get("message", "Errore"))[:60]
+
+        confirm_dialog("Faucet testnet", "Richiedere fondi dal faucet testnet?",
+                       _run, "Richiedi")
+
+    def export_seed(self, instance):
+        """Mostra l'export del wallet (incluse le chiavi private)."""
+        import json
+        from kivy.uix.popup import Popup
+
+        if self.app.backend is None:
+            return
+        result = self.app.backend.export_wallet(include_private=True)
+        if result.get("success"):
+            text = json.dumps(result.get("data", {}), indent=2, default=str)
+        else:
+            text = str(result.get("message", "Export non disponibile"))
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        content.add_widget(Label(
+            text="ATTENZIONE: contiene la chiave privata. Non condividerla.",
+            size_hint_y=None, height='24dp', font_size='10sp',
+            color=(1, 0.4, 0.4, 1)))
+        content.add_widget(TextInput(text=text, readonly=True, font_size='10sp'))
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        content.add_widget(btn_close)
+        popup = Popup(title="Export wallet", content=content, size_hint=(0.95, 0.92))
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
+
+    def switch_wallet(self, instance):
+        """Pulsante 'Switch Wallet': ricarica la lista (il tap sulla riga attiva)."""
+        self.refresh_wallets()
+        self.wallet_status.text = "Tocca un wallet per attivarlo"
 
 
 class SendScreen(Screen):
@@ -207,58 +778,133 @@ class SendScreen(Screen):
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="📤 Send", font_size='20sp', bold=True))
-        back_btn = Button(text="⬅️", size_hint_x=0.15)
+        header.add_widget(Label(text="Send", font_size='20sp', bold=True))
+        back_btn = Button(text="Back", size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
         
         form = BoxLayout(orientation='vertical', spacing=10)
-        self.address_input = TextInput(hint_text="Address", multiline=False)
-        self.amount_input = TextInput(hint_text="Amount", multiline=False, input_filter='float')
-        self.memo_input = TextInput(hint_text="Memo (optional)", multiline=False)
+        self.address_input = TextInput(hint_text="Address", multiline=False,
+                                       size_hint_y=None, height='44dp')
+        self.amount_input = TextInput(hint_text="Amount", multiline=False,
+                                      input_filter='float',
+                                      size_hint_y=None, height='44dp')
+        self.memo_input = TextInput(hint_text="Memo (optional)", multiline=False,
+                                    size_hint_y=None, height='44dp')
         form.add_widget(self.address_input)
+        scan_row = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
+        self.scan_btn = Button(text="Scansiona QR", font_size='12sp')
+        self.scan_btn.bind(on_press=self.scan_qr)
+        scan_row.add_widget(self.scan_btn)
+        form.add_widget(scan_row)
         form.add_widget(self.amount_input)
         form.add_widget(self.memo_input)
-        
-        self.send_btn = Button(text="📤 Send Payment", size_hint_y=0.15)
+
+        self.dest_tag_input = TextInput(hint_text="Destination tag (optional)",
+                                        input_filter='int', multiline=False,
+                                        size_hint_y=None, height='44dp')
+        form.add_widget(self.dest_tag_input)
+
+        self.net_mode = 'reticulum'
+        mode_row = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
+        self.mode_internet_btn = Button(text="Internet", font_size='12sp')
+        self.mode_reticulum_btn = Button(text="Reticulum", font_size='12sp')
+        self.mode_internet_btn.bind(on_press=lambda *_: self.set_mode('internet'))
+        self.mode_reticulum_btn.bind(on_press=lambda *_: self.set_mode('reticulum'))
+        mode_row.add_widget(self.mode_internet_btn)
+        mode_row.add_widget(self.mode_reticulum_btn)
+        form.add_widget(mode_row)
+
+        # esito SEMPRE visibile (sopra il pulsante)
+        self.status_label = Label(text="", size_hint_y=None, height='44dp',
+                                  font_size='13sp')
+        form.add_widget(self.status_label)
+
+        self.send_btn = Button(text="Send Payment", size_hint_y=None, height='48dp')
         self.send_btn.bind(on_press=self.send_payment)
         form.add_widget(self.send_btn)
-        
-        self.status_label = Label(text="", size_hint_y=0.1)
-        form.add_widget(self.status_label)
+
+        # spaziatore: in Kivy i figli a altezza fissa vengono impacchettati in
+        # basso, quindi senza questo i campi finirebbero sotto la tastiera
+        form.add_widget(Widget())
         layout.add_widget(form)
         self.add_widget(layout)
+        self.set_mode('reticulum')
     
+    def set_mode(self, mode):
+        """Imposta la modalita' di invio (Internet o Reticulum)."""
+        self.net_mode = mode
+        on = (0.15, 0.55, 0.15, 1)
+        off = (0.25, 0.25, 0.25, 1)
+        try:
+            self.mode_internet_btn.background_color = on if mode == 'internet' else off
+            self.mode_reticulum_btn.background_color = on if mode == 'reticulum' else off
+        except Exception as exc:
+            print(f"[ui] set_mode: {exc}")
+
+    def scan_qr(self, *args):
+        """Scansiona il QR del destinatario con la fotocamera."""
+        open_qr_scanner(lambda code: setattr(self.address_input, 'text', code))
+
     def send_payment(self, instance):
+        """Valida i campi e chiede conferma prima di inviare."""
         address = self.address_input.text.strip()
         if not address:
-            self.status_label.text = "❌ Address required"
+            self.status_label.text = "Address required"
             return
         try:
             amount = float(self.amount_input.text.strip())
-        except:
-            self.status_label.text = "❌ Invalid amount"
+        except ValueError:
+            self.status_label.text = "Invalid amount"
             return
         memo = self.memo_input.text.strip()
-        
+
+        destination_tag = None
+        tag_text = self.dest_tag_input.text.strip()
+        if tag_text:
+            try:
+                destination_tag = int(tag_text)
+            except ValueError:
+                self.status_label.text = "Invalid destination tag"
+                return
+
+        if self.app.backend is None:
+            self.status_label.text = "Unlock first"
+            return
+
+        mode = "Internet" if self.net_mode == 'internet' else "Reticulum"
+        message = (f"Invio {amount} a:\n{address}\n"
+                   f"Destination tag: {destination_tag if destination_tag is not None else '-'}\n"
+                   f"Memo: {memo or '-'}\nVia: {mode}")
+        confirm_dialog("Conferma invio", message,
+                       lambda: self._execute_send(address, amount, memo, destination_tag),
+                       "Invia")
+
+    def _execute_send(self, address, amount, memo, destination_tag):
+        """Esegue il pagamento (chiamato dopo la conferma)."""
         self.send_btn.disabled = True
-        self.status_label.text = "⏳ Sending..."
-        
+        self.status_label.text = "Sending..."
         try:
-            result = self.app.backend.send_payment(address, amount, memo, encrypt_memo=False)
+            self.app.backend.use_internet = (self.net_mode == 'internet')
+            result = self.app.backend.send_payment(
+                address, amount, memo,
+                encrypt_memo=False,
+                destination_tag=destination_tag,
+            )
             if result.get("success"):
-                self.status_label.text = f"✅ Sent! Hash: {result.get('tx_hash', 'N/A')[:16]}..."
+                self.status_label.text = (
+                    f"Sent! Hash: {result.get('tx_hash', 'N/A')[:16]}...")
                 self.address_input.text = ""
                 self.amount_input.text = ""
                 self.memo_input.text = ""
+                self.dest_tag_input.text = ""
             else:
-                self.status_label.text = f"❌ {result.get('message', 'Error')}"
-        except Exception as e:
-            self.status_label.text = f"❌ {str(e)[:50]}"
+                self.status_label.text = f"{result.get('message', 'Error')}"
+        except Exception as exc:
+            self.status_label.text = f"{str(exc)[:50]}"
         finally:
             self.send_btn.disabled = False
-
 
 class HistoryScreen(Screen):
     """Storico transazioni"""
@@ -269,357 +915,1280 @@ class HistoryScreen(Screen):
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="📜 History", font_size='20sp', bold=True))
-        back_btn = Button(text="⬅️", size_hint_x=0.15)
+        header.add_widget(Label(text="History", font_size='20sp', bold=True))
+        back_btn = Button(text="Back", size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
         
-        self.history_list = RecycleView(
-            size_hint_y=0.8,
-            viewclass='SelectableLabel',
-            selected_index=None,
-            data=[],
-            RecycleBoxLayout=SelectableRecycleBoxLayout,
-        )
-        layout.add_widget(self.history_list)
+        self.history_scroll, self.history_rows = make_scroll_list(0.8)
+        layout.add_widget(self.history_scroll)
         
-        refresh_btn = Button(text="🔄 Refresh", size_hint_y=0.08)
+        refresh_btn = Button(text="Refresh", size_hint_y=0.08)
         refresh_btn.bind(on_press=self.refresh_history)
         layout.add_widget(refresh_btn)
         
         self.add_widget(layout)
         self.refresh_history()
     
+    def on_pre_enter(self, *args):
+        self.refresh_history()
+
     def refresh_history(self, instance=None):
         if not self.app.backend:
             return
-        result = self.app.backend.get_history(10)
+        result = self.app.backend.get_history(20)
+        self.history_rows.clear_widgets()
         if not result.get("success"):
+            self.history_rows.add_widget(
+                make_list_row(f"Errore: {result.get('message', 'sconosciuto')}"))
             return
-        transactions = result.get("transactions", [])
+        transactions = result.get("transactions", []) or []
         crypto = result.get("crypto", "XRP")
-        data = []
+        my_address = result.get("address", "")
+        if not transactions:
+            self.history_rows.add_widget(make_list_row("Nessuna transazione"))
+            return
         for tx in transactions:
-            if crypto == "XLM":
-                created_at = tx.get('created_at', '')
-                date_str = created_at.replace('T', ' ').replace('Z', '')[:16] if created_at else 'N/A'
-                ops = tx.get('_embedded', {}).get('records', [])
-                if ops:
-                    op = ops[0]
-                    amount = float(op.get('amount', 0)) if op.get('amount') else 0
-                    asset = "XLM" if op.get('asset_type') == 'native' else op.get('asset_code', '?')
-                    from_acct = op.get('from', '')
-                    to_acct = op.get('to', '')
-                    direction = "📥" if to_acct == result.get('address') else "📤"
-                    data.append({
-                        "text": f"{direction} {date_str} {amount:.7f} {asset}",
-                        "selectable": False,
-                    })
+            line, detail = self._describe(tx, crypto, my_address)
+            self.history_rows.add_widget(make_list_row(
+                line, height=dp(44),
+                on_press=lambda _b, d=detail: self._open_detail(d)))
+
+    def _open_detail(self, text):
+        """Popup con il dettaglio completo della transazione."""
+        from kivy.uix.popup import Popup
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        content.add_widget(TextInput(text=text, readonly=True, font_size='11sp'))
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        content.add_widget(btn_close)
+        popup = Popup(title="Dettaglio transazione", content=content,
+                      size_hint=(0.95, 0.85))
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
+
+    def _describe(self, tx, crypto, my_address):
+        """Restituisce (riga_sintetica, dettaglio_multilinea) per una transazione."""
+        if crypto == "XLM":
+            created_at = tx.get('created_at', '') or ''
+            date_str = (created_at.replace('T', ' ').replace('Z', '')[:16]
+                        if created_at else 'N/A')
+            ops = (tx.get('_embedded') or {}).get('records', []) or []
+            amount = 0.0
+            asset = "XLM"
+            from_acct = to_acct = ""
+            op_type = "N/A"
+            if ops:
+                op = ops[0]
+                op_type = op.get('type', 'N/A')
+                try:
+                    amount = float(op.get('amount', 0) or 0)
+                except (TypeError, ValueError):
+                    amount = 0.0
+                asset = "XLM" if op.get('asset_type') == 'native' else op.get('asset_code', '?')
+                from_acct = op.get('from', '') or op.get('funder', '')
+                to_acct = op.get('to', '') or op.get('account', '')
+            if to_acct and to_acct == my_address:
+                direction = "IN "
+            elif from_acct and from_acct == my_address:
+                direction = "OUT"
             else:
-                tx_json = tx.get('tx_json', {})
-                if tx_json:
-                    amount = tx_json.get("Amount", "0")
-                    date_str = "N/A"
-                    if "date" in tx_json:
-                        try:
-                            ledger_time = tx_json.get("date", 0)
-                            if ledger_time:
-                                from datetime import datetime
-                                date_obj = datetime.fromtimestamp(ledger_time + 946684800)
-                                date_str = date_obj.strftime("%Y-%m-%d %H:%M")
-                        except:
-                            pass
-                    if isinstance(amount, dict):
-                        amount_val = float(amount.get('value', 0))
-                        currency = amount.get('currency', '???')
-                        amount_str = f"{amount_val:.6f} {currency}"
-                    else:
-                        try:
-                            amount_xrp = int(amount) / 1_000_000
-                            amount_str = f"{amount_xrp:.6f} XRP"
-                        except:
-                            amount_str = str(amount)
-                    sender = tx_json.get("Account", "unknown")
-                    destination = tx_json.get("Destination", "unknown")
-                    direction = "📥" if destination == result.get('address') else "📤"
-                    data.append({
-                        "text": f"{direction} {date_str} {amount_str}",
-                        "selectable": False,
-                    })
-        self.history_list.data = data
+                direction = "   "
+            line = f"{direction} {date_str} {amount:.7f} {asset}"
+            detail = (
+                f"Hash: {tx.get('hash', 'N/A')}\n"
+                f"Data: {date_str}\n"
+                f"Tipo: {op_type}\n"
+                f"Importo: {amount:.7f} {asset}\n"
+                f"Da: {from_acct or 'N/A'}\n"
+                f"A: {to_acct or 'N/A'}\n"
+                f"Fee: {tx.get('fee_charged', 'N/A')} stroops\n"
+                f"Memo: {tx.get('memo', '') or '-'}\n"
+                f"Ledger: {tx.get('ledger', 'N/A')}"
+            )
+            return line, detail
+
+        tx_json = tx.get('tx_json') or tx.get('tx') or {}
+        meta = tx.get("meta") or {}
+        delivered = meta.get("delivered_amount") if isinstance(meta, dict) else None
+        amount = delivered or tx_json.get("Amount") or tx_json.get("DeliverMax") or "0"
+        date_str = "N/A"
+        if "date" in tx_json:
+            try:
+                ledger_time = tx_json.get("date", 0)
+                if ledger_time:
+                    from datetime import datetime
+                    date_str = datetime.fromtimestamp(
+                        ledger_time + 946684800).strftime("%Y-%m-%d %H:%M")
+            except Exception:
+                pass
+        if isinstance(amount, dict):
+            try:
+                amount_str = (f"{float(amount.get('value', 0)):.6f} "
+                              f"{amount.get('currency', '???')}")
+            except (TypeError, ValueError):
+                amount_str = str(amount)
+        else:
+            try:
+                amount_str = f"{int(amount) / 1_000_000:.6f} XRP"
+            except (TypeError, ValueError):
+                amount_str = str(amount)
+
+        sender = tx_json.get("Account", "unknown")
+        destination = tx_json.get("Destination", "unknown")
+        if destination == my_address:
+            direction = "IN "
+        elif sender == my_address:
+            direction = "OUT"
+        else:
+            direction = "   "
+        line = f"{direction} {date_str} {amount_str}"
+
+        fee = tx_json.get("Fee", "0")
+        try:
+            fee_str = f"{int(fee) / 1_000_000:.6f} XRP"
+        except (TypeError, ValueError):
+            fee_str = str(fee)
+        result_code = meta.get("TransactionResult", "N/A") if isinstance(meta, dict) else "N/A"
+        detail = (
+            f"Hash: {tx.get('hash', tx_json.get('hash', 'N/A'))}\n"
+            f"Tipo: {tx_json.get('TransactionType', 'Payment')}\n"
+            f"Data: {date_str}\n"
+            f"Importo: {amount_str}\n"
+            f"Da: {sender}\n"
+            f"A: {destination}\n"
+            f"Fee: {fee_str}\n"
+            f"Sequence: {tx_json.get('Sequence', 'N/A')}\n"
+            f"Ledger: {tx_json.get('ledger_index', 'N/A')}\n"
+            f"Result: {result_code}"
+        )
+        memos = tx_json.get("Memos") or []
+        if memos:
+            try:
+                memo_data = (memos[0].get("Memo") or {}).get("MemoData", "")
+                if memo_data:
+                    try:
+                        memo_txt = bytes.fromhex(memo_data).decode('utf-8', 'ignore')
+                    except ValueError:
+                        memo_txt = memo_data
+                    detail += f"\nMemo: {memo_txt[:80]}"
+            except Exception:
+                pass
+        return line, detail
 
 
 class ReticulumScreen(Screen):
-    """Reticulum management"""
-    
+    """Reticulum: peer, metrics, gateway, identita'."""
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.app = App.get_running_app()
-        layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        
+        self.gateways = []
+
+        layout = BoxLayout(orientation='vertical', padding=10, spacing=8)
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="📡 Reticulum", font_size='20sp', bold=True))
-        back_btn = Button(text="⬅️", size_hint_x=0.15)
+        header.add_widget(Label(text=I18N.short('reticulum', 'Reticulum'),
+                                font_size='20sp', bold=True))
+        back_btn = Button(text="Back", size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
-        
-        self.status_label = Label(text="Status: Loading...", size_hint_y=0.08)
+
+        self.status_label = Label(text="Status: -", size_hint_y=None, height='24dp',
+                                  font_size='11sp')
         layout.add_widget(self.status_label)
-        
-        self.peer_list = RecycleView(
-            size_hint_y=0.5,
-            viewclass='SelectableLabel',
-            selected_index=None,
-            data=[],
-            RecycleBoxLayout=SelectableRecycleBoxLayout,
-        )
-        layout.add_widget(self.peer_list)
-        
-        actions = BoxLayout(orientation='vertical', size_hint_y=0.3, spacing=5)
-        btn_discover = Button(text="🔍 Discover Peers")
-        btn_discover.bind(on_press=self.discover_peers)
-        btn_start = Button(text="▶️ Start Gateway")
-        btn_start.bind(on_press=self.start_gateway)
-        btn_stop = Button(text="⏹️ Stop Gateway")
-        btn_stop.bind(on_press=self.stop_gateway)
-        actions.add_widget(btn_discover)
-        actions.add_widget(btn_start)
-        actions.add_widget(btn_stop)
+
+        self.peer_scroll, self.peer_rows = make_scroll_list(0.42)
+        layout.add_widget(self.peer_scroll)
+
+        actions = BoxLayout(orientation='vertical', size_hint_y=0.45, spacing=4)
+        for pair in (
+            (("Discover peers", self.discover_peers), ("Wallets", self.discover_wallets)),
+            (("Peer metrics", self.peer_metrics), ("Test gateways", self.test_gateways)),
+            (("Start GW", self.start_gateway), ("Stop GW", self.stop_gateway)),
+            (("RNS status", self.show_identity), ("Aggiorna", self.discover_peers)),
+        ):
+            row = BoxLayout(spacing=4)
+            for label, handler in pair:
+                btn = Button(text=label, font_size='12sp')
+                btn.bind(on_press=handler)
+                row.add_widget(btn)
+            actions.add_widget(row)
         layout.add_widget(actions)
-        
+
         self.add_widget(layout)
-    
-    def discover_peers(self, instance):
+
+    def discover_peers(self, instance=None):
+        """Cerca i gateway visibili su Reticulum."""
         if not self.app.backend:
             return
         result = self.app.backend.discover_gateways()
-        gateways = result.get("gateways", [])
-        data = []
-        for gw in gateways:
-            data.append({
-                "text": f"{gw.get('name', 'Unknown')} (hops: {gw.get('hops', '?')})",
-                "selectable": False,
-            })
-        self.peer_list.data = data
-        self.status_label.text = f"Found {len(gateways)} peers"
-    
-    def start_gateway(self, instance):
+        self.gateways = result.get("gateways", []) or []
+        self.peer_rows.clear_widgets()
+        if not self.gateways:
+            self.peer_rows.add_widget(make_list_row("Nessun peer trovato"))
+        for gw in self.gateways:
+            text = f"{gw.get('name', 'Unknown')} (hops: {gw.get('hops', '?')})"
+            self.peer_rows.add_widget(make_list_row(
+                text, on_press=lambda _b, g=gw: self._gateway_actions(g)))
+        self.status_label.text = f"Found {len(self.gateways)} peers"
+
+    def _gateway_actions(self, gw):
+        """Azioni su un gateway scoperto."""
+        from kivy.uix.popup import Popup
+
+        gw_id = gw.get('gateway_id', '') or ''
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        content.add_widget(Label(text=f"{gw.get('name', '?')}\n{gw_id[:40]}",
+                                 size_hint_y=None, height='48dp', font_size='11sp'))
+
+        btn_info = Button(text="Info gateway", size_hint_y=None, height='46dp')
+        btn_remove = Button(text="Remove gateway", size_hint_y=None, height='46dp')
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='46dp')
+        for b in (btn_info, btn_remove, btn_close):
+            content.add_widget(b)
+        content.add_widget(Widget())
+
+        popup = Popup(title="Gateway", content=content, size_hint=(0.95, 0.6))
+        btn_close.bind(on_press=popup.dismiss)
+
+        def do_info(*_a):
+            popup.dismiss()
+            result = self.app.backend.request_gateway_info(gw_id)
+            if isinstance(result, dict):
+                text = (result.get("message") or "\n".join(
+                    f"{k}: {v}" for k, v in result.items() if k != "success"))
+            else:
+                text = str(result)
+            self._show_text("Info gateway", str(text))
+
+        def do_remove(*_a):
+            popup.dismiss()
+            confirm_dialog("Remove gateway", f"Rimuovere {gw_id[:24]}?",
+                           self._remove_gateway_id(gw_id), "Rimuovi")
+
+        btn_info.bind(on_press=do_info)
+        btn_remove.bind(on_press=do_remove)
+        popup.open()
+
+
+    def _remove_gateway_id(self, gw_id):
+        def _run():
+            result = self.app.backend.remove_gateway(gw_id)
+            if isinstance(result, dict) and result.get("success"):
+                self.status_label.text = "Gateway rimosso"
+                self.discover_peers()
+            else:
+                msg = result.get("message", "Errore") if isinstance(result, dict) else str(result)
+                self.status_label.text = str(msg)[:50]
+        return _run
+
+    def _show_text(self, title, text):
+        """Popup di solo testo."""
+        from kivy.uix.popup import Popup
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        content.add_widget(TextInput(text=str(text), readonly=True, font_size='11sp'))
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        content.add_widget(btn_close)
+        popup = Popup(title=title, content=content, size_hint=(0.95, 0.8))
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
+
+    def discover_wallets(self, instance=None):
+        """Wallets annunciati su Reticulum."""
+        if not self.app.backend:
+            return
+        result = self.app.backend.discover_wallets()
+        wallets = result.get("wallets", []) or []
+        lines = [f"count: {result.get('count', len(wallets))}"]
+        for w in wallets[:25]:
+            lines.append(f"{w.get('name', '?')} - {str(w.get('wallet_id', ''))[:20]} "
+                         f"(hops {w.get('hops', '?')})")
+        if len(lines) == 1:
+            lines.append(str(result.get("message", "Nessun wallet annunciato")))
+        self._show_text("Wallets annunciati", "\n".join(lines))
+
+    def peer_metrics(self, instance=None):
+        """Metriche dei peer conosciuti."""
+        if not self.app.backend:
+            return
+        result = self.app.backend.get_peer_metrics()
+        peers = result.get("peers", []) or []
+        lines = [f"count: {result.get('count', len(peers))}"]
+        for p in peers[:25]:
+            name = p.get('name') or str(p.get('gateway_id', '?'))[:16]
+            lines.append(f"{name} - hops {p.get('hops', '?')} "
+                         f"score {p.get('score', p.get('success_rate', '?'))}")
+        if len(lines) == 1:
+            lines.append(str(result.get("message", "Nessun peer")))
+        self._show_text("Peer metrics", "\n".join(lines))
+
+    def test_gateways(self, instance=None):
+        """Testa tutti i gateway attivi."""
+        if not self.app.backend:
+            return
+        result = self.app.backend.test_all_gateways()
+        results = result.get("results", []) or []
+        lines = [f"tested: {result.get('count', len(results))}"]
+        for r in results[:25]:
+            ok = "OK" if r.get("success") else "FAIL"
+            timing = r.get("response_time", r.get("time", "?"))
+            lines.append(f"{r.get('name', '?')}: {ok} ({timing})")
+        if len(lines) == 1:
+            lines.append(str(result.get("message", "Nessun gateway attivo")))
+        self._show_text("Test gateways", "\n".join(lines))
+
+    def show_identity(self, instance=None):
+        """Stato RNS / identita'."""
+        if not self.app.backend:
+            return
+        lines = []
+        for label, fn in (("gateway", self.app.backend.get_gateway_status),
+                          ("ip", self.app.backend.get_ip_status)):
+            try:
+                data = fn() or {}
+            except Exception as exc:
+                lines.append(f"{label}: errore {exc}")
+                continue
+            for key, value in data.items():
+                if key in ("success", "message"):
+                    if key == "message" and value:
+                        lines.append(f"{label}.message: {value}")
+                    continue
+                lines.append(f"{label}.{key}: {value}")
+        self._show_text("RNS status", "\n".join(lines) or "Nessun dato")
+
+    def start_gateway(self, instance=None):
         result = self.app.backend.start_gateway()
-        if result.get("success"):
-            self.status_label.text = "✅ Gateway started"
-        else:
-            self.status_label.text = f"❌ {result.get('message', 'Error')}"
-    
-    def stop_gateway(self, instance):
+        self.status_label.text = ("Gateway started" if result.get("success")
+                                  else str(result.get("message", "Errore"))[:50])
+
+    def stop_gateway(self, instance=None):
         result = self.app.backend.stop_gateway()
-        if result.get("success"):
-            self.status_label.text = "✅ Gateway stopped"
-        else:
-            self.status_label.text = f"❌ {result.get('message', 'Error')}"
+        self.status_label.text = ("Gateway stopped" if result.get("success")
+                                  else str(result.get("message", "Errore"))[:50])
 
 
 class AddressBookScreen(Screen):
-    """Rubrica indirizzi"""
-    
+    """Rubrica indirizzi completa (ricerca, preferiti, invio, info)."""
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.app = App.get_running_app()
-        layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        
+        self._contacts = {}
+
+        layout = BoxLayout(orientation='vertical', padding=10, spacing=8)
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="📇 Address Book", font_size='20sp', bold=True))
-        back_btn = Button(text="⬅️", size_hint_x=0.15)
+        header.add_widget(Label(text="Address Book", font_size='20sp', bold=True))
+        back_btn = Button(text="Back", size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
-        
-        self.contact_list = RecycleView(
-            size_hint_y=0.7,
-            viewclass='SelectableLabel',
-            selected_index=None,
-            data=[],
-            RecycleBoxLayout=SelectableRecycleBoxLayout,
-        )
-        layout.add_widget(self.contact_list)
-        
-        actions = BoxLayout(orientation='vertical', size_hint_y=0.2, spacing=5)
-        btn_add = Button(text="➕ Add Contact")
+
+        self.search_input = TextInput(hint_text="Cerca per nome o indirizzo",
+                                      multiline=False, size_hint_y=None,
+                                      height='40dp')
+        self.search_input.bind(text=self._on_search)
+        layout.add_widget(self.search_input)
+
+        self.contact_scroll, self.contact_rows = make_scroll_list(0.68)
+        layout.add_widget(self.contact_scroll)
+
+        self.status_label = Label(text="", size_hint_y=None, height='22dp',
+                                  font_size='11sp')
+        layout.add_widget(self.status_label)
+
+        btn_add = Button(text="Add Contact", size_hint_y=None, height='48dp')
         btn_add.bind(on_press=self.add_contact)
-        btn_delete = Button(text="🗑️ Delete Contact")
-        btn_delete.bind(on_press=self.delete_contact)
-        actions.add_widget(btn_add)
-        actions.add_widget(btn_delete)
-        layout.add_widget(actions)
-        
+        layout.add_widget(btn_add)
+
         self.add_widget(layout)
+
+    def on_pre_enter(self, *args):
         self.refresh_contacts()
-    
+
+    def _on_search(self, _inst, _value):
+        self.refresh_contacts()
+
     def refresh_contacts(self):
         if not self.app.backend:
             return
-        result = self.app.backend.get_contacts()
-        contacts = result.get("contacts", [])
-        data = []
+        search = self.search_input.text.strip() or None
+        result = self.app.backend.get_contacts(sort_by='name', search=search)
+        contacts = result.get("contacts", []) or []
+        self._contacts = {c.get("address"): c for c in contacts}
+        self.contact_rows.clear_widgets()
+        if not contacts:
+            self.contact_rows.add_widget(make_list_row("Nessun contatto"))
+            self.status_label.text = "0 contatti"
+            return
         for c in contacts:
-            star = "⭐ " if c.get("is_favorite") else "   "
-            data.append({
-                "text": f"{star}{c.get('name', 'N/A')} ({c.get('crypto', 'XRP')})",
-                "selectable": True,
-                "address": c.get('address', ''),
-            })
-        self.contact_list.data = data
-    
-    def add_contact(self, instance):
+            star = "★ " if c.get("is_favorite") else "   "
+            text = (f"{star}{c.get('name', 'N/A')}  [{c.get('crypto', 'XRP')}]\n"
+                    f"{str(c.get('address', ''))[:38]}")
+            self.contact_rows.add_widget(make_list_row(
+                text, height=dp(52),
+                on_press=lambda _b, a=c.get("address"): self._open_contact(a)))
+        self.status_label.text = f"{len(contacts)} contatti"
+
+    def _open_contact(self, address):
+        """Popup con dettagli e azioni del contatto."""
         from kivy.uix.popup import Popup
-        from kivy.uix.boxlayout import BoxLayout
-        from kivy.uix.textinput import TextInput
-        
-        content = BoxLayout(orientation='vertical', spacing=10, padding=10)
-        address_input = TextInput(hint_text="Address", multiline=False)
-        name_input = TextInput(hint_text="Name", multiline=False)
-        crypto_input = TextInput(text="XRP", hint_text="XRP/XLM", multiline=False)
-        
-        content.add_widget(Label(text="Add Contact"))
+        from kivy.uix.gridlayout import GridLayout
+
+        contact = self._contacts.get(address) or {}
+        name = contact.get("name", "N/A")
+        crypto = contact.get("crypto", "XRP")
+        fav = "si" if contact.get("is_favorite") else "no"
+        tags = ", ".join(contact.get("tags", []) or []) or "-"
+        notes = contact.get("notes", "") or "-"
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        info = TextInput(
+            text=(f"Name: {name}\nAddress: {address}\nCrypto: {crypto}\n"
+                  f"Network: {str(contact.get('network', 'mainnet')).upper()}\n"
+                  f"Favorite: {fav}\nTags: {tags}\nNotes: {notes}\n"
+                  f"TX: {contact.get('tx_count', 0)}"),
+            readonly=True, font_size='11sp')
+        content.add_widget(info)
+
+        grid = GridLayout(cols=2, spacing=5, size_hint_y=None, height=dp(140))
+
+        def act(fn):
+            def _cb(*_a):
+                popup.dismiss()
+                fn()
+            return _cb
+
+        btn_send = Button(text="Invia a", font_size='11sp')
+        btn_send.bind(on_press=act(lambda: self.send_to(address)))
+        btn_info = Button(text="Info indirizzo", font_size='11sp')
+        btn_info.bind(on_press=act(lambda: self.address_info(address, crypto)))
+        btn_fav = Button(text="Preferito", font_size='11sp')
+        btn_fav.bind(on_press=act(lambda: self.toggle_favorite(address)))
+        btn_edit = Button(text="Modifica", font_size='11sp')
+        btn_edit.bind(on_press=act(lambda: self.edit_contact(contact)))
+        for b in (btn_send, btn_info, btn_fav, btn_edit):
+            grid.add_widget(b)
+        content.add_widget(grid)
+
+        row = BoxLayout(size_hint_y=None, height='44dp', spacing=5)
+        btn_del = Button(text="Elimina", font_size='11sp')
+        btn_del.bind(on_press=act(lambda: self.delete_contact(address, name)))
+        btn_close = Button(text="Chiudi", font_size='11sp')
+        row.add_widget(btn_del)
+        row.add_widget(btn_close)
+        content.add_widget(row)
+
+        popup = Popup(title=name, content=content, size_hint=(0.95, 0.9))
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
+
+
+    def add_contact(self, instance):
+        """Aggiunge un contatto."""
+        self._contact_form(None)
+
+    def edit_contact(self, contact):
+        """Modifica un contatto esistente."""
+        self._contact_form(contact)
+
+    def _contact_form(self, contact):
+        from kivy.uix.popup import Popup
+
+        contact = contact or {}
+        editing = bool(contact.get("address"))
+
+        content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+        address_input = TextInput(text=contact.get("address", ""),
+                                  hint_text="Address", multiline=False,
+                                  size_hint_y=None, height='44dp')
+        name_input = TextInput(text=contact.get("name", ""), hint_text="Name",
+                               multiline=False, size_hint_y=None, height='44dp')
+        crypto_input = TextInput(text=contact.get("crypto", "XRP"),
+                                 hint_text="XRP/XLM", multiline=False,
+                                 size_hint_y=None, height='44dp')
+        network_input = TextInput(text=contact.get("network", "mainnet"),
+                                  hint_text="mainnet/testnet", multiline=False,
+                                  size_hint_y=None, height='44dp')
+        tags_input = TextInput(text=", ".join(contact.get("tags", []) or []),
+                               hint_text="tags (separati da virgola)",
+                               multiline=False, size_hint_y=None, height='44dp')
+        notes_input = TextInput(text=contact.get("notes", ""), hint_text="Notes",
+                                multiline=True, size_hint_y=None, height='70dp')
+
+        content.add_widget(Label(text="Modifica contatto" if editing else "Nuovo contatto",
+                                 size_hint_y=None, height='24dp'))
         content.add_widget(address_input)
         content.add_widget(name_input)
-        content.add_widget(Label(text="Crypto:"))
         content.add_widget(crypto_input)
-        
-        btn_box = BoxLayout(size_hint_y=0.3, spacing=5)
-        btn_add = Button(text="Add")
-        btn_cancel = Button(text="Cancel")
-        btn_box.add_widget(btn_add)
+        content.add_widget(network_input)
+        content.add_widget(tags_input)
+        content.add_widget(notes_input)
+
+        msg = Label(text="", size_hint_y=None, height='20dp', font_size='11sp',
+                    color=(1, 0.4, 0.4, 1))
+        content.add_widget(msg)
+
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
+        btn_ok = Button(text="Salva")
+        btn_cancel = Button(text="Annulla")
+        btn_box.add_widget(btn_ok)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
-        
-        popup = Popup(title="Add Contact", content=content, size_hint=(0.8, 0.6))
-        
-        def do_add(instance):
+        content.add_widget(Widget())
+
+        popup = Popup(title="Contatto", content=content, size_hint=(0.95, 0.92))
+        btn_cancel.bind(on_press=popup.dismiss)
+
+        def do_save(*_a):
             address = address_input.text.strip()
-            name = name_input.text.strip() or address[:12]
-            crypto = crypto_input.text.upper() or "XRP"
             if not address:
-                content.add_widget(Label(text="❌ Address required", color=(1, 0, 0, 1)))
+                msg.text = "Address required"
                 return
-            result = self.app.backend.add_contact(address, name, crypto)
+            name = name_input.text.strip() or address[:12]
+            crypto = (crypto_input.text.strip() or "XRP").upper()
+            network = (network_input.text.strip() or "mainnet").lower()
+            tags = [t.strip() for t in tags_input.text.split(",") if t.strip()]
+            notes = notes_input.text.strip()
+            is_fav = bool(contact.get("is_favorite", False))
+            if self.app.backend is None:
+                msg.text = "Unlock first"
+                return
+            result = self.app.backend.add_contact(
+                address, name, crypto, network, tags, notes, is_fav)
             if result.get("success"):
                 popup.dismiss()
                 self.refresh_contacts()
+                self.status_label.text = f"Salvato: {name}"
             else:
-                content.add_widget(Label(text=f"❌ {result.get('message', 'Error')}", color=(1, 0, 0, 1)))
-        
-        btn_add.bind(on_press=do_add)
-        btn_cancel.bind(on_press=popup.dismiss)
+                msg.text = str(result.get("message", "Errore"))[:60]
+
+        btn_ok.bind(on_press=do_save)
         popup.open()
-    
-    def delete_contact(self, instance):
-        idx = self.contact_list.selected_index
-        if idx is None:
+
+
+    def toggle_favorite(self, address):
+        """Aggiunge/toglie il contatto dai preferiti."""
+        if self.app.backend is None:
             return
-        data = self.contact_list.data[idx]
-        address = data.get('address')
-        if address:
-            self.app.backend.delete_contact(address)
+        result = self.app.backend.toggle_favorite(address)
+        if result.get("success"):
             self.refresh_contacts()
+            self.status_label.text = "Preferiti aggiornati"
+        else:
+            self.status_label.text = str(result.get("message", "Errore"))[:40]
+
+    def delete_contact(self, address, name=""):
+        """Elimina il contatto dopo conferma."""
+        from kivy.uix.popup import Popup
+
+        content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+        content.add_widget(Label(text=f"Eliminare '{name or address[:16]}'?"))
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
+        btn_yes = Button(text="Elimina")
+        btn_no = Button(text="Annulla")
+        btn_box.add_widget(btn_yes)
+        btn_box.add_widget(btn_no)
+        content.add_widget(btn_box)
+
+        popup = Popup(title="Conferma", content=content, size_hint=(0.9, 0.35))
+        btn_no.bind(on_press=popup.dismiss)
+
+        def do_delete(*_a):
+            popup.dismiss()
+            result = self.app.backend.delete_contact(address)
+            if result.get("success"):
+                self.refresh_contacts()
+                self.status_label.text = "Contatto eliminato"
+            else:
+                self.status_label.text = str(result.get("message", "Errore"))[:40]
+
+        btn_yes.bind(on_press=do_delete)
+        popup.open()
+
+    def send_to(self, address):
+        """Apre Send con l'indirizzo del contatto precompilato."""
+        send_screen = getattr(self.app, 'send_screen', None)
+        if send_screen is not None:
+            send_screen.address_input.text = address
+            try:
+                send_screen.status_label.text = f"Destinatario: {address[:16]}..."
+            except Exception:
+                pass
+        self.app.current_screen = 'send'
+
+    def address_info(self, address, crypto="XRP"):
+        """Interroga il ledger per le info dell'indirizzo."""
+        from kivy.uix.popup import Popup
+
+        if self.app.backend is None:
+            return
+        result = self.app.backend.get_account_info(address, crypto)
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        if result.get("success"):
+            acc = result.get("account", {}) or {}
+            lines = [f"Address: {acc.get('address', address)}"]
+            for key in ("balance", "sequence", "domain", "owner_count",
+                        "object_counts", "nft_count", "signers_count"):
+                if key in acc:
+                    lines.append(f"{key}: {acc.get(key)}")
+            text = "\n".join(lines)
+        else:
+            text = str(result.get("message", "Info non disponibile"))
+
+        content.add_widget(TextInput(text=text, readonly=True, font_size='11sp'))
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        content.add_widget(btn_close)
+        popup = Popup(title="Info indirizzo", content=content, size_hint=(0.95, 0.8))
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
 
 
 class SettingsScreen(Screen):
-    """Impostazioni"""
-    
+    """Impostazioni: rete, TOR, config, lingua, password."""
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.app = App.get_running_app()
-        layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        
+        layout = BoxLayout(orientation='vertical', padding=10, spacing=8)
+
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="⚙️ Settings", font_size='20sp', bold=True))
-        back_btn = Button(text="⬅️", size_hint_x=0.15)
+        header.add_widget(Label(text=I18N.short('settings', 'Settings'),
+                                font_size='20sp', bold=True))
+        back_btn = Button(text="Back", size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
-        
-        # Internet toggle
-        internet_box = BoxLayout(size_hint_y=0.08)
-        internet_box.add_widget(Label(text="Internet:"))
-        self.internet_status = Label(text="ON")
-        internet_box.add_widget(self.internet_status)
-        btn_internet = Button(text="Toggle", size_hint_x=0.3)
+
+        scroll = ScrollView()
+        inner = BoxLayout(orientation='vertical', size_hint_y=None, spacing=8)
+        inner.bind(minimum_height=inner.setter('height'))
+
+        # Internet
+        box_int = BoxLayout(size_hint_y=None, height='40dp')
+        box_int.add_widget(Label(text="Internet:"))
+        self.internet_status = Label(text="?")
+        box_int.add_widget(self.internet_status)
+        btn_internet = Button(text=I18N.short('toggle', 'Toggle'), size_hint_x=0.35)
         btn_internet.bind(on_press=self.toggle_internet)
-        internet_box.add_widget(btn_internet)
-        layout.add_widget(internet_box)
-        
-        # TOR toggle
-        tor_box = BoxLayout(size_hint_y=0.08)
-        tor_box.add_widget(Label(text="TOR:"))
-        self.tor_status = Label(text="OFF")
-        tor_box.add_widget(self.tor_status)
-        btn_tor = Button(text="Toggle", size_hint_x=0.3)
+        box_int.add_widget(btn_internet)
+        inner.add_widget(box_int)
+
+        # TOR
+        box_tor = BoxLayout(size_hint_y=None, height='40dp')
+        box_tor.add_widget(Label(text="TOR:"))
+        self.tor_status = Label(text="?")
+        box_tor.add_widget(self.tor_status)
+        btn_tor = Button(text=I18N.short('toggle', 'Toggle'), size_hint_x=0.35)
         btn_tor.bind(on_press=self.toggle_tor)
-        tor_box.add_widget(btn_tor)
-        layout.add_widget(tor_box)
-        
-        # Password change
-        layout.add_widget(Label(text="Change Password:", size_hint_y=0.05))
-        btn_password = Button(text="🔐 Change Password", size_hint_y=0.08)
+        box_tor.add_widget(btn_tor)
+        inner.add_widget(box_tor)
+
+        # Porta TOR
+        box_port = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
+        box_port.add_widget(Label(text=I18N.short('tor_port', 'TOR port') + ":"))
+        self.tor_port_input = TextInput(text="9050", input_filter='int',
+                                        multiline=False)
+        box_port.add_widget(self.tor_port_input)
+        btn_port = Button(text=I18N.short('apply', 'Apply'), size_hint_x=0.35)
+        btn_port.bind(on_press=self.set_tor_port)
+        box_port.add_widget(btn_port)
+        inner.add_widget(box_port)
+
+        # Password
+        btn_password = Button(text=I18N.short('change_password', 'Change Password'),
+                              size_hint_y=None, height='46dp')
         btn_password.bind(on_press=self.change_password)
-        layout.add_widget(btn_password)
-        
+        inner.add_widget(btn_password)
+
+        # Config
+        btn_config = Button(text="Config gateway/wallet/sync",
+                            size_hint_y=None, height='46dp')
+        btn_config.bind(on_press=self.open_config)
+        inner.add_widget(btn_config)
+
+        # Lingua
+        inner.add_widget(Label(text=I18N.short('language', 'Language') + ":",
+                               size_hint_y=None, height='22dp'))
+        lang_row = BoxLayout(size_hint_y=None, height='44dp', spacing=4)
+        for code in I18N.available():
+            btn = Button(text=code.upper(), font_size='12sp')
+            btn.bind(on_press=lambda _b, c=code: self.change_language(c))
+            lang_row.add_widget(btn)
+        inner.add_widget(lang_row)
+
+        inner.add_widget(Widget(size_hint_y=None, height='20dp'))
+        scroll.add_widget(inner)
+        layout.add_widget(scroll)
+
+        self.status_label = Label(text="", size_hint_y=None, height='24dp',
+                                  font_size='11sp')
+        layout.add_widget(self.status_label)
+
         self.add_widget(layout)
-    
+
+    def on_pre_enter(self, *args):
+        self.refresh_status()
+
+    def refresh_status(self):
+        backend = getattr(self.app, 'backend', None)
+        if not backend:
+            return
+        self.internet_status.text = "ON" if backend.use_internet else "OFF"
+        try:
+            self.tor_status.text = "ON" if backend.use_tor else "OFF"
+        except Exception:
+            pass
+        try:
+            self.tor_port_input.text = str(backend.tor_socks_port)
+        except Exception:
+            pass
+
     def toggle_internet(self, instance):
         if self.app.backend:
-            current = self.app.backend.use_internet
-            self.app.backend.set_use_internet(not current)
-            self.internet_status.text = "ON" if not current else "OFF"
-    
+            self.app.backend.set_use_internet(not self.app.backend.use_internet)
+            self.refresh_status()
+
     def toggle_tor(self, instance):
         if self.app.backend:
-            current = self.app.backend.use_tor
-            self.app.backend.set_use_tor(not current)
-            self.tor_status.text = "ON" if not current else "OFF"
-    
-    def change_password(self, instance):
+            self.app.backend.set_use_tor(not self.app.backend.use_tor)
+            self.refresh_status()
+
+
+    def set_tor_port(self, instance):
+        """Imposta la porta SOCKS di TOR."""
+        if not self.app.backend:
+            return
+        try:
+            port = int(self.tor_port_input.text.strip())
+        except ValueError:
+            self.status_label.text = "Porta non valida"
+            return
+        self.app.backend.tor_socks_port = port
+        try:
+            self.app.backend._update_proxy()
+        except Exception as exc:
+            print(f"[ui] tor proxy: {exc}")
+        self.status_label.text = f"Porta TOR: {port}"
+
+    def change_language(self, code):
+        """Cambia lingua dell'interfaccia."""
+        self.app.apply_language(code)
+        self.status_label.text = f"Language: {code.upper()}"
+
+    def open_config(self, instance):
+        """Editor JSON della configurazione (gateway/wallet/sync)."""
+        import json
         from kivy.uix.popup import Popup
-        from kivy.uix.boxlayout import BoxLayout
-        from kivy.uix.textinput import TextInput
-        
+        from paths import config_path
+
+        path = config_path()
+        try:
+            text = path.read_text(encoding='utf-8')
+        except Exception:
+            text = "{}"
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        editor = TextInput(text=text, font_size='10sp')
+        content.add_widget(editor)
+
+        btn_row = BoxLayout(size_hint_y=None, height='46dp', spacing=5)
+        btn_save = Button(text=I18N.short('save_config', 'Save'))
+        btn_reload = Button(text=I18N.short('reload_config', 'Reload'))
+        btn_close = Button(text="Chiudi")
+        btn_row.add_widget(btn_save)
+        btn_row.add_widget(btn_reload)
+        btn_row.add_widget(btn_close)
+        content.add_widget(btn_row)
+
+        popup = Popup(title=I18N.short('gateway_config', 'Config'), content=content,
+                      size_hint=(0.95, 0.9))
+
+        def do_save(*_a):
+            try:
+                json.loads(editor.text)
+            except Exception as exc:
+                self.status_label.text = f"JSON non valido: {str(exc)[:30]}"
+                return
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(editor.text, encoding='utf-8')
+                self.status_label.text = "Config salvata"
+            except Exception as exc:
+                self.status_label.text = f"Errore salvataggio: {str(exc)[:30]}"
+
+        def do_reload(*_a):
+            try:
+                editor.text = path.read_text(encoding='utf-8')
+                self.status_label.text = "Config ricaricata"
+            except Exception as exc:
+                self.status_label.text = f"Errore: {str(exc)[:30]}"
+
+        btn_save.bind(on_press=do_save)
+        btn_reload.bind(on_press=do_reload)
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
+
+    def change_password(self, instance):
+        """Popup per cambiare la password."""
+        from kivy.uix.popup import Popup
+
         content = BoxLayout(orientation='vertical', spacing=10, padding=10)
-        old_input = TextInput(password=True, hint_text="Old password", multiline=False)
-        new_input = TextInput(password=True, hint_text="New password", multiline=False)
-        confirm_input = TextInput(password=True, hint_text="Confirm password", multiline=False)
-        
-        content.add_widget(Label(text="Change Password"))
+        old_input = TextInput(password=True, hint_text="Old password",
+                              multiline=False, size_hint_y=None, height='44dp')
+        new_input = TextInput(password=True, hint_text="New password",
+                              multiline=False, size_hint_y=None, height='44dp')
+        confirm_input = TextInput(password=True, hint_text="Confirm password",
+                                  multiline=False, size_hint_y=None, height='44dp')
+
+        content.add_widget(Label(text="Change Password", size_hint_y=None, height='24dp'))
         content.add_widget(old_input)
         content.add_widget(new_input)
         content.add_widget(confirm_input)
-        
-        btn_box = BoxLayout(size_hint_y=0.3, spacing=5)
+
+        msg = Label(text="", size_hint_y=None, height='20dp', font_size='11sp',
+                    color=(1, 0.4, 0.4, 1))
+        content.add_widget(msg)
+
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
         btn_change = Button(text="Change")
         btn_cancel = Button(text="Cancel")
         btn_box.add_widget(btn_change)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
-        
-        popup = Popup(title="Change Password", content=content, size_hint=(0.8, 0.5))
-        
-        def do_change(instance):
+        content.add_widget(Widget())
+
+        popup = Popup(title="Change Password", content=content, size_hint=(0.95, 0.9))
+        btn_cancel.bind(on_press=popup.dismiss)
+
+        def do_change(*_a):
             old = old_input.text
             new = new_input.text
             confirm = confirm_input.text
             if new != confirm:
-                content.add_widget(Label(text="❌ Passwords don't match", color=(1, 0, 0, 1)))
+                msg.text = "Passwords don't match"
+                return
+            if len(new) < 4:
+                msg.text = "Password too short (min 4)"
                 return
             result = self.app.backend.change_password(old, new)
             if result.get("success"):
                 popup.dismiss()
                 self.app._password = new
+                self.status_label.text = "Password cambiata"
             else:
-                content.add_widget(Label(text=f"❌ {result.get('message', 'Error')}", color=(1, 0, 0, 1)))
-        
+                msg.text = str(result.get("message", "Errore"))[:50]
+
         btn_change.bind(on_press=do_change)
+        popup.open()
+
+
+class SendTokenScreen(Screen):
+    """Invia token (asset emessi) su XRP Ledger."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.app = App.get_running_app()
+        layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
+
+        header = BoxLayout(size_hint_y=0.08)
+        header.add_widget(Label(text="Send Token", font_size='20sp', bold=True))
+        back_btn = Button(text="Back", size_hint_x=0.2)
+        back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
+        header.add_widget(back_btn)
+        layout.add_widget(header)
+
+        form = BoxLayout(orientation='vertical', spacing=8)
+        self.address_input = TextInput(hint_text="Address", multiline=False,
+                                       size_hint_y=None, height='44dp')
+        form.add_widget(self.address_input)
+
+        scan_row = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
+        scan_btn = Button(text="Scansiona QR", font_size='12sp')
+        scan_btn.bind(on_press=self.scan_qr)
+        scan_row.add_widget(scan_btn)
+        form.add_widget(scan_row)
+
+        self.token_input = TextInput(hint_text="Token (es. RLUSD)", multiline=False,
+                                     size_hint_y=None, height='44dp')
+        self.amount_input = TextInput(hint_text="Amount", input_filter='float',
+                                      multiline=False, size_hint_y=None, height='44dp')
+        self.issuer_input = TextInput(hint_text="Issuer (opzionale)", multiline=False,
+                                      size_hint_y=None, height='44dp')
+        self.dest_tag_input = TextInput(hint_text="Destination tag (opzionale)",
+                                        input_filter='int', multiline=False,
+                                        size_hint_y=None, height='44dp')
+        form.add_widget(self.token_input)
+        form.add_widget(self.amount_input)
+        form.add_widget(self.issuer_input)
+        form.add_widget(self.dest_tag_input)
+
+        self.status_label = Label(text="", size_hint_y=None, height='40dp',
+                                  font_size='13sp')
+        form.add_widget(self.status_label)
+
+        self.send_btn = Button(text="Send Token", size_hint_y=None, height='48dp')
+        self.send_btn.bind(on_press=self.send_token)
+        form.add_widget(self.send_btn)
+        form.add_widget(Widget())
+        layout.add_widget(form)
+        self.add_widget(layout)
+
+    def scan_qr(self, *args):
+        """Scansiona il QR del destinatario con la fotocamera."""
+        open_qr_scanner(lambda code: setattr(self.address_input, 'text', code))
+
+    def send_token(self, instance):
+        address = self.address_input.text.strip()
+        token = self.token_input.text.strip()
+        if not address:
+            self.status_label.text = "Address required"
+            return
+        if not token:
+            self.status_label.text = "Token required"
+            return
+        try:
+            amount = float(self.amount_input.text.strip())
+            if amount <= 0:
+                raise ValueError
+        except ValueError:
+            self.status_label.text = "Invalid amount"
+            return
+
+        issuer = self.issuer_input.text.strip() or None
+        destination_tag = None
+        tag_text = self.dest_tag_input.text.strip()
+        if tag_text:
+            try:
+                destination_tag = int(tag_text)
+            except ValueError:
+                self.status_label.text = "Invalid destination tag"
+                return
+
+        if self.app.backend is None:
+            self.status_label.text = "Unlock first"
+            return
+
+        self.send_btn.disabled = True
+        self.status_label.text = "Sending..."
+        try:
+            result = self.app.backend.send_token(address, token, amount,
+                                                 issuer, destination_tag)
+            if result.get("success"):
+                self.status_label.text = (
+                    f"Sent! Hash: {result.get('tx_hash', 'N/A')[:16]}...")
+                self.address_input.text = ""
+                self.token_input.text = ""
+                self.amount_input.text = ""
+                self.issuer_input.text = ""
+                self.dest_tag_input.text = ""
+            else:
+                self.status_label.text = str(result.get("message", "Error"))[:60]
+        except Exception as exc:
+            self.status_label.text = str(exc)[:60]
+        finally:
+            self.send_btn.disabled = False
+
+
+class TrustlineScreen(Screen):
+    """Gestione trustline (lista + azioni)."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.app = App.get_running_app()
+        self.trustlines = []
+
+        layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
+        header = BoxLayout(size_hint_y=0.08)
+        header.add_widget(Label(text="Trustline", font_size='20sp', bold=True))
+        back_btn = Button(text="Back", size_hint_x=0.2)
+        back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
+        header.add_widget(back_btn)
+        layout.add_widget(header)
+
+        self.status_label = Label(text="", size_hint_y=None, height='26dp',
+                                  font_size='12sp')
+        layout.add_widget(self.status_label)
+
+        self.tl_scroll, self.tl_rows = make_scroll_list(0.6)
+        layout.add_widget(self.tl_scroll)
+
+        actions = BoxLayout(orientation='vertical', size_hint_y=0.24, spacing=5)
+        row1 = BoxLayout(spacing=5)
+        row2 = BoxLayout(spacing=5)
+        btn_refresh = Button(text="Aggiorna", font_size='12sp')
+        btn_refresh.bind(on_press=self.refresh_trustlines)
+        btn_create = Button(text="Crea", font_size='12sp')
+        btn_create.bind(on_press=self.create_trustline)
+        btn_flags = Button(text="Issuer flags", font_size='12sp')
+        btn_flags.bind(on_press=self.issuer_flags)
+        btn_remove = Button(text="Rimuovi", font_size='12sp')
+        btn_remove.bind(on_press=self.remove_trustline)
+        row1.add_widget(btn_refresh)
+        row1.add_widget(btn_create)
+        row2.add_widget(btn_flags)
+        row2.add_widget(btn_remove)
+        actions.add_widget(row1)
+        actions.add_widget(row2)
+        layout.add_widget(actions)
+
+        self.add_widget(layout)
+
+    def on_pre_enter(self, *args):
+        self.refresh_trustlines()
+
+    def refresh_trustlines(self, *args):
+        if self.app.backend is None:
+            self.status_label.text = "Unlock first"
+            return
+        self.tl_rows.clear_widgets()
+        result = self.app.backend.get_trustlines()
+        if not result.get("success"):
+            self.status_label.text = str(result.get("message", "Errore"))[:50]
+            return
+        self.trustlines = result.get("trustlines", []) or []
+        self.status_label.text = f"{len(self.trustlines)} trustline"
+        if not self.trustlines:
+            self.tl_rows.add_widget(make_list_row("Nessuna trustline"))
+            return
+        for tl in self.trustlines:
+            asset = tl.get("currency", tl.get("asset_code", "???"))
+            issuer = tl.get("issuer", tl.get("asset_issuer", "N/A"))
+            try:
+                bal = f"{float(tl.get('balance', 0)):.6f}".rstrip("0").rstrip(".")
+            except (TypeError, ValueError):
+                bal = str(tl.get("balance", 0))
+            try:
+                lim = f"{float(tl.get('limit', 0)):.6f}".rstrip("0").rstrip(".")
+            except (TypeError, ValueError):
+                lim = str(tl.get("limit", 0))
+            text = f"{asset}  {bal} / {lim}\n{issuer[:42]}"
+            self.tl_rows.add_widget(make_list_row(
+                text, height=dp(56),
+                on_press=lambda _b, t=tl: self._open_actions(t)))
+
+
+    def _open_actions(self, tl):
+        """Popup con tutte le operazioni sulla trustline scelta."""
+        from kivy.uix.popup import Popup
+        from kivy.uix.gridlayout import GridLayout
+
+        asset = tl.get("currency", tl.get("asset_code", ""))
+        issuer = tl.get("issuer", tl.get("asset_issuer", ""))
+        b = self.app.backend
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        content.add_widget(Label(text=f"{asset}\n{issuer}", font_size='11sp',
+                                 size_hint_y=None, height='52dp'))
+        grid = GridLayout(cols=2, spacing=5, size_hint_y=None, height=dp(240))
+
+        def add(label, fn):
+            btn = Button(text=label, font_size='11sp')
+            btn.bind(on_press=lambda *_: (popup.dismiss(), self._run_op(label, fn)))
+            grid.add_widget(btn)
+
+        add("Info", lambda: b.get_trustline_info(asset, issuer))
+        add("Autorizza", lambda: b.authorize_trustline(asset, issuer))
+        add("Revoca auth", lambda: b.unauthorize_trustline(asset, issuer))
+        add("NoRipple", lambda: b.set_no_ripple(asset, issuer))
+        add("Ripple OK", lambda: b.clear_no_ripple(asset, issuer))
+        add("Limite", lambda: self._modify_limit(asset, issuer, tl.get("limit", 0)))
+        add("Freeze", lambda: b.freeze_trustline(asset, issuer))
+        add("Unfreeze", lambda: b.unfreeze_trustline(asset, issuer))
+        content.add_widget(grid)
+
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        content.add_widget(btn_close)
+        popup = Popup(title=f"Trustline {asset}", content=content,
+                      size_hint=(0.95, 0.85))
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
+
+    def _run_op(self, label, fn):
+        """Esegue un'operazione backend mostrando l'esito nella status."""
+        try:
+            result = fn()
+        except Exception as exc:
+            self.status_label.text = f"{label}: {str(exc)[:40]}"
+            return
+        if isinstance(result, dict):
+            if result.get("success"):
+                extra = ""
+                if result.get("hash"):
+                    extra = f" {str(result['hash'])[:10]}..."
+                self.status_label.text = f"{label}: OK{extra}"
+                self.refresh_trustlines()
+            else:
+                self.status_label.text = f"{label}: {str(result.get('message', 'errore'))[:40]}"
+        else:
+            self.status_label.text = f"{label}: {str(result)[:40]}"
+
+
+    def create_trustline(self, instance):
+        """Popup per creare una trustline."""
+        from kivy.uix.popup import Popup
+
+        content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+        asset_input = TextInput(hint_text="Asset (es. RLUSD)", multiline=False,
+                                size_hint_y=None, height='44dp')
+        issuer_input = TextInput(hint_text="Issuer address", multiline=False,
+                                 size_hint_y=None, height='44dp')
+        limit_input = TextInput(text="1000000000", input_filter='float',
+                                multiline=False, size_hint_y=None, height='44dp')
+        content.add_widget(Label(text="Crea trustline", size_hint_y=None, height='24dp'))
+        content.add_widget(asset_input)
+        content.add_widget(issuer_input)
+        content.add_widget(Label(text="Limite:", size_hint_y=None, height='20dp'))
+        content.add_widget(limit_input)
+
+        msg = Label(text="", size_hint_y=None, height='20dp', font_size='11sp',
+                    color=(1, 0.4, 0.4, 1))
+        content.add_widget(msg)
+
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
+        btn_ok = Button(text="Crea")
+        btn_cancel = Button(text="Annulla")
+        btn_box.add_widget(btn_ok)
+        btn_box.add_widget(btn_cancel)
+        content.add_widget(btn_box)
+        content.add_widget(Widget())
+
+        popup = Popup(title="Crea trustline", content=content, size_hint=(0.95, 0.8))
         btn_cancel.bind(on_press=popup.dismiss)
+
+        def do_create(*_a):
+            asset = asset_input.text.strip()
+            issuer = issuer_input.text.strip()
+            if not asset or not issuer:
+                msg.text = "Asset e issuer obbligatori"
+                return
+            try:
+                limit = float(limit_input.text.strip() or 0)
+            except ValueError:
+                msg.text = "Limite non valido"
+                return
+            popup.dismiss()
+            self._run_op("Crea", lambda: self.app.backend.create_trustline(asset, issuer, limit))
+
+        btn_ok.bind(on_press=do_create)
+        popup.open()
+
+    def remove_trustline(self, instance):
+        """Sceglie una trustline e la rimuove."""
+        from kivy.uix.popup import Popup
+
+        if self.app.backend is None:
+            return
+        tls = self.trustlines or []
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        scroll, rows = make_scroll_list(0.85)
+        content.add_widget(scroll)
+        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        content.add_widget(btn_close)
+
+        popup = Popup(title="Rimuovi trustline", content=content, size_hint=(0.9, 0.85))
+        btn_close.bind(on_press=popup.dismiss)
+
+        def do_remove(asset, issuer):
+            popup.dismiss()
+            confirm_dialog(
+                "Rimuovi trustline",
+                f"Rimuovere la trustline {asset}?",
+                lambda: self._run_op(
+                    "Rimuovi",
+                    lambda: self.app.backend.remove_trustline(asset, issuer)),
+                "Rimuovi")
+
+        for tl in tls:
+            asset = tl.get("currency", tl.get("asset_code", "???"))
+            issuer = tl.get("issuer", tl.get("asset_issuer", ""))
+            rows.add_widget(make_list_row(
+                f"{asset}  {issuer[:24]}",
+                on_press=lambda _b, a=asset, i=issuer: do_remove(a, i)))
+        if not tls:
+            rows.add_widget(make_list_row("Nessuna trustline"))
+        popup.open()
+
+
+    def _modify_limit(self, asset, issuer, current):
+        """Popup per cambiare il limite di una trustline."""
+        from kivy.uix.popup import Popup
+
+        content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+        limit_input = TextInput(text=str(current), input_filter='float',
+                                multiline=False, size_hint_y=None, height='44dp')
+        content.add_widget(Label(text=f"Nuovo limite per {asset}"))
+        content.add_widget(limit_input)
+
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
+        btn_ok = Button(text="Salva")
+        btn_cancel = Button(text="Annulla")
+        btn_box.add_widget(btn_ok)
+        btn_box.add_widget(btn_cancel)
+        content.add_widget(btn_box)
+
+        popup = Popup(title="Modifica limite", content=content, size_hint=(0.9, 0.42))
+        btn_cancel.bind(on_press=popup.dismiss)
+
+        def do_save(*_a):
+            try:
+                new_limit = float(limit_input.text.strip())
+            except ValueError:
+                return
+            popup.dismiss()
+            self._run_op("Limite", lambda: self.app.backend.modify_trustline_limit(
+                asset, issuer, new_limit))
+
+        btn_ok.bind(on_press=do_save)
+        popup.open()
+
+    def issuer_flags(self, instance):
+        """Mostra e modifica i flag dell'issuer."""
+        from kivy.uix.popup import Popup
+
+        if self.app.backend is None:
+            return
+        result = self.app.backend.get_issuer_flags()
+        if isinstance(result, dict) and result.get("success"):
+            flags = result.get("flags", {}) or {}
+            text = "\n".join(f"{k}: {'ON' if v else 'OFF'}" for k, v in flags.items())
+        elif isinstance(result, dict):
+            text = str(result.get("message", "Flags non disponibili"))
+        else:
+            text = str(result)
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        content.add_widget(Label(text=text or "Nessun flag", font_size='11sp',
+                                 size_hint_y=None, height='110dp'))
+        flag_input = TextInput(hint_text="Flag (es. RequireAuth)", multiline=False,
+                               size_hint_y=None, height='44dp')
+        content.add_widget(flag_input)
+
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
+        btn_on = Button(text="Attiva")
+        btn_off = Button(text="Disattiva")
+        btn_close = Button(text="Chiudi")
+        btn_box.add_widget(btn_on)
+        btn_box.add_widget(btn_off)
+        btn_box.add_widget(btn_close)
+        content.add_widget(btn_box)
+
+        popup = Popup(title="Issuer flags", content=content, size_hint=(0.95, 0.7))
+        btn_close.bind(on_press=popup.dismiss)
+
+        def set_flag(enable):
+            name = flag_input.text.strip()
+            if not name:
+                return
+            popup.dismiss()
+            self._run_op(f"Flag {name}",
+                         lambda: self.app.backend.set_issuer_flag(name, enable))
+
+        btn_on.bind(on_press=lambda *_: set_flag(True))
+        btn_off.bind(on_press=lambda *_: set_flag(False))
         popup.open()
 
 
@@ -630,11 +2199,23 @@ class PaxWalletApp(App):
         super().__init__(**kwargs)
         self.backend = None
         self._password = None
-        self.current_screen = 'home'
+        self._current_screen = 'home'
+        self._prefs = load_prefs()
+        I18N.set_language(self._prefs.get('language', 'en'))
+
+    @property
+    def current_screen(self):
+        return self._current_screen
+
+    @current_screen.setter
+    def current_screen(self, value):
+        """Cambia schermata e allinea lo ScreenManager."""
+        self._current_screen = value
+        sm = getattr(self, 'sm', None)
+        if sm is not None and value in sm.screen_names:
+            sm.current = value
     
-    def build(self):
-        self.sm = ScreenManager()
-        
+    def _build_screens(self):
         self.home_screen = HomeScreen(name='home')
         self.wallet_screen = WalletScreen(name='wallet')
         self.send_screen = SendScreen(name='send')
@@ -642,7 +2223,8 @@ class PaxWalletApp(App):
         self.reticulum_screen = ReticulumScreen(name='reticulum')
         self.address_book_screen = AddressBookScreen(name='address_book')
         self.settings_screen = SettingsScreen(name='settings')
-        
+        self.send_token_screen = SendTokenScreen(name='send_token')
+        self.trustline_screen = TrustlineScreen(name='trustline')
         self.sm.add_widget(self.home_screen)
         self.sm.add_widget(self.wallet_screen)
         self.sm.add_widget(self.send_screen)
@@ -650,28 +2232,114 @@ class PaxWalletApp(App):
         self.sm.add_widget(self.reticulum_screen)
         self.sm.add_widget(self.address_book_screen)
         self.sm.add_widget(self.settings_screen)
-        
+        self.sm.add_widget(self.send_token_screen)
+        self.sm.add_widget(self.trustline_screen)
+
+    def build(self):
+        self.sm = ScreenManager()
+        self._build_screens()
         Clock.schedule_once(self.unlock, 0.5)
         Clock.schedule_interval(self.update_status, 5)
-        
         return self.sm
     
+    def on_start(self):
+        """Registra il tasto BACK e verifica le librerie QR."""
+        # self-test QR/pyzbar (una riga nei log all'avvio)
+        try:
+            import io as _io
+            import qrcode as _qrcode
+            from PIL import Image as _PILImage
+            from pyzbar.pyzbar import decode as _decode
+            _buf = _io.BytesIO()
+            _qrcode.make("pax-selftest").save(_buf)
+            _buf.seek(0)
+            _res = _decode(_PILImage.open(_buf).convert("L"))
+            _payload = _res[0].data.decode() if _res else None
+            print(f"[qr] self-test OK: {len(_res)} codici, payload={_payload}")
+        except Exception as _exc:
+            print(f"[qr] self-test FALLITO: {_exc}")
+
+        try:
+            Window.bind(on_keyboard=self._on_keyboard)
+        except Exception as exc:  # pragma: no cover - difensivo
+            print(f"[ui] impossibile agganciare il tasto back: {exc}")
+
+    def apply_language(self, lang):
+        """Cambia lingua, la salva e ricostruisce la UI."""
+        if not lang or lang == I18N.language:
+            return
+        I18N.set_language(lang)
+        prefs = load_prefs()
+        prefs['language'] = lang
+        save_prefs(prefs)
+        self._prefs = prefs
+        self._rebuild_ui()
+
+    def _rebuild_ui(self):
+        """Ricrea le schermate (usato al cambio lingua)."""
+        try:
+            self.sm.clear_widgets()
+        except Exception as exc:
+            print(f"[ui] rebuild: {exc}")
+        self._build_screens()
+        if self.backend:
+            try:
+                active = self.backend.get_active_wallet()
+                self.home_screen.update_address(active.get("address", ""))
+                balance = self.backend.get_balance()
+                if balance.get("success"):
+                    self.home_screen.update_balance(
+                        balance.get("balance", 0), balance.get("crypto", "XRP"))
+            except Exception as exc:
+                print(f"[ui] rebuild stato: {exc}")
+        self.current_screen = 'home'
+
+    def refresh_home(self, *args):
+        """Aggiorna saldo e indirizzo su richiesta."""
+        if not self.backend:
+            return
+        try:
+            balance = self.backend.get_balance()
+            if balance.get("success"):
+                self.home_screen.update_balance(
+                    balance.get("balance", 0), balance.get("crypto", "XRP"))
+            address = self.backend.get_address()
+            if address.get("success"):
+                self.home_screen.update_address(address.get("address", ""))
+        except Exception as exc:
+            print(f"[ui] refresh: {exc}")
+
+    def _on_keyboard(self, _window, key, *args):
+        """BACK: torna a Home invece di chiudere l'app (dalla Home chiude)."""
+        if key != 27:  # 27 = ESC / BACK su Android
+            return False
+        # se c'e' un popup aperto lascia che si chiuda da solo
+        for child in list(Window.children):
+            if child.__class__.__name__ == 'ModalView':
+                return False
+        current = getattr(self, 'current_screen', 'home')
+        if current and current != 'home':
+            self.current_screen = 'home'
+            return True
+        return False
+
     def unlock(self, dt):
         from kivy.uix.popup import Popup
         from kivy.uix.boxlayout import BoxLayout
         from kivy.uix.textinput import TextInput
         
-        content = BoxLayout(orientation='vertical', spacing=10, padding=10)
-        password_input = TextInput(password=True, hint_text="Enter password", multiline=False)
-        content.add_widget(Label(text="🔐 PAX WALLET"))
+        content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+        password_input = TextInput(password=True, hint_text="Enter password",
+                                   multiline=False, size_hint_y=None, height='44dp')
+        content.add_widget(Label(text="PAX WALLET", size_hint_y=None, height='28dp'))
         content.add_widget(password_input)
-        
-        btn_box = BoxLayout(size_hint_y=0.3, spacing=5)
+
+        btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
         btn_unlock = Button(text="Unlock")
         btn_box.add_widget(btn_unlock)
         content.add_widget(btn_box)
         
-        popup = Popup(title="Unlock", content=content, size_hint=(0.8, 0.4))
+        popup = Popup(title="Unlock", content=content, size_hint=(0.9, 0.45))
         
         def do_unlock(instance):
             password = password_input.text
@@ -689,7 +2357,16 @@ class PaxWalletApp(App):
                 if balance.get("success"):
                     self.home_screen.update_balance(balance.get("balance", 0), balance.get("crypto", "XRP"))
             else:
-                content.add_widget(Label(text="❌ Wrong password", color=(1, 0, 0, 1)))
+                try:
+                    wallets = self.backend.list_wallets() or []
+                except Exception:
+                    wallets = []
+                if not wallets:
+                    # primo avvio: nessun wallet presente -> si entra per crearlo
+                    self._password = password
+                    popup.dismiss()
+                else:
+                    content.add_widget(Label(text="Wrong password", color=(1, 0, 0, 1)))
         
         btn_unlock.bind(on_press=do_unlock)
         password_input.bind(on_text_validate=do_unlock)
