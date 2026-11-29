@@ -277,20 +277,15 @@ class XamanSecretNumbersBridge:
             self._use_python_fallback = True
     
     def numbers_to_seed(self, numbers: List[str]) -> str:
-        """Convert numbers to seed - SEMPRE Node.js per Xaman"""
-        if not self._nodejs_available:
-            raise ValueError("❌ Node.js is required for Xaman secret numbers")
-        if self._use_python_fallback:
-            raise ValueError("❌ Cannot use Python fallback for Xaman numbers")
-        return self._numbers_to_seed_nodejs(numbers)
-    
+        """Converte i secret numbers Xaman in family seed (puro Python, no Node)."""
+        return self._numbers_to_seed_python(numbers)
+
     def numbers_to_address(self, numbers: List[str]) -> str:
-        if self._use_python_fallback:
-            seed = self._numbers_to_seed_python(numbers)
-            public_key, _ = keypairs.derive_keypair(seed)
-            return keypairs.derive_classic_address(public_key)
-        return self._numbers_to_address_nodejs(numbers)
-    
+        """Indirizzo XRPL derivato dai secret numbers (puro Python, no Node)."""
+        seed = self._numbers_to_seed_python(numbers)
+        public_key, _ = keypairs.derive_keypair(seed)
+        return keypairs.derive_classic_address(public_key)
+
     def _run_nodejs_script(self, numbers: List[str], return_field: str) -> str:
         """Run Node.js script to convert numbers - returns requested field"""
         if not numbers or len(numbers) != 8:
@@ -378,20 +373,39 @@ class XamanSecretNumbersBridge:
     def _numbers_to_address_nodejs(self, numbers: List[str]) -> str:
         return self._run_nodejs_script(numbers, "address")
     
-    def _numbers_to_seed_python(self, numbers: List[str]) -> str:
-        if len(numbers) != 8:
-            raise ValueError(f"Need 8 numbers, got {len(numbers)}")
-        for num in numbers:
-            if not num.isdigit() or len(num) != 6:
-                raise ValueError(f"Invalid number: {num}")
-            if not (0 <= int(num) <= 999999):
-                raise ValueError(f"Number out of range: {num}")
+    def _numbers_to_entropy(self, numbers: List[str]) -> bytes:
+        """8 gruppi da 6 cifre (5 dati + 1 checksum) -> 16 byte di entropia.
+
+        Stesso algoritmo di ``xrpl-secret-numbers`` (Xaman):
+        ``checksum = int(gruppo[:5]) * (posizione * 2 + 1) % 9``
+        """
+        if not numbers or len(numbers) != 8:
+            raise ValueError(f"Servono 8 numeri, ricevuti {len(numbers)}")
+
         entropy = bytearray()
-        for num_str in numbers:
-            num = int(num_str)
-            entropy.extend(num.to_bytes(3, 'big'))
-        full_bytes = bytes([0x01]) + bytes(entropy)
-        return base58.b58encode(full_bytes).decode()
+        for i, raw in enumerate(numbers):
+            group = re.sub(r"[^0-9]", "", str(raw))
+            if len(group) != 6:
+                raise ValueError(f"Numero non valido: {raw} (servono 6 cifre)")
+            value = int(group[:5])
+            checksum = int(group[5])
+            if value * (i * 2 + 1) % 9 != checksum:
+                raise ValueError(
+                    f"Numero non valido (checksum errato) in posizione {i + 1}")
+            entropy += value.to_bytes(2, "big")
+        return bytes(entropy)
+
+    def _numbers_to_seed_python(self, numbers: List[str]) -> str:
+        """Secret numbers Xaman -> family seed, senza Node.js.
+
+        ``PAX_SECRET_NUMBERS_ALGORITHM=ed25519`` per i wallet ED25519.
+        """
+        entropy = self._numbers_to_entropy(numbers)
+        algo_name = os.environ.get(
+            "PAX_SECRET_NUMBERS_ALGORITHM", "secp256k1").strip().lower()
+        algorithm = (CryptoAlgorithm.ED25519 if algo_name == "ed25519"
+                     else CryptoAlgorithm.SECP256K1)
+        return keypairs.generate_seed(entropy=entropy.hex(), algorithm=algorithm)
 
 
 # ============================================================
@@ -845,8 +859,8 @@ class _XrpMixin:
                 raise ValueError(f"❌ '{num}' invalid (need 6 digits)")
         
         try:
-            # USA SEMPRE IL BRIDGE NODE.JS PER XAMAN
-            # MAI il fallback Python per i numeri!
+            # Secret numbers Xaman: conversione in puro Python
+            # (nessuna dipendenza da Node.js / npm)
             xrp_seed = self.bridge.numbers_to_seed(numbers)
             address = self.bridge.numbers_to_address(numbers)
             wallet = XRPWallet.from_seed(xrp_seed)
