@@ -1311,12 +1311,27 @@ class ReticulumScreen(Screen):
         self._show_text("RNS status", "\n".join(lines) or "Nessun dato")
 
     def start_gateway(self, instance=None):
-        result = self.app.backend.start_gateway()
+        # Senza wallet sbloccato il backend (e quindi RNS) non esiste ancora
+        if not self.app.backend:
+            self.status_label.text = I18N.short('unlock_wallet', 'Sblocca il wallet')
+            return
+        try:
+            result = self.app.backend.start_gateway() or {}
+        except Exception as exc:
+            self.status_label.text = f"Errore: {exc}"[:60]
+            return
         self.status_label.text = ("Gateway started" if result.get("success")
                                   else str(result.get("message", "Errore"))[:50])
 
     def stop_gateway(self, instance=None):
-        result = self.app.backend.stop_gateway()
+        if not self.app.backend:
+            self.status_label.text = I18N.short('unlock_wallet', 'Sblocca il wallet')
+            return
+        try:
+            result = self.app.backend.stop_gateway() or {}
+        except Exception as exc:
+            self.status_label.text = f"Errore: {exc}"[:60]
+            return
         self.status_label.text = ("Gateway stopped" if result.get("success")
                                   else str(result.get("message", "Errore"))[:50])
 
