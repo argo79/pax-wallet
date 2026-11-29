@@ -284,7 +284,7 @@ class ReticulumView(ListViewWithDetail):
         self.output_list.addItem(item)
 
     def add_peer_item(self, peer):
-        name = str(peer.get('name', 'UNKNOWN'))[:16]
+        name = str((peer.get('name') or 'UNKNOWN'))[:16]
         sc = round(peer.get('_score', 0))
         hops = str(peer.get('hops', '?'))
         rtt = peer.get('latency_ms')
@@ -309,7 +309,7 @@ class ReticulumView(ListViewWithDetail):
         self.output_list.addItem(item)
 
     def add_wallet_item(self, w):
-        name = w.get('name', self.tr("unknown"))
+        name = w.get('name') or self.tr("unknown")
         w_id = w.get('wallet_id', '?')
         hops = w.get('hops', '?')
         text = f"{name} ({w_id[:16]}...) Hops:{hops}"
@@ -427,7 +427,7 @@ class ReticulumView(ListViewWithDetail):
                     stato = r.get('status', 'UNKNOWN')
                     internet = "🌐 SI" if r.get('has_internet') else "📡 NO"
                     tor = r.get('tor_status', '—')
-                    text = f"{r.get('name', 'UNKNOWN')} - {stato} {self.tr('internet')}:{internet} TOR:{tor} Hops:{r.get('hops', '?')}"
+                    text = f"{(r.get('name') or 'UNKNOWN')} - {stato} {self.tr('internet')}:{internet} TOR:{tor} Hops:{r.get('hops', '?')}"
                     item = QListWidgetItem(text)
                     item.setData(Qt.UserRole, {"type": "test_result", "data": r})
                     self.output_list.addItem(item)
@@ -452,7 +452,7 @@ class ReticulumView(ListViewWithDetail):
             gw = result.get("gateway", {})
             if gw:
                 self.add_gateway_item(gw)
-                self.show_status(f"{self.tr('found_gateways')}: {gw.get('name', 'UNKNOWN')}")
+                self.show_status(f"{self.tr('found_gateways')}: {(gw.get('name') or 'UNKNOWN')}")
             else:
                 self.output(f"❌ {self.tr('no_gateway_for')} {asset}")
                 self.show_status(f"{self.tr('no_gateway_for')} {asset}", True)
@@ -486,7 +486,7 @@ class ReticulumView(ListViewWithDetail):
             self.output("-" * 240)
             
             for idx, p in enumerate(peers, 1):
-                name = str(p.get('name', 'UNKNOWN'))[:16]
+                name = str((p.get('name') or 'UNKNOWN'))[:16]
                 sc = round(p.get('_score', 0))
                 rel = round(p.get('reliability', 0), 2)
                 hops = str(p.get('hops', '?'))
@@ -550,7 +550,7 @@ class ReticulumView(ListViewWithDetail):
             
             if peers:
                 b = peers[0]
-                self.output(f"\n🏆 {self.tr('best_peer')}: {b.get('name', 'UNKNOWN')}")
+                self.output(f"\n🏆 {self.tr('best_peer')}: {(b.get('name') or 'UNKNOWN')}")
                 self.output(f"   {self.tr('score')}: {round(b.get('_score', 0))} | {self.tr('rel')}: {b.get('reliability', 0):.2f} | {self.tr('rep')}: {b.get('reputation', 50)}")
                 self.output(f"   Hops: {b.get('hops', '?')} | {self.tr('rtt_short')}: {b.get('latency_ms', '?')}ms")
                 
@@ -599,7 +599,7 @@ class ReticulumView(ListViewWithDetail):
             self.show_status(self.tr("no_gateways_found"), True)
             return
         
-        items = [f"{gw.get('name', 'UNKNOWN')} ({gw.get('gateway_id', '?')[:16]}...)" for gw in gateways]
+        items = [f"{(gw.get('name') or 'UNKNOWN')} ({gw.get('gateway_id', '?')[:16]}...)" for gw in gateways]
         choice, ok = QInputDialog.getItem(self, self.tr("choose_gateway"), self.tr("select_gateway") + ":", items, 0, False)
         if not ok:
             return
@@ -635,7 +635,7 @@ class ReticulumView(ListViewWithDetail):
             self.show_status(self.tr("no_gateways_found"), True)
             return
         
-        items = [f"{gw.get('name', 'UNKNOWN')} ({gw.get('gateway_id', '?')[:16]}...)" for gw in gateways]
+        items = [f"{(gw.get('name') or 'UNKNOWN')} ({gw.get('gateway_id', '?')[:16]}...)" for gw in gateways]
         choice, ok = QInputDialog.getItem(self, self.tr("remove_gateway_confirm"), self.tr("select_gateway") + ":", items, 0, False)
         if not ok:
             return

@@ -1699,7 +1699,7 @@ class PaxWalletCLI:
             print("\n" + "=" * 50)
             print("  📡 RETICULUM")
             print("=" * 50)
-            print(f"  Gateway Name:   {gateway_status.get('name', 'UNKNOWN')}")
+            print(f"  Gateway Name:   {gateway_(status.get('name') or 'UNKNOWN')}")
             print(f"  Gateway:        {'✅ Active' if status.get('gateway_active') else '❌ Stopped'}")
             print(f"  Known peers:    {status.get('wallet_count', 0)}")
             print(f"  Internet mode:  {internet_status}")
@@ -1763,7 +1763,7 @@ class PaxWalletCLI:
             
             print_bold("\n📊 GATEWAY STATUS")
             print("=" * 60)
-            print(f"   Name:           {status.get('name', 'UNKNOWN')}")
+            print(f"   Name:           {(status.get('name') or 'UNKNOWN')}")
             print(f"   Running:        {status.get('running', False)}")
             print(f"   Gateway:        {status.get('is_gateway', False)}")
             print(f"   PID:            {status.get('pid', 'N/A')}")
@@ -1820,7 +1820,7 @@ class PaxWalletCLI:
         print("-" * 100)
         
         for gw in gateways:
-            name = gw.get('name', 'Sconosciuto')[:18]
+            name = (gw.get('name') or 'Sconosciuto')[:18]
             gw_id = gw.get('gateway_id', '?')
             first_seen = gw.get('first_seen')
             last_seen = gw.get('last_seen')
@@ -1851,7 +1851,7 @@ class PaxWalletCLI:
         print("-" * 100)
         
         for w in wallets:
-            name = w.get('name', 'Sconosciuto')[:18]
+            name = (w.get('name') or 'Sconosciuto')[:18]
             w_id = w.get('wallet_id', '?')
             first_seen = w.get('first_seen')
             last_seen = w.get('last_seen')
@@ -1892,7 +1892,7 @@ class PaxWalletCLI:
         print("-" * 280)
         
         for idx, p in enumerate(peers, 1):
-            name = str(p.get('name', 'UNKNOWN'))[:18]
+            name = str((p.get('name') or 'UNKNOWN'))[:18]
             sc = round(p.get('_score', 0))
             rel = round(p.get('reliability', 0), 2)
             rep = p.get('reputation', 50)
@@ -1954,7 +1954,7 @@ class PaxWalletCLI:
         
         if peers:
             b = peers[0]
-            print_bold(self.t("cmd_peer_metrics.n_miglior_peer_b_get_name_unknown", arg1=b.get('name', 'UNKNOWN')))
+            print_bold(self.t("cmd_peer_metrics.n_miglior_peer_b_get_name_unknown", arg1=(b.get('name') or 'UNKNOWN')))
             print(f"   Hops: {b.get('hops', '?')} | RTT: {b.get('latency_ms', '?')}ms")
             print(f"   XRP: {'✅' if b.get('xrp_reachable') else '❌'} ({b.get('xrp_latency_ms', '?')}ms)")
             print(f"   Stellar: {'✅' if b.get('stellar_reachable') else '❌'} ({b.get('stellar_latency_ms', '?')}ms)")
@@ -1985,7 +1985,7 @@ class PaxWalletCLI:
             
             print_bold(self.t("cmd_best_gateway.n_miglior_gateway_per_asset_upper", arg1=asset.upper()))
             print("=" * 70)
-            print(self.t("cmd_best_gateway.nome_gw_get_name_unknown", arg1=gw.get('name', 'UNKNOWN')))
+            print(self.t("cmd_best_gateway.nome_gw_get_name_unknown", arg1=(gw.get('name') or 'UNKNOWN')))
             print(f"   Gateway ID:     {gw.get('gateway_id', 'N/A')}")
             print(f"   Hops:           {gw.get('hops', '?')}")
             print(f"   RTT Reticulum:  {gw.get('latency_ms', '?')}ms")
@@ -2052,7 +2052,7 @@ class PaxWalletCLI:
         print_blue(self.t("cmd_request_info.gateway_disponibili"))
         print(self.t("cmd_request_info.trovati_len_gateways_gateway_escluso_se_", arg1=len(gateways)))
         for i, gw in enumerate(gateways, 1):
-            name = gw.get('name', 'UNKNOWN')
+            name = (gw.get('name') or 'UNKNOWN')
             gw_id = gw.get('gateway_id', '?')
             hops = gw.get('hops', '?')
             rssi = gw.get('rssi')
@@ -2121,7 +2121,7 @@ class PaxWalletCLI:
             tor_status = r.get('tor_status', '—')
             hops = r.get('hops', '?')
             
-            print(f"{idx:<3} {r.get('name', 'UNKNOWN'):<20} {reticulum_status:<12} {internet_status:<10} {tor_status:<8} {hops:<6}")
+            print(f"{idx:<3} {(r.get('name') or 'UNKNOWN'):<20} {reticulum_status:<12} {internet_status:<10} {tor_status:<8} {hops:<6}")
         
         print("-" * 100)
         print(self.t("cmd_test_gateways.n_legenda"))
@@ -2159,7 +2159,7 @@ class PaxWalletCLI:
         print("-" * 80)
         
         for i, gw in enumerate(gateways, 1):
-            name = gw.get('name', 'UNKNOWN')[:18]
+            name = (gw.get('name') or 'UNKNOWN')[:18]
             gw_id = gw.get('gateway_id', '?')
             last_seen = gw.get('last_seen')
             if last_seen:
@@ -2184,7 +2184,7 @@ class PaxWalletCLI:
             
             gw = gateways[idx]
             gw_id = gw.get('gateway_id')
-            name = gw.get('name', 'UNKNOWN')
+            name = (gw.get('name') or 'UNKNOWN')
             
             print(self.t("cmd_remove_gateway.n_stai_per_rimuovere_name_gw_id_16", name=name, arg2=gw_id[:16]))
             confirm = input(self.t("cmd_remove_gateway.confermi_s_n")).strip().lower()

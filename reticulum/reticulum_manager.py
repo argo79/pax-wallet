@@ -1537,7 +1537,7 @@ class ReticulumManager:
                 if gw.get('quality') is not None:
                     parts.append(f"Q:{gw.get('quality')}%")
                 
-                print(f"      - {gw.get('name', 'Sconosciuto')}) ({gw.get('gateway_id')}) {' '.join(parts)}")
+                print(f"      - {gw.get('name') or 'Sconosciuto'}) ({gw.get('gateway_id')}) {' '.join(parts)}")
         else:
             print(f"   ⚠️ Nessun gateway trovato nella cache (ultimi {discover_since//3600} ore)")
         
