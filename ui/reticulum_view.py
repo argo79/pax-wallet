@@ -188,7 +188,7 @@ class ReticulumView(ListViewWithDetail):
         if data.get("type") == "gateway":
             gw = data.get("data")
             html = f"""
-            <b>{self.tr('name')}:</b> {gw.get('name', 'N/A')}<br>
+            <b>{self.tr('name')}:</b> {gw.get('name') or 'N/A'}<br>
             <b>{self.tr('gateway_id')}:</b> {gw.get('gateway_id', 'N/A')}<br>
             <b>Hops:</b> {gw.get('hops', '?')}<br>
             <b>{self.tr('rssi')}:</b> {gw.get('rssi', 'N/A')} dBm<br>
@@ -273,7 +273,7 @@ class ReticulumView(ListViewWithDetail):
             self.set_detail_text(self.tr("no_details_available"))
 
     def add_gateway_item(self, gw):
-        name = gw.get('name', self.tr("unknown"))
+        name = gw.get('name') or self.tr("unknown")
         gw_id = gw.get('gateway_id', '?')
         hops = gw.get('hops', '?')
         rssi = gw.get('rssi')

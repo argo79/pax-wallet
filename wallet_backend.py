@@ -2612,8 +2612,13 @@ class WalletBackend:
             gw_id = p.get('gateway_id')
             if gw_id and gw_id in gw_map:
                 gw = gw_map[gw_id]
-                p['name'] = gw.get('name', p.get('name', 'UNKNOWN'))
-                p['hops'] = gw.get('hops', p.get('hops', '?'))
+                # Non sovrascrivere un nome/hops validi con None/UNKNOWN
+                announced_name = gw.get('name')
+                if not announced_name or str(announced_name).strip().upper() == 'UNKNOWN':
+                    announced_name = p.get('name') or 'UNKNOWN'
+                p['name'] = announced_name
+                announced_hops = gw.get('hops')
+                p['hops'] = announced_hops if announced_hops is not None else p.get('hops', '?')
                 if gw.get('last_seen', 0) > p.get('last_seen', 0):
                     p['last_seen'] = gw.get('last_seen')
             p['tor_enabled'] = p.get('tor_enabled', False)
@@ -2697,7 +2702,7 @@ class WalletBackend:
         return {"success": True, "gateway": best, "message": self.t("backend.get_balance.ok")} if best else {"success": False, "message": self.t("backend.get_best_gateway.no_gateway_found")}
 
     def _show_single_peer(self, peer: Dict):
-        print_bold(self.t("backend.show_single_peer.n_peer_peer_get_name_unknown", arg1=peer.get('name', 'UNKNOWN')))
+        print_bold(self.t("backend.show_single_peer.n_peer_peer_get_name_unknown", arg1=peer.get('name') or 'UNKNOWN'))
         print("=" * 120)
         print(self.t("backend.show_single_peer.id_38_hops_6_rtt_10_xrp_14_stellar_14_re", arg1='ID', arg2='Hops', arg3='RTT', arg4='XRP', arg5='Stellar', arg6='Rep', arg7='Internet', arg8='TOR', arg9='Ultimo visto'))
         print("-" * 120)
