@@ -135,6 +135,20 @@ class AnnounceHandler:
                         name = decoded
                 except Exception:
                     name = None
+
+            # RNS azzera il nome memorizzato quando riceve un announce senza
+            # app_data (Identity.remember sovrascrive entry[3] con None). In quel
+            # caso si riusa il nome gia' noto invece di degradare a UNKNOWN.
+            if name is None:
+                prev = self.cache.get(peer_hash)
+                if prev and prev.get("gateway_name"):
+                    name = prev.get("gateway_name")
+                elif self.sqlite_cache is not None:
+                    try:
+                        name = self.sqlite_cache.get_known_name(peer_hash)
+                    except Exception:
+                        name = None
+
             display_name = name or "UNKNOWN"
             
             hops = None
@@ -1360,12 +1374,28 @@ class ReticulumManager:
         
         print("📡 Gateway in attesa di avvio. Usa 'Avvia gateway'.")
 
+    def _announce_app_data(self) -> bytes:
+        """Nome del gateway come app_data: viaggia in chiaro in OGNI annuncio.
+
+        set_default_app_data() fa si' che il nome sia presente anche negli
+        announce generati da RNS (es. path response), che altrimenti partirebbero
+        senza payload azzerando il nome memorizzato nei peer.
+        """
+        name = (self.config.gateway_name or "Gateway").strip() or "Gateway"
+        data = name.encode("utf-8")
+        try:
+            if self.gateway_dest:
+                self.gateway_dest.set_default_app_data(data)
+        except Exception as e:
+            print(f"⚠️ Impossibile impostare default_app_data: {e}")
+        return data
+
     def _announce_loop(self):
         while self.is_gateway:
             time.sleep(self.config.announce_interval)
             if self.is_gateway and self.gateway_dest:
                 try:
-                    self.gateway_dest.announce(app_data=self.config.gateway_name.encode("utf-8"))
+                    self.gateway_dest.announce(app_data=self._announce_app_data())
                     print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 📢 Gateway annunciato: {self.config.gateway_name}")
                 except Exception as e:
                     print(f"⚠️ Errore announce: {e}")
@@ -1447,7 +1477,7 @@ class ReticulumManager:
         else:
             print("⚠️ Metrics non disponibile, server /info non avviato")
         
-        announce_data = self.config.gateway_name.encode("utf-8")
+        announce_data = self._announce_app_data()
         self.gateway_dest.announce(app_data=announce_data)
         print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 📢 Annuncio inviato: {self.config.gateway_name}")
         

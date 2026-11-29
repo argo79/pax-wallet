@@ -121,6 +121,29 @@ class AnnounceCache:
             print(f"⚠️ Errore aggiornamento nome gateway: {e}")
             return False
 
+    def get_known_name(self, peer_id: str) -> str:
+        """Recupera il nome gia' noto (gateway o wallet) per un destination hash."""
+        if not peer_id:
+            return None
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                c = conn.cursor()
+                for table, column in (('gateway_announces', 'gateway_id'),
+                                      ('wallet_announces', 'wallet_id')):
+                    try:
+                        c.execute(
+                            f"SELECT name FROM {table} WHERE {column} = ? "
+                            "AND name IS NOT NULL AND name != '' AND UPPER(name) != 'UNKNOWN'",
+                            (peer_id,))
+                        row = c.fetchone()
+                    except sqlite3.Error:
+                        row = None
+                    if row and row[0]:
+                        return row[0]
+        except Exception as e:
+            print(f"⚠️ Errore lettura nome noto: {e}")
+        return None
+
     def get_gateway_announces(self, limit: int = 100, since: int = None) -> List[Dict]:
         """Recupera gli annunci gateway"""
         try:
