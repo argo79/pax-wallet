@@ -127,12 +127,15 @@ class AnnounceHandler:
             self.count += 1
             peer_hash = destination_hash.hex()
             
-            name = "UNKNOWN"
+            name = None
             if app_data:
                 try:
-                    name = app_data.decode("utf-8")
-                except:
-                    name = "UNKNOWN"
+                    decoded = app_data.decode("utf-8").strip()
+                    if decoded:
+                        name = decoded
+                except Exception:
+                    name = None
+            display_name = name or "UNKNOWN"
             
             hops = None
             interface = None
@@ -194,7 +197,7 @@ class AnnounceHandler:
                 if interface:
                     parts.append(f"IFACE:{interface[:20]}")
                 
-                print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 📢 GATEWAY: {name} ({peer_hash}) {' '.join(parts)}")
+                print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 📢 GATEWAY: {display_name} ({peer_hash}) {' '.join(parts)}")
                 
             elif self.aspect_filter == "rns.rec.wallet":
                 self.sqlite_cache.add_wallet_announce(
@@ -218,9 +221,9 @@ class AnnounceHandler:
                 if snr is not None:
                     parts.append(f"SNR:{snr}dB")
                 
-                print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 📢 WALLET: {name} ({peer_hash}) {' '.join(parts)}")
+                print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 📢 WALLET: {display_name} ({peer_hash}) {' '.join(parts)}")
             else:
-                print(f"📢 ANNUNCIO: {name} ({peer_hash})")
+                print(f"📢 ANNUNCIO: {display_name} ({peer_hash})")
     
     def get_cache_snapshot(self):
         with self.lock:

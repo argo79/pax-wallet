@@ -195,7 +195,7 @@ class ReticulumView(ListViewWithDetail):
             <b>{self.tr('snr')}:</b> {gw.get('snr', 'N/A')} dB<br>
             <b>{self.tr('quality')}:</b> {gw.get('quality', 'N/A')}%<br>
             <b>{self.tr('interface')}:</b> {gw.get('interface', 'N/A')}<br>
-            <b>{self.tr('first_seen')}:</b> {gw.get('first_seen', 'N/A')}<br>
+            <b>{self.tr('first_seen')}:</b> {self._format_time_ago(gw.get('first_seen', 0))}<br>
             <b>{self.tr('last_seen')}:</b> {self._format_time_ago(gw.get('last_seen', 0))}
             """
             self.set_detail_html(html)

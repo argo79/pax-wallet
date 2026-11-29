@@ -189,6 +189,56 @@ def save_prefs(prefs):
         print(f"[ui] save_prefs: {exc}")
 
 
+RNS_CONFIG_TEMPLATE = """[reticulum]
+  enable_transport = No
+  share_instance = Yes
+  shared_instance_port = 37428
+  instance_control_port = 37429
+  panic_on_interface_error = No
+
+[logging]
+  loglevel = 4
+
+[interfaces]
+  [[Default Interface]]
+    type = AutoInterface
+    interface_enabled = True
+{tcp_block}"""
+
+
+def ensure_rns_config(host=None, port=4242):
+    """Scrive/aggiorna ``files/.reticulum/config`` (gateway TCP opzionale).
+
+    Android non riceve multicast (manca CHANGE_WIFI_MULTICAST_STATE), quindi
+    AutoInterface non scopre i peer in LAN: un TCPClientInterface verso il
+    gateway risolve in modo deterministico.
+    """
+    from paths import data_dir
+
+    config_dir = data_dir() / '.reticulum'
+    try:
+        config_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        print(f"[rns] config dir: {exc}")
+        return None
+
+    config_file = config_dir / 'config'
+    if host:
+        tcp_block = (f"\n  [[PAX Gateway]]\n"
+                     f"    type = TCPClientInterface\n"
+                     f"    interface_enabled = True\n"
+                     f"    target_host = {host}\n"
+                     f"    target_port = {int(port)}\n")
+        config_file.write_text(
+            RNS_CONFIG_TEMPLATE.format(tcp_block=tcp_block), encoding='utf-8')
+        print(f"[rns] gateway TCP impostato: {host}:{port}")
+    elif not config_file.exists():
+        config_file.write_text(
+            RNS_CONFIG_TEMPLATE.format(tcp_block=''), encoding='utf-8')
+        print("[rns] config RNS predefinita creata")
+    return config_file
+
+
 def confirm_dialog(title, message, on_confirm, confirm_text="Conferma"):
     """Popup di conferma: chiama ``on_confirm()`` solo se l'utente accetta."""
     from kivy.uix.popup import Popup
@@ -1598,6 +1648,17 @@ class SettingsScreen(Screen):
         box_port.add_widget(btn_port)
         inner.add_widget(box_port)
 
+        # Gateway RNS (TCP) per la modalità Reticulum
+        box_rns = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
+        box_rns.add_widget(Label(text="RNS GW:"))
+        self.rns_gw_input = TextInput(hint_text="192.168.1.10:4242",
+                                      multiline=False)
+        box_rns.add_widget(self.rns_gw_input)
+        btn_rns = Button(text="Salva", size_hint_x=0.35)
+        btn_rns.bind(on_press=self.set_rns_gateway)
+        box_rns.add_widget(btn_rns)
+        inner.add_widget(box_rns)
+
         # Password
         btn_password = Button(text=I18N.short('change_password', 'Change Password'),
                               size_hint_y=None, height='46dp')
@@ -1657,6 +1718,33 @@ class SettingsScreen(Screen):
             self.app.backend.set_use_tor(not self.app.backend.use_tor)
             self.refresh_status()
 
+
+    def set_rns_gateway(self, instance):
+        """Imposta il gateway RNS (IP:porta) usato in modalità Reticulum."""
+        raw = self.rns_gw_input.text.strip()
+        if not raw:
+            self.status_label.text = "Inserisci IP:porta"
+            return
+        host, _, port = raw.partition(":")
+        host = host.strip()
+        try:
+            port = int((port or "4242").strip())
+        except ValueError:
+            self.status_label.text = "Porta non valida"
+            return
+        if not host:
+            self.status_label.text = "IP non valido"
+            return
+        try:
+            ensure_rns_config(host, port)
+        except Exception as exc:
+            self.status_label.text = f"Errore config RNS: {str(exc)[:30]}"
+            return
+        prefs = load_prefs()
+        prefs['rns_gateway'] = f"{host}:{port}"
+        save_prefs(prefs)
+        self.app._prefs = prefs
+        self.status_label.text = f"RNS gw {host}:{port} — riavvia l'app"
 
     def set_tor_port(self, instance):
         """Imposta la porta SOCKS di TOR."""
@@ -2324,6 +2412,7 @@ class PaxWalletApp(App):
         return False
 
     def unlock(self, dt):
+        self._apply_rns_gateway()
         from kivy.uix.popup import Popup
         from kivy.uix.boxlayout import BoxLayout
         from kivy.uix.textinput import TextInput
@@ -2372,6 +2461,18 @@ class PaxWalletApp(App):
         password_input.bind(on_text_validate=do_unlock)
         popup.open()
     
+    def _apply_rns_gateway(self):
+        """Scrive la config RNS (con gateway TCP se configurato)."""
+        try:
+            gateway = (self._prefs or {}).get('rns_gateway', '').strip()
+            if gateway:
+                host, _, port = gateway.partition(":")
+                ensure_rns_config(host.strip(), int((port or "4242").strip()))
+            else:
+                ensure_rns_config()
+        except Exception as exc:
+            print(f"[rns] applicazione config: {exc}")
+
     def update_status(self, dt):
         if not self.backend:
             return

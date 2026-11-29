@@ -29,7 +29,7 @@ def _t(key: str, **params) -> str:
 # ============================================================
 # VERSIONE
 # ============================================================
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 __version__ = VERSION
 
 # ============================================================
@@ -390,6 +390,16 @@ class WalletBackend:
         
         best = self.metrics.get_best_gateway(asset)
         
+        # scarta un gateway non visto recentemente (metriche aggiornate ogni ora)
+        if best:
+            try:
+                last_seen = int(best.get('last_seen') or 0)
+            except (TypeError, ValueError):
+                last_seen = 0
+            if last_seen and (int(time.time()) - last_seen) > 3600:
+                print_yellow("[reticulum] gateway migliore non visto da oltre 60 minuti: lo ignoro")
+                best = None
+
         if best:
             if self.use_tor:
                 if not (best.get('tor_enabled') and best.get('tor_reachable')):
@@ -422,7 +432,69 @@ class WalletBackend:
         print_red(self.t("backend.select_best_gateway.nessun_gateway_disponibile_con_internet"))
         return None
 
-    def _send_reticulum_request(self, gateway_id: str, request: Dict, timeout: int = 60) -> Optional[Dict]:
+    def _reticulum_gateway_candidates(self, limit: int = 3, asset: str = None) -> List[Dict]:
+        """Migliori gateway disponibili (recenti, escluso se stesso, TOR-aware)."""
+        if not self.metrics or not self.reticulum:
+            return []
+        try:
+            peers = self.metrics.get_all_peers() or []
+        except Exception:
+            peers = []
+        if not peers:
+            return []
+
+        my_id = getattr(self.reticulum, 'gateway_address', None)
+        now = int(time.time())
+        max_age = 3600
+
+        candidates = []
+        for peer in peers:
+            gw_id = peer.get('gateway_id')
+            if not gw_id or gw_id == my_id:
+                continue
+            try:
+                last_seen = int(peer.get('last_seen') or 0)
+            except (TypeError, ValueError):
+                last_seen = 0
+            if last_seen and (now - last_seen) > max_age:
+                continue
+            if self.use_tor and not (peer.get('tor_enabled') and peer.get('tor_reachable')):
+                continue
+            if asset:
+                assets = peer.get('assets') or []
+                if isinstance(assets, str):
+                    if asset not in assets:
+                        continue
+                elif asset not in assets:
+                    continue
+            candidates.append(peer)
+
+        candidates.sort(key=lambda x: (
+            x.get('hops') if x.get('hops') is not None else 999,
+            x.get('latency_ms') if x.get('latency_ms') is not None else 99999,
+            -(x.get('reputation') or 0),
+        ))
+        return candidates[:limit]
+
+    def _send_reticulum_request(self, gateway_id: str, request: Dict, timeout: int = 90,
+                                allow_fallback: bool = True) -> Optional[Dict]:
+        """Invia la richiesta al gateway indicato; se fallisce prova gli altri."""
+        response = self._send_reticulum_request_once(gateway_id, request, timeout)
+        if response or not allow_fallback:
+            return response
+
+        for peer in self._reticulum_gateway_candidates(limit=3):
+            other = peer.get('gateway_id')
+            if not other or other == gateway_id:
+                continue
+            name = peer.get('name') or str(other)[:16]
+            print_yellow(f"[reticulum] fallback sul gateway {name} (hops {peer.get('hops', '?')})")
+            response = self._send_reticulum_request_once(other, request, timeout)
+            if response:
+                return response
+        return None
+
+    def _send_reticulum_request_once(self, gateway_id: str, request: Dict, timeout: int = 90) -> Optional[Dict]:
         if not self.reticulum:
             print_red(self.t("backend.send_reticulum_request.reticulum_non_disponibile"))
             return None
@@ -1585,24 +1657,34 @@ class WalletBackend:
         from crypto_signing import autofill_and_sign
         from xrpl.clients import JsonRpcClient
 
-        amount_drops = str(int(amount * DROPS_PER_XRP))
-        payment = Payment(account=address, destination=to_address, amount=amount_drops)
-        if destination_tag is not None:
-            payment.destination_tag = destination_tag
-        if memo:
-            memo_hex = memo.encode('utf-8').hex()
-            if len(memo_hex) % 2 != 0:
-                memo_hex = '0' + memo_hex
-            payment.memos = [Memo(memo_data=memo_hex)]
+        try:
+            amount_drops = str(int(amount * DROPS_PER_XRP))
+            # I modelli xrpl sono dataclass frozen: i campi vanno passati al costruttore
+            payment_params = {
+                "account": address,
+                "destination": to_address,
+                "amount": amount_drops,
+            }
+            if destination_tag is not None:
+                payment_params["destination_tag"] = int(destination_tag)
+            if memo:
+                memo_hex = memo.encode('utf-8').hex()
+                if len(memo_hex) % 2 != 0:
+                    memo_hex = '0' + memo_hex
+                payment_params["memos"] = [Memo(memo_data=memo_hex)]
 
-        urls = {"mainnet": XRP_NODE_URLS["mainnet"], "testnet": XRP_NODE_URLS["testnet"], "devnet": XRP_NODE_URLS["devnet"]}
-        client = JsonRpcClient(urls.get(network, urls["testnet"]))
-        wallet = self.wallet._xrp_manager.get_wallet()
-        signed_tx = autofill_and_sign(payment, client, wallet)
-        tx_blob = signed_tx.blob()
-        if not tx_blob:
-            return None, self.t("backend.sign_and_submit_trustline_reticulum.errore_tx_blob_vuoto")
-        return {"tx_blob": tx_blob, "network": network}, None
+            payment = Payment(**payment_params)
+
+            urls = {"mainnet": XRP_NODE_URLS["mainnet"], "testnet": XRP_NODE_URLS["testnet"], "devnet": XRP_NODE_URLS["devnet"]}
+            client = JsonRpcClient(urls.get(network, urls["testnet"]))
+            wallet = self.wallet._xrp_manager.get_wallet()
+            signed_tx = autofill_and_sign(payment, client, wallet)
+            tx_blob = signed_tx.blob()
+            if not tx_blob:
+                return None, self.t("backend.sign_and_submit_trustline_reticulum.errore_tx_blob_vuoto")
+            return {"tx_blob": tx_blob, "network": network}, None
+        except Exception as e:
+            return None, f"Errore costruzione transazione: {e}"
 
     def _build_xlm_payment_tx_data(self, address: str, to_address: str, amount: float, memo: str, network: str):
         """Costruisce il tx XDR firmato per un pagamento XLM. Ritorna (tx_data|None, errore|None)."""

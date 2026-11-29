@@ -12,7 +12,7 @@ source.exclude_dirs = venv,android_build,.buildozer,.buildozer.root,app,build,di
 android.add_libs_arm64_v8a = android_libs/arm64-v8a/libwallet_core.so
 source.exclude_patterns = test_*.py,*.md,*.log
 
-version = 1.1.0
+version = 1.1.1
 
 requirements = python3,kivy,openssl,libbz2,cffi,cryptography,pynacl,pycryptodome,coincurve,ifaddr,xrpl-py,ECPy,Deprecated,wrapt,types-Deprecated,ecdsa,base58,mnemonic,bip32,requests,charset-normalizer,websockets,httpx,anyio,toml,colorama,typing-extensions,rns,pyserial,stellar-sdk==15.0.0,pydantic==2.12.3,pydantic-core,annotated-types,typing-inspection,xdrlib3,requests-sse,qrcode,pillow,pyzbar
 

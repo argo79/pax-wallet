@@ -77,19 +77,28 @@ class AnnounceCache:
     def add_gateway_announce(self, gateway_id: str, name: str, identity_hash: str = None,
                             hops: int = None, interface: str = None,
                             rssi: float = None, snr: float = None, quality: float = None):
+        # Non sovrascrivere un nome gia' valido con UNKNOWN/vuoto
+        clean_name = str(name).strip() if name else None
+        if clean_name and clean_name.upper() == "UNKNOWN":
+            clean_name = None
+
         with sqlite3.connect(self.db_path) as conn:
             c = conn.cursor()
-            now = int(time.time())  # <-- TIMESTAMP ATTUALE!
-            
-            c.execute('SELECT first_seen FROM gateway_announces WHERE gateway_id = ?', (gateway_id,))
+            now = int(time.time())
+
+            c.execute('SELECT name, first_seen FROM gateway_announces WHERE gateway_id = ?', (gateway_id,))
             row = c.fetchone()
-            first_seen = row[0] if row else now
-            
-            c.execute('''
-                INSERT OR REPLACE INTO gateway_announces 
-                (gateway_id, name, identity_hash, hops, interface, rssi, snr, quality, last_seen, first_seen)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (gateway_id, name, identity_hash, hops, interface, rssi, snr, quality, now, first_seen))
+            if row:
+                previous_name, first_seen = row
+                if not clean_name and previous_name:
+                    clean_name = previous_name
+            else:
+                first_seen = now
+
+            sql = ('INSERT OR REPLACE INTO gateway_announces '
+                   '(gateway_id, name, identity_hash, hops, interface, rssi, snr, quality, last_seen, first_seen) '
+                   'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            c.execute(sql, (gateway_id, clean_name, identity_hash, hops, interface, rssi, snr, quality, now, first_seen))
             conn.commit()
     
     def get_gateway_announces(self, limit: int = 100, since: int = None) -> List[Dict]:
@@ -168,40 +177,38 @@ class AnnounceCache:
     def add_wallet_announce(self, wallet_id: str, name: str, identity_hash: str = None,
                            hops: int = None, interface: str = None,
                            rssi: float = None, snr: float = None, quality: float = None) -> bool:
-        """Aggiunge o aggiorna un annuncio wallet"""
+        # Aggiunge/aggiorna un annuncio wallet (preserva il nome valido)
         try:
+            clean_name = str(name).strip() if name else None
+            if clean_name and clean_name.upper() == "UNKNOWN":
+                clean_name = None
+
             with self.lock:
                 conn = sqlite3.connect(self.db_path)
                 c = conn.cursor()
-                
                 now = int(time.time())
-                
-                c.execute('''
-                    INSERT OR REPLACE INTO wallet_announces 
-                    (wallet_id, name, identity_hash, hops, interface, rssi, snr, quality, first_seen, last_seen)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT first_seen FROM wallet_announces WHERE wallet_id = ?), ?), ?)
-                ''', (
-                    wallet_id,
-                    name,
-                    identity_hash,
-                    hops,
-                    interface,
-                    rssi,
-                    snr,
-                    quality,
-                    wallet_id,
-                    now,
-                    now
-                ))
-                
+
+                c.execute('SELECT name, first_seen FROM wallet_announces WHERE wallet_id = ?', (wallet_id,))
+                row = c.fetchone()
+                if row:
+                    previous_name, first_seen = row
+                    if not clean_name and previous_name:
+                        clean_name = previous_name
+                else:
+                    first_seen = now
+
+                sql = ('INSERT OR REPLACE INTO wallet_announces '
+                       '(wallet_id, name, identity_hash, hops, interface, rssi, snr, quality, first_seen, last_seen) '
+                       'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                c.execute(sql, (wallet_id, clean_name, identity_hash, hops, interface, rssi, snr, quality, first_seen, now))
                 conn.commit()
                 conn.close()
                 return True
-                
+
         except Exception as e:
             print(f"⚠️ Errore salvataggio wallet annuncio: {e}")
             return False
-    
+
     def get_wallet_announces(self, limit: int = 100, since: int = None) -> List[Dict]:
         """Recupera gli annunci wallet"""
         try:
