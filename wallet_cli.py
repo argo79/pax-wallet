@@ -1699,7 +1699,7 @@ class PaxWalletCLI:
             print("\n" + "=" * 50)
             print("  📡 RETICULUM")
             print("=" * 50)
-            print(f"  Gateway Name:   {gateway_(status.get('name') or 'UNKNOWN')}")
+            print(f"  Gateway Name:   {gateway_status.get('name') or 'UNKNOWN'}")
             print(f"  Gateway:        {'✅ Active' if status.get('gateway_active') else '❌ Stopped'}")
             print(f"  Known peers:    {status.get('wallet_count', 0)}")
             print(f"  Internet mode:  {internet_status}")
