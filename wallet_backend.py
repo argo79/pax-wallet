@@ -2779,6 +2779,12 @@ class WalletBackend:
             peers = self.metrics.get_all_peers()
             for p in peers:
                 if p.get('gateway_id') == gateway_id:
+                    learned_name = p.get('name')
+                    if learned_name and self.reticulum:
+                        try:
+                            self.reticulum.update_gateway_announce_name(gateway_id, learned_name)
+                        except Exception:
+                            pass
                     return {"success": True, "peer": p, "message": self.t("backend.request_gateway_info.request_sent_and_response_received")}
             return {"success": True, "message": self.t("backend.request_gateway_info.request_sent_but_peer_not_found_in_cache")}
         else:
@@ -2829,6 +2835,14 @@ class WalletBackend:
                             has_internet = p.get('has_internet', False)
                             tor_enabled = p.get('tor_enabled', False)
                             tor_reachable = p.get('tor_reachable', False)
+                            learned_name = p.get('name')
+                            if learned_name:
+                                name = learned_name
+                                if self.reticulum:
+                                    try:
+                                        self.reticulum.update_gateway_announce_name(gw_id, learned_name)
+                                    except Exception:
+                                        pass
                             break
                     
                     if tor_enabled and tor_reachable:

@@ -101,6 +101,26 @@ class AnnounceCache:
             c.execute(sql, (gateway_id, clean_name, identity_hash, hops, interface, rssi, snr, quality, now, first_seen))
             conn.commit()
     
+    def update_gateway_name(self, gateway_id: str, name: str) -> bool:
+        """Aggiorna il nome di un gateway annunciato se mancante/UNKNOWN."""
+        if not gateway_id or not name:
+            return False
+        clean = str(name).strip()
+        if not clean or clean.upper() == 'UNKNOWN':
+            return False
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                c = conn.cursor()
+                c.execute(
+                    "UPDATE gateway_announces SET name = ? "
+                    "WHERE gateway_id = ? AND (name IS NULL OR name = '' OR UPPER(name) = 'UNKNOWN')",
+                    (clean, gateway_id))
+                conn.commit()
+                return c.rowcount > 0
+        except Exception as e:
+            print(f"⚠️ Errore aggiornamento nome gateway: {e}")
+            return False
+
     def get_gateway_announces(self, limit: int = 100, since: int = None) -> List[Dict]:
         """Recupera gli annunci gateway"""
         try:

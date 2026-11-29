@@ -1508,6 +1508,17 @@ class ReticulumManager:
                 except:
                     pass
 
+    def update_gateway_announce_name(self, gateway_id: str, name: str) -> bool:
+        """Propaga nella cache annunci un nome appreso via info_response."""
+        handler = ReticulumManager._handler_gateway
+        if handler is None or not getattr(handler, 'sqlite_cache', None):
+            return False
+        try:
+            return handler.sqlite_cache.update_gateway_name(gateway_id, name)
+        except Exception as e:
+            print(f"⚠️ update_gateway_announce_name: {e}")
+            return False
+
     def discover_gateways(self) -> List[Dict]:
         print("🔍 Cerco gateway su Reticulum...")
         if ReticulumManager._handler_gateway is None:
@@ -1525,6 +1536,21 @@ class ReticulumManager:
         if gateways:
             my_id = self.gateway_address
             gateways = [g for g in gateways if g.get('gateway_id') != my_id]
+
+            # Arricchisce il nome con quello appreso dagli info_response (metrics)
+            try:
+                name_map = {
+                    p.get('gateway_id'): p.get('name')
+                    for p in (self.metrics.get_all_peers() or [])
+                    if p.get('name')
+                }
+            except Exception:
+                name_map = {}
+            for gw in gateways:
+                if not gw.get('name') or str(gw.get('name')).strip().upper() == 'UNKNOWN':
+                    learned = name_map.get(gw.get('gateway_id'))
+                    if learned:
+                        gw['name'] = learned
             print(f"   Trovati {len(gateways)} gateway (escluso se stesso)")
             for gw in gateways:
                 parts = []
