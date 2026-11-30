@@ -206,36 +206,96 @@ RNS_CONFIG_TEMPLATE = """[reticulum]
 {tcp_block}"""
 
 
-def ensure_rns_config(host=None, port=4242):
-    """Scrive/aggiorna ``files/.reticulum/config`` (gateway TCP opzionale).
+DEFAULT_RNS_GATEWAY = "93.44.160.196:4242"
 
-    Android non riceve multicast (manca CHANGE_WIFI_MULTICAST_STATE), quindi
-    AutoInterface non scopre i peer in LAN: un TCPClientInterface verso il
-    gateway risolve in modo deterministico.
-    """
+
+def rns_config_path():
+    """Percorso della config Reticulum dell'app (``files/.reticulum/config``)."""
     from paths import data_dir
 
-    config_dir = data_dir() / '.reticulum'
+    return data_dir() / '.reticulum' / 'config'
+
+
+def _gateway_block(host, port):
+    return ("  [[PAX Gateway]]\n"
+            "    type = TCPClientInterface\n"
+            "    interface_enabled = True\n"
+            f"    target_host = {host}\n"
+            f"    target_port = {int(port)}\n")
+
+
+def _upsert_gateway_block(text, host, port):
+    """Aggiorna/aggiunge SOLO il blocco ``[[PAX Gateway]]``, senza toccare il resto.
+
+    Le interfacce personalizzate (RNode BLE, TCP server, UDP, ...) restano
+    intatte: e' la base per poter modificare liberamente la config RNS.
+    """
+    block_lines = _gateway_block(host, port).rstrip('\n').split('\n')
+    lines = text.splitlines()
+
+    # 1) blocco gia' presente: sostituisci solo le sue righe
+    for idx, line in enumerate(lines):
+        if line.strip() == '[[PAX Gateway]]':
+            end = idx + 1
+            while end < len(lines) and (lines[end].startswith('    ')
+                                        or lines[end].strip() == ''):
+                end += 1
+            lines[idx:end] = block_lines
+            return '\n'.join(lines) + '\n'
+
+    # 2) sezione [interfaces] presente: inserisci subito dopo l'header
+    for idx, line in enumerate(lines):
+        if line.strip() == '[interfaces]':
+            lines[idx + 1:idx + 1] = block_lines
+            return '\n'.join(lines) + '\n'
+
+    # 3) nessuna sezione interfaces: creala in coda
+    if lines and lines[-1].strip():
+        lines.append('')
+    lines.append('[interfaces]')
+    lines.extend(block_lines)
+    return '\n'.join(lines) + '\n'
+
+
+def ensure_rns_config(host=None, port=4242):
+    """Crea la config RNS se assente; se esiste la PRESERVA (merge).
+
+    Android non riceve multicast in modo affidabile (manca
+    CHANGE_WIFI_MULTICAST_STATE), quindi di default si usa un
+    TCPClientInterface verso il gateway. La config non viene mai sovrascritta:
+    se il file esiste viene aggiornato solo il blocco ``[[PAX Gateway]]``,
+    cosi' le interfacce aggiunte a mano (RNode BLE, TCP server, ...) restano.
+    """
+    config_file = rns_config_path()
     try:
-        config_dir.mkdir(parents=True, exist_ok=True)
+        config_file.parent.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         print(f"[rns] config dir: {exc}")
         return None
 
-    config_file = config_dir / 'config'
+    if not config_file.exists():
+        if host is None:
+            host, _, port = DEFAULT_RNS_GATEWAY.partition(':')
+            port = int(port or 4242)
+        config_file.write_text(
+            RNS_CONFIG_TEMPLATE.format(tcp_block='\n' + _gateway_block(host, port)),
+            encoding='utf-8')
+        print(f"[rns] config RNS creata con gateway TCP {host}:{port}")
+        return config_file
+
     if host:
-        tcp_block = (f"\n  [[PAX Gateway]]\n"
-                     f"    type = TCPClientInterface\n"
-                     f"    interface_enabled = True\n"
-                     f"    target_host = {host}\n"
-                     f"    target_port = {int(port)}\n")
-        config_file.write_text(
-            RNS_CONFIG_TEMPLATE.format(tcp_block=tcp_block), encoding='utf-8')
-        print(f"[rns] gateway TCP impostato: {host}:{port}")
-    elif not config_file.exists():
-        config_file.write_text(
-            RNS_CONFIG_TEMPLATE.format(tcp_block=''), encoding='utf-8')
-        print("[rns] config RNS predefinita creata")
+        try:
+            text = config_file.read_text(encoding='utf-8')
+        except OSError as exc:
+            print(f"[rns] lettura config: {exc}")
+            return config_file
+        new_text = _upsert_gateway_block(text, host, port)
+        if new_text != text:
+            try:
+                config_file.write_text(new_text, encoding='utf-8')
+                print(f"[rns] gateway TCP aggiornato: {host}:{port}")
+            except OSError as exc:
+                print(f"[rns] scrittura config: {exc}")
     return config_file
 
 
@@ -1674,6 +1734,12 @@ class SettingsScreen(Screen):
         box_rns.add_widget(btn_rns)
         inner.add_widget(box_rns)
 
+        # Editor completo della config Reticulum (interfacce: RNode BLE, TCP, ...)
+        btn_rns_cfg = Button(text="Config Reticulum (interfacce)",
+                             size_hint_y=None, height='46dp')
+        btn_rns_cfg.bind(on_press=self.open_rns_config)
+        inner.add_widget(btn_rns_cfg)
+
         # Password
         btn_password = Button(text=I18N.short('change_password', 'Change Password'),
                               size_hint_y=None, height='46dp')
@@ -1760,6 +1826,74 @@ class SettingsScreen(Screen):
         save_prefs(prefs)
         self.app._prefs = prefs
         self.status_label.text = f"RNS gw {host}:{port} — riavvia l'app"
+
+    def open_rns_config(self, instance):
+        """Editor della config Reticulum (``files/.reticulum/config``).
+
+        Permette di aggiungere qualsiasi interfaccia: RNode via BLE
+        (``port = ble://<MAC o nome>``), TCP client/server, UDP, ecc.
+        """
+        from kivy.uix.popup import Popup
+
+        path = rns_config_path()
+        try:
+            text = path.read_text(encoding='utf-8')
+        except Exception:
+            ensure_rns_config()
+            try:
+                text = path.read_text(encoding='utf-8')
+            except Exception:
+                text = RNS_CONFIG_TEMPLATE.format(
+                    tcp_block='\n' + _gateway_block(*DEFAULT_RNS_GATEWAY.split(':')))
+
+        content = BoxLayout(orientation='vertical', spacing=6, padding=8)
+        content.add_widget(Label(
+            text="RNode BT/BLE:  port = ble://<MAC o nome>   |   "
+                 "WiFi/LAN:  TCPClientInterface (target_host/target_port)",
+            font_size='10sp', size_hint_y=None, height='32dp'))
+
+        editor = TextInput(text=text, font_size='9sp')
+        content.add_widget(editor)
+
+        btn_row = BoxLayout(size_hint_y=None, height='46dp', spacing=5)
+        btn_save = Button(text=I18N.short('save_config', 'Save'))
+        btn_reload = Button(text=I18N.short('reload_config', 'Reload'))
+        btn_restart = Button(text="Riavvia RNS")
+        btn_close = Button(text="Chiudi")
+        for b in (btn_save, btn_reload, btn_restart, btn_close):
+            btn_row.add_widget(b)
+        content.add_widget(btn_row)
+
+        popup = Popup(title="Config Reticulum", content=content,
+                      size_hint=(0.97, 0.95))
+
+        def do_save(*_a):
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(editor.text, encoding='utf-8')
+            except Exception as exc:
+                self.status_label.text = f"Errore salvataggio: {str(exc)[:30]}"
+                return
+            self.status_label.text = "Config RNS salvata — riavvio Reticulum…"
+            _ok, msg = self.app.restart_reticulum()
+            self.status_label.text = msg[:60]
+
+        def do_reload(*_a):
+            try:
+                editor.text = path.read_text(encoding='utf-8')
+                self.status_label.text = "Config ricaricata"
+            except Exception as exc:
+                self.status_label.text = f"Errore: {str(exc)[:30]}"
+
+        def do_restart(*_a):
+            _ok, msg = self.app.restart_reticulum()
+            self.status_label.text = msg[:60]
+
+        btn_save.bind(on_press=do_save)
+        btn_reload.bind(on_press=do_reload)
+        btn_restart.bind(on_press=do_restart)
+        btn_close.bind(on_press=popup.dismiss)
+        popup.open()
 
     def set_tor_port(self, instance):
         """Imposta la porta SOCKS di TOR."""
@@ -2480,13 +2614,27 @@ class PaxWalletApp(App):
         """Scrive la config RNS (con gateway TCP se configurato)."""
         try:
             gateway = (self._prefs or {}).get('rns_gateway', '').strip()
-            if gateway:
-                host, _, port = gateway.partition(":")
-                ensure_rns_config(host.strip(), int((port or "4242").strip()))
-            else:
-                ensure_rns_config()
+            if not gateway:
+                gateway = DEFAULT_RNS_GATEWAY
+            host, _, port = gateway.partition(":")
+            ensure_rns_config(host.strip(), int((port or "4242").strip()))
         except Exception as exc:
             print(f"[rns] applicazione config: {exc}")
+
+    def restart_reticulum(self):
+        """Riavvia RNS per applicare la nuova config delle interfacce."""
+        backend = getattr(self, 'backend', None)
+        manager = getattr(backend, 'reticulum', None) if backend else None
+        if manager is None:
+            return False, "Sblocca il wallet per usare Reticulum"
+        try:
+            ok = manager.restart()
+        except Exception as exc:
+            print(f"[rns] restart: {exc}")
+            return False, f"Riavvio non riuscito ({str(exc)[:30]}) — riavvia l'app"
+        if ok:
+            return True, "Reticulum riavviato con la nuova config"
+        return False, "Riavvio non riuscito — riavvia l'app"
 
     def update_status(self, dt):
         if not self.backend:
