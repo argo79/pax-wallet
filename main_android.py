@@ -1858,7 +1858,7 @@ class SettingsScreen(Screen):
         btn_row = BoxLayout(size_hint_y=None, height='46dp', spacing=5)
         btn_save = Button(text=I18N.short('save_config', 'Save'))
         btn_reload = Button(text=I18N.short('reload_config', 'Reload'))
-        btn_restart = Button(text="Riavvia RNS")
+        btn_restart = Button(text="Riavvia app")
         btn_close = Button(text="Chiudi")
         for b in (btn_save, btn_reload, btn_restart, btn_close):
             btn_row.add_widget(b)
@@ -1874,9 +1874,7 @@ class SettingsScreen(Screen):
             except Exception as exc:
                 self.status_label.text = f"Errore salvataggio: {str(exc)[:30]}"
                 return
-            self.status_label.text = "Config RNS salvata — riavvio Reticulum…"
-            _ok, msg = self.app.restart_reticulum()
-            self.status_label.text = msg[:60]
+            self.status_label.text = "Config RNS salvata — premi 'Riavvia app'"
 
         def do_reload(*_a):
             try:
@@ -1886,8 +1884,8 @@ class SettingsScreen(Screen):
                 self.status_label.text = f"Errore: {str(exc)[:30]}"
 
         def do_restart(*_a):
-            _ok, msg = self.app.restart_reticulum()
-            self.status_label.text = msg[:60]
+            self.status_label.text = "Riavvio app…"
+            self.app.restart_app()
 
         btn_save.bind(on_press=do_save)
         btn_reload.bind(on_press=do_reload)
@@ -2621,20 +2619,30 @@ class PaxWalletApp(App):
         except Exception as exc:
             print(f"[rns] applicazione config: {exc}")
 
-    def restart_reticulum(self):
-        """Riavvia RNS per applicare la nuova config delle interfacce."""
-        backend = getattr(self, 'backend', None)
-        manager = getattr(backend, 'reticulum', None) if backend else None
-        if manager is None:
-            return False, "Sblocca il wallet per usare Reticulum"
+    def restart_app(self):
+        """Riavvia l'app Android (applica la nuova config Reticulum).
+
+        Il restart in-process di RNS non e' affidabile (il singleton RNS e
+        ``Transport.exit_handler`` possono bloccarsi), quindi si riavvia il
+        processo dell'app: config, wallet e identita' restano su disco.
+        """
         try:
-            ok = manager.restart()
+            from jnius import autoclass
+            from android import mActivity
+
+            Intent = autoclass('android.content.Intent')
+            pm = mActivity.getPackageManager()
+            intent = pm.getLaunchIntentForPackage(mActivity.getPackageName())
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                            | Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            mActivity.startActivity(intent)
+            print("[app] riavvio richiesto")
         except Exception as exc:
-            print(f"[rns] restart: {exc}")
-            return False, f"Riavvio non riuscito ({str(exc)[:30]}) — riavvia l'app"
-        if ok:
-            return True, "Reticulum riavviato con la nuova config"
-        return False, "Riavvio non riuscito — riavvia l'app"
+            print(f"[app] restart: {exc}")
+            return False, f"Riavvio non disponibile: {str(exc)[:30]}"
+        import os
+        os._exit(0)
+        return True, "Riavvio app…"
 
     def update_status(self, dt):
         if not self.backend:
