@@ -199,6 +199,10 @@ RNS_CONFIG_TEMPLATE = """[reticulum]
 [logging]
   loglevel = 4
 
+[filter]
+  required_only = yes
+  allowed_types = rns.rec.gateway, rns.rec.wallet
+
 [interfaces]
   [[Default Interface]]
     type = AutoInterface
@@ -257,6 +261,33 @@ def _upsert_gateway_block(text, host, port):
     return '\n'.join(lines) + '\n'
 
 
+RNS_FILTER_BLOCK = ("[filter]\n"
+                    "  required_only = yes\n"
+                    "  allowed_types = rns.rec.gateway, rns.rec.wallet\n")
+
+
+def _ensure_filter_section(text):
+    """Aggiunge la sezione ``[filter]`` se assente (non tocca una esistente).
+
+    Con ``required_only = yes`` RNS accetta in ingresso SOLO gli annunci degli
+    aspect listati: il flood LXMF/nomadnet/I2P viene scartato prima del
+    rate-limiter, cosi' gli annunci rns.rec.gateway/rns.rec.wallet non vengono
+    piu' affamati (era la causa dei "nessun annuncio ricevuto").
+    """
+    lines = text.splitlines()
+    if any(line.strip() == '[filter]' for line in lines):
+        return text
+    block = RNS_FILTER_BLOCK.rstrip('\n').split('\n')
+    for idx, line in enumerate(lines):
+        if line.strip() == '[interfaces]':
+            lines[idx:idx] = block + ['']
+            return '\n'.join(lines) + '\n'
+    if lines and lines[-1].strip():
+        lines.append('')
+    lines.extend(block)
+    return '\n'.join(lines) + '\n'
+
+
 def ensure_rns_config(host=None, port=4242):
     """Crea la config RNS se assente; se esiste la PRESERVA (merge).
 
@@ -283,19 +314,22 @@ def ensure_rns_config(host=None, port=4242):
         print(f"[rns] config RNS creata con gateway TCP {host}:{port}")
         return config_file
 
+    try:
+        text = config_file.read_text(encoding='utf-8')
+    except OSError as exc:
+        print(f"[rns] lettura config: {exc}")
+        return config_file
+
+    new_text = text
     if host:
+        new_text = _upsert_gateway_block(new_text, host, port)
+    new_text = _ensure_filter_section(new_text)
+    if new_text != text:
         try:
-            text = config_file.read_text(encoding='utf-8')
+            config_file.write_text(new_text, encoding='utf-8')
+            print("[rns] config RNS aggiornata (gateway/filter)")
         except OSError as exc:
-            print(f"[rns] lettura config: {exc}")
-            return config_file
-        new_text = _upsert_gateway_block(text, host, port)
-        if new_text != text:
-            try:
-                config_file.write_text(new_text, encoding='utf-8')
-                print(f"[rns] gateway TCP aggiornato: {host}:{port}")
-            except OSError as exc:
-                print(f"[rns] scrittura config: {exc}")
+            print(f"[rns] scrittura config: {exc}")
     return config_file
 
 
@@ -1849,8 +1883,10 @@ class SettingsScreen(Screen):
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         content.add_widget(Label(
             text="RNode BT/BLE:  port = ble://<MAC o nome>   |   "
-                 "WiFi/LAN:  TCPClientInterface (target_host/target_port)",
-            font_size='10sp', size_hint_y=None, height='32dp'))
+                 "WiFi/LAN:  TCPClientInterface (target_host/target_port)\n"
+                 "[filter] required_only=yes + allowed_types=rns.rec.gateway, rns.rec.wallet "
+                 "fa ricevere SOLO gli annunci PAX (scarta il flood)",
+            font_size='9sp', size_hint_y=None, height='48dp'))
 
         editor = TextInput(text=text, font_size='9sp')
         content.add_widget(editor)
