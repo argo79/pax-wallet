@@ -28,3 +28,4 @@ requests>=2.31.0
 httpx[socks]>=0.24.0
 socksio>=1.0.0
 bleak
+RNS==1.6.1
