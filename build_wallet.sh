@@ -1,7 +1,7 @@
 #!/bin/bash
 # build_wallet.sh - Build wallet CLI (multi-lingua) e Desktop GUI
-# CLI: wallet_it_cli.py -> paxwallet-it, wallet_en_cli.py -> paxwallet-en
-# Desktop: wallet_desktop.py -> paxwallet-gui
+# CLI: paxwallet_it.py -> paxwallet-it, paxwallet_en.py -> paxwallet-en
+# Desktop: paxwallet_gui.py -> paxwallet-gui
 
 set -e
 
@@ -59,31 +59,31 @@ select_build_type() {
         1)
             BUILD_TYPE="cli-it"
             echo "✅ Build CLI Italiano selezionata"
-            SCRIPT_FILES=("wallet_it_cli.py")
+            SCRIPT_FILES=("paxwallet_it.py")
             APP_NAMES=("paxwallet-it")
             ;;
         2)
             BUILD_TYPE="cli-en"
             echo "✅ Build CLI Inglese selezionata"
-            SCRIPT_FILES=("wallet_en_cli.py")
+            SCRIPT_FILES=("paxwallet_en.py")
             APP_NAMES=("paxwallet-en")
             ;;
         3)
             BUILD_TYPE="cli-both"
             echo "✅ Build CLI Italiano + Inglese selezionata"
-            SCRIPT_FILES=("wallet_it_cli.py" "wallet_en_cli.py")
+            SCRIPT_FILES=("paxwallet_it.py" "paxwallet_en.py")
             APP_NAMES=("paxwallet-it" "paxwallet-en")
             ;;
         4)
             BUILD_TYPE="desktop"
             echo "✅ Build Desktop GUI selezionata"
-            SCRIPT_FILES=("wallet_desktop.py")
+            SCRIPT_FILES=("paxwallet_gui.py")
             APP_NAMES=("paxwallet-gui")
             ;;
         5)
             BUILD_TYPE="all"
             echo "✅ Build TUTTO selezionata (CLI it + en + Desktop GUI)"
-            SCRIPT_FILES=("wallet_it_cli.py" "wallet_en_cli.py" "wallet_desktop.py")
+            SCRIPT_FILES=("paxwallet_it.py" "paxwallet_en.py" "paxwallet_gui.py")
             APP_NAMES=("paxwallet-it" "paxwallet-en" "paxwallet-gui")
             ;;
         *)
@@ -109,28 +109,28 @@ check_files() {
     
     # Verifica script CLI
     if [[ "$BUILD_TYPE" == "cli-it" ]] || [[ "$BUILD_TYPE" == "cli-both" ]] || [[ "$BUILD_TYPE" == "all" ]]; then
-        if [[ ! -f "wallet_it_cli.py" ]]; then
-            echo "   ❌ wallet_it_cli.py non trovato!"
+        if [[ ! -f "paxwallet_it.py" ]]; then
+            echo "   ❌ paxwallet_it.py non trovato!"
             exit 1
         fi
-        echo "   ✅ wallet_it_cli.py trovato"
+        echo "   ✅ paxwallet_it.py trovato"
     fi
     
     if [[ "$BUILD_TYPE" == "cli-en" ]] || [[ "$BUILD_TYPE" == "cli-both" ]] || [[ "$BUILD_TYPE" == "all" ]]; then
-        if [[ ! -f "wallet_en_cli.py" ]]; then
-            echo "   ❌ wallet_en_cli.py non trovato!"
+        if [[ ! -f "paxwallet_en.py" ]]; then
+            echo "   ❌ paxwallet_en.py non trovato!"
             exit 1
         fi
-        echo "   ✅ wallet_en_cli.py trovato"
+        echo "   ✅ paxwallet_en.py trovato"
     fi
     
     # Verifica script Desktop
     if [[ "$BUILD_TYPE" == "desktop" ]] || [[ "$BUILD_TYPE" == "all" ]]; then
-        if [[ ! -f "wallet_desktop.py" ]]; then
-            echo "   ❌ wallet_desktop.py non trovato!"
+        if [[ ! -f "paxwallet_gui.py" ]]; then
+            echo "   ❌ paxwallet_gui.py non trovato!"
             exit 1
         fi
-        echo "   ✅ wallet_desktop.py trovato"
+        echo "   ✅ paxwallet_gui.py trovato"
         
         if [[ ! -d "ui" ]]; then
             echo "   ❌ ui/ non trovata! Necessaria per desktop"
@@ -296,7 +296,7 @@ build_single() {
     mkdir -p dist
     
     # Determina se è desktop o cli
-    if [[ "$SCRIPT_NAME" == "wallet_desktop" ]]; then
+    if [[ "$SCRIPT_NAME" == "paxwallet_gui" ]]; then
         BUILD_UI_FLAG="--onefile --windowed"
         EXTRA_FLAGS="--add-data ui:ui --add-data ui/resources:ui/resources"
         echo "   🖥️ Build Desktop GUI (--onefile)"
@@ -329,7 +329,7 @@ build_single() {
         --hidden-import wallet_manager \
         --hidden-import core_wrapper \
         --hidden-import crypto_signing \
-        --hidden-import wallet_cli \
+        --hidden-import paxwallet \
         --hidden-import i18n \
         --hidden-import colorama \
         --hidden-import RNS.Interfaces \
@@ -345,7 +345,7 @@ build_single() {
     if [[ -f "dist/${APP_NAME}" ]] || [[ -f "dist/${APP_NAME}.exe" ]]; then
         echo "   ✅ Build completato: dist/${APP_NAME}"
         # Crea link simbolico solo per CLI (non per GUI)
-        if [[ "$SCRIPT_NAME" != "wallet_desktop" ]]; then
+        if [[ "$SCRIPT_NAME" != "paxwallet_gui" ]]; then
             ln -sf "${APP_NAME}" dist/wallet 2>/dev/null || true
         fi
     else
@@ -408,7 +408,7 @@ build_windows() {
         # Pulisci il target Windows
         rm -f "dist_windows/${APP_NAME}.exe" 2>/dev/null || true
         
-        if [[ "$SCRIPT_NAME" == "wallet_desktop" ]]; then
+        if [[ "$SCRIPT_NAME" == "paxwallet_gui" ]]; then
             WIN_UI_FLAG="--onefile --windowed"
             WIN_EXTRA="--add-data ui;ui --add-data ui/resources;ui/resources"
         else
@@ -438,7 +438,7 @@ build_windows() {
             --hidden-import wallet_manager \
             --hidden-import core_wrapper \
             --hidden-import crypto_signing \
-            --hidden-import wallet_cli \
+            --hidden-import paxwallet \
             --hidden-import i18n \
             --hidden-import colorama \
             --hidden-import RNS.Interfaces \
@@ -491,20 +491,20 @@ Write-Host "🔍 Verifica file..." -ForegroundColor Yellow
 $SCRIPTS = @()
 $APPS = @()
 
-if (Test-Path "wallet_it_cli.py") { 
-    $SCRIPTS += "wallet_it_cli.py"
+if (Test-Path "paxwallet_it.py") { 
+    $SCRIPTS += "paxwallet_it.py"
     $APPS += "paxwallet-it"
-    Write-Host "   ✅ wallet_it_cli.py trovato -> paxwallet-it" -ForegroundColor Green
+    Write-Host "   ✅ paxwallet_it.py trovato -> paxwallet-it" -ForegroundColor Green
 }
-if (Test-Path "wallet_en_cli.py") { 
-    $SCRIPTS += "wallet_en_cli.py"
+if (Test-Path "paxwallet_en.py") { 
+    $SCRIPTS += "paxwallet_en.py"
     $APPS += "paxwallet-en"
-    Write-Host "   ✅ wallet_en_cli.py trovato -> paxwallet-en" -ForegroundColor Green
+    Write-Host "   ✅ paxwallet_en.py trovato -> paxwallet-en" -ForegroundColor Green
 }
-if (Test-Path "wallet_desktop.py") { 
-    $SCRIPTS += "wallet_desktop.py"
+if (Test-Path "paxwallet_gui.py") { 
+    $SCRIPTS += "paxwallet_gui.py"
     $APPS += "paxwallet-gui"
-    Write-Host "   ✅ wallet_desktop.py trovato -> paxwallet-gui" -ForegroundColor Green
+    Write-Host "   ✅ paxwallet_gui.py trovato -> paxwallet-gui" -ForegroundColor Green
 }
 
 if ($SCRIPTS.Count -eq 0) {
@@ -541,7 +541,7 @@ for ($i=0; $i -lt $SCRIPTS.Count; $i++) {
     Write-Host ""
     Write-Host "📦 Build $NAME -> $APP ..." -ForegroundColor Yellow
     
-    if ($NAME -eq "wallet_desktop") {
+    if ($NAME -eq "paxwallet_gui") {
         $FLAGS = "--onefile --windowed"
         $EXTRA = "--add-data ui;ui --add-data ui/resources;ui/resources"
         Write-Host "   🖥️ Build Desktop GUI" -ForegroundColor Cyan
@@ -573,7 +573,7 @@ for ($i=0; $i -lt $SCRIPTS.Count; $i++) {
         --hidden-import wallet_manager `
         --hidden-import core_wrapper `
         --hidden-import crypto_signing `
-        --hidden-import wallet_cli `
+        --hidden-import paxwallet `
         --hidden-import i18n `
         --hidden-import colorama `
         --hidden-import RNS.Interfaces `
@@ -692,7 +692,7 @@ main() {
         
         if [[ "$PLATFORM" == "android" ]] || [[ "$PLATFORM" == "linux" ]] || [[ "$PLATFORM" == "macos" ]]; then
             if [[ -f "dist/${APP_NAME}" ]]; then
-                if [[ "$SCRIPT_NAME" == "wallet_desktop" ]]; then
+                if [[ "$SCRIPT_NAME" == "paxwallet_gui" ]]; then
                     echo "   Desktop GUI:    dist/${APP_NAME}"
                 else
                     echo "   CLI:            dist/${APP_NAME}"
@@ -701,7 +701,7 @@ main() {
         fi
         
         if [[ -f "dist_windows/${APP_NAME}.exe" ]]; then
-            if [[ "$SCRIPT_NAME" == "wallet_desktop" ]]; then
+            if [[ "$SCRIPT_NAME" == "paxwallet_gui" ]]; then
                 echo "   Desktop GUI:    dist_windows/${APP_NAME}.exe"
             else
                 echo "   CLI:            dist_windows/${APP_NAME}.exe"
@@ -722,7 +722,7 @@ main() {
             local APP_NAME="${SCRIPT_TO_APP[$SCRIPT]}"
             local SCRIPT_NAME=$(basename "$SCRIPT" .py)
             if [[ -f "dist/${APP_NAME}" ]]; then
-                if [[ "$SCRIPT_NAME" == "wallet_desktop" ]]; then
+                if [[ "$SCRIPT_NAME" == "paxwallet_gui" ]]; then
                     echo "   ./dist/${APP_NAME}"
                 else
                     echo "   ./dist/${APP_NAME} interactive"

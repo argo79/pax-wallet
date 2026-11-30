@@ -1,0 +1,84 @@
+venv/
+env/
+__pycache__/
+*.pyc
+build/
+dist/
+target/
+android_build/
+.buildozer/
+.cargo/
+buildozer.spec
+local.properties
+p4a.ini
+wallets/
+WALLET2/
+account-configurator*/
+backup_tests/
+*.db
+*.sqlite
+*.rid
+address_book.json
+xrp_data.json
+active_wallet.txt
+test*.py
+test*.sh
+github_update.sh
+build_wallet.sh.old
+test_all.sh
+*.BUILDINFO
+*.MTREE
+*.PKGINFO
+.gitattributes
+gradlew
+gradlew.bat
+*.log
+wallet_frontend (copia 1).py
+*.zip
+*.tar.gz
+*.pkg.tar.zst
+*.exe
+*.msi
+*.deb
+*.rpm
+
+# Backup/stale duplicates
+*.bak
+
+# Android secrets
+keystore.properties
+*.jks
+*.keystore
+
+# Runtime UI preferences
+ui_prefs.json
+
+# --- Toolchain / dipendenze vendorate (restano su disco, fuori da git) ---
+mingw64/
+node_modules/
+lib/
+*.dll
+app/build/
+app/.gradle/
+.gradle/
+dist_windows/
+
+# --- Archivi / installer SDK ---
+commandlinetools-linux-*.zip
+android-ndk-*.zip
+python-3.11.8-amd64.exe
+mingw-w64-*.tar.zst
+*.BUILDINFO
+*.MTREE
+*.PKGINFO
+
+# --- File spuri ---
+wallet_frontend 1).py
+
+# --- Build dir alternativa e artefatti locali ---
+.buildozer.root/
+bin/
+agents.md
+
+# Report generati dai tool
+tools/_*.txt

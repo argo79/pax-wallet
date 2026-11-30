@@ -45,7 +45,7 @@ PAX Wallet follows a strict separation of concerns. Each layer has one job and o
 | **Core** | Rust (`src/keys.rs`, `src/sign.rs`, `src/crypto.rs`) | Key derivation (BIP32/BIP39), address encoding, transaction signing, AES-256-GCM encryption |
 | **Orchestration** | Python (`wallet_backend.py`, `wallet_manager.py`) | Wallet lifecycle, networking, Reticulum, storage, i18n |
 | **Crypto adapters** | Python (`commands/base.py`, `commands/*_adapter.py`) | One adapter per blockchain behind a common interface + registry |
-| **Interfaces** | Python (`wallet_cli.py`, desktop GUI, Android) | CLI / TUI / GUI |
+| **Interfaces** | Python (`paxwallet.py`, desktop GUI, Android) | CLI / TUI / GUI |
 
 **Rule of thumb:** *Rust does cryptography and signing; Python does networking, orchestration and UI.*
 
@@ -123,7 +123,7 @@ Verify UI translations at any time:
 Every supported blockchain is implemented as an **adapter** behind a common interface, and registered in a registry. This keeps the backend chain-agnostic.
 
 ```text
-wallet_cli / GUI / Android
+paxwallet / GUI / Android
         │
         ▼
 wallet_backend.py          # orchestrator (session, password, network, Reticulum)
@@ -348,8 +348,8 @@ Build the executables:
 
 Run:
 ```bash
-python3 wallet_en_cli.py interactive   # or wallet_it_cli.py
-./venv/bin/python wallet_cli.py --lang en interactive
+python3 paxwallet_en.py interactive   # or paxwallet_it.py
+./venv/bin/python paxwallet.py --lang en interactive
 ```
 
 ### Dependencies
@@ -388,8 +388,8 @@ send-token --token TOKEN            send a custom token
 
 Language flag:
 ```bash
-wallet_cli.py --lang en interactive
-wallet_cli.py --lang it interactive
+paxwallet.py --lang en interactive
+paxwallet.py --lang it interactive
 ```
 
 ### Reticulum commands (interactive)
@@ -412,8 +412,8 @@ Run the Reticulum gateway without the interactive menu (`systemd`-friendly):
 
 ```bash
 export PAX_WALLET_PASSWORD='your-wallet-password'
-python3 wallet_it_cli.py --gateway
-# or: python3 wallet_cli.py --lang en --gateway
+python3 paxwallet_it.py --gateway
+# or: python3 paxwallet.py --lang en --gateway
 ```
 
 In headless mode the wallet password is read from `PAX_WALLET_PASSWORD`
@@ -434,7 +434,7 @@ Type=simple
 User=pax
 WorkingDirectory=/opt/pax-wallet
 Environment=PAX_WALLET_PASSWORD=CHANGE_ME
-ExecStart=/opt/pax-wallet/venv/bin/python wallet_cli.py --lang en --gateway
+ExecStart=/opt/pax-wallet/venv/bin/python paxwallet.py --lang en --gateway
 Restart=always
 RestartSec=10
 
@@ -463,7 +463,7 @@ and make sure only one process binds that port on the host.
 ```powershell
 pip install -r requirements.txt
 # requires wallet_core.dll
-pyinstaller --onefile --console --name paxwallet-en.exe wallet_en_cli.py
+pyinstaller --onefile --console --name paxwallet-en.exe paxwallet_en.py
 paxwallet-en.exe interactive
 ```
 

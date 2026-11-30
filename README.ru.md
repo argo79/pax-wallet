@@ -45,7 +45,7 @@ PAX Wallet следует строгому разделению ответств
 | **Ядро** | Rust (`src/keys.rs`, `src/sign.rs`, `src/crypto.rs`) | Деривация ключей (BIP32/BIP39), кодирование адресов, подпись транзакций, шифрование AES-256-GCM |
 | **Оркестрация** | Python (`wallet_backend.py`, `wallet_manager.py`) | Жизненный цикл кошелька, сеть, Reticulum, хранение, i18n |
 | **Крипто-адаптеры** | Python (`commands/base.py`, `commands/*_adapter.py`) | Один адаптер на блокчейн за общим интерфейсом + реестр |
-| **Интерфейсы** | Python (`wallet_cli.py`, GUI, Android) | CLI / TUI / GUI |
+| **Интерфейсы** | Python (`paxwallet.py`, GUI, Android) | CLI / TUI / GUI |
 
 **Правило:** *Rust отвечает за криптографию и подпись; Python — за сеть, оркестрацию и интерфейс.*
 
@@ -123,7 +123,7 @@ README.<код>.md  # ваш язык
 Каждый поддерживаемый блокчейн реализован как **адаптер** за общим интерфейсом и зарегистрирован в реестре. Благодаря этому бэкенд не зависит от конкретной сети.
 
 ```text
-wallet_cli / GUI / Android
+paxwallet / GUI / Android
         │
         ▼
 wallet_backend.py          # оркестратор (сессия, пароль, сеть, Reticulum)
@@ -348,8 +348,8 @@ pip install coincurve==19.0.0
 
 Запуск:
 ```bash
-python3 wallet_en_cli.py interactive   # или wallet_it_cli.py
-./venv/bin/python wallet_cli.py --lang en interactive
+python3 paxwallet_en.py interactive   # или paxwallet_it.py
+./venv/bin/python paxwallet.py --lang en interactive
 ```
 
 ### Зависимости
@@ -388,8 +388,8 @@ send-token --token TOKEN            отправить токен
 
 Флаг языка:
 ```bash
-wallet_cli.py --lang en interactive
-wallet_cli.py --lang it interactive
+paxwallet.py --lang en interactive
+paxwallet.py --lang it interactive
 ```
 
 ### Команды Reticulum (в интерактивном режиме)
@@ -421,7 +421,7 @@ Invia transazione      отправить транзакцию через Reticu
 ```powershell
 pip install -r requirements.txt
 # требуется wallet_core.dll
-pyinstaller --onefile --console --name paxwallet-en.exe wallet_en_cli.py
+pyinstaller --onefile --console --name paxwallet-en.exe paxwallet_en.py
 paxwallet-en.exe interactive
 ```
 
