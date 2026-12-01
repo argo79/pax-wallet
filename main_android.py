@@ -2510,7 +2510,8 @@ class PaxWalletApp(App):
         self.sm = ScreenManager()
         self._build_screens()
         Clock.schedule_once(self.unlock, 0.5)
-        Clock.schedule_interval(self.update_status, 5)
+        # Nessun polling automatico: su Reticulum le richieste sono SOLO manuali
+        # (pulsante "R" -> refresh_home). Evita di saturare il gateway.
         return self.sm
     
     def on_start(self):
