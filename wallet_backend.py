@@ -549,7 +549,7 @@ class WalletBackend:
                 link_established.set()
             link.set_link_established_callback(on_link_established)
             
-            if not link_established.wait(10):
+            if not link_established.wait(30):
                 link.teardown()
                 print_red(self.t("backend.send_reticulum_request.timeout_connessione_al_gateway"))
                 return None
@@ -758,7 +758,7 @@ class WalletBackend:
         return {
             "success": False,
             "balance": 0,
-            "message": response.get("error", self.t("backend.common.ret_request_error"))
+            "message": (response or {}).get("error", self.t("backend.common.ret_request_error"))
         }
 
     def _get_adapter(self):
@@ -898,7 +898,7 @@ class WalletBackend:
             "success": False,
             "transactions": [],
             "count": 0,
-            "message": response.get("error", self.t("backend.common.ret_request_error"))
+            "message": (response or {}).get("error", self.t("backend.common.ret_request_error"))
         }
 
     # ============================================================
@@ -2171,7 +2171,7 @@ class WalletBackend:
             "success": False,
             "trustlines": [],
             "count": 0,
-            "message": response.get("error", self.t("backend.common.ret_request_error"))
+            "message": (response or {}).get("error", self.t("backend.common.ret_request_error"))
         }
     
     def get_trustline_info(self, asset: str, issuer: str = None) -> Dict[str, Any]:
