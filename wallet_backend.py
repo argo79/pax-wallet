@@ -212,6 +212,12 @@ class WalletBackend:
             self.reticulum_config.wallet = type('obj', (object,), {'discover_since_seconds': discover_since})()
         
         self.metrics = None
+        # Serializza le richieste Reticulum: evita Link concorrenti verso lo
+        # stesso gateway (il timer Home chiama get_balance ogni 5s e una
+        # richiesta puo' durare fino a 30s -> senza lock si accatastano).
+        self._reticulum_request_lock = threading.Lock()
+
+
         
         self._cached_wallet_list = None
         self._cached_wallet_list_time = 0
@@ -478,21 +484,35 @@ class WalletBackend:
 
     def _send_reticulum_request(self, gateway_id: str, request: Dict, timeout: int = 90,
                                 allow_fallback: bool = True) -> Optional[Dict]:
-        """Invia la richiesta al gateway indicato; se fallisce prova gli altri."""
-        response = self._send_reticulum_request_once(gateway_id, request, timeout)
-        if response or not allow_fallback:
-            return response
+        """Invia la richiesta al gateway indicato; se fallisce prova gli altri.
 
-        for peer in self._reticulum_gateway_candidates(limit=3):
-            other = peer.get('gateway_id')
-            if not other or other == gateway_id:
-                continue
-            name = peer.get('name') or str(other)[:16]
-            print_yellow(f"[reticulum] fallback sul gateway {name} (hops {peer.get('hops', '?')})")
-            response = self._send_reticulum_request_once(other, request, timeout)
-            if response:
+        Serializza le richieste Reticulum: se ce n'e' gia' una in corso la si
+        salta, per non accatastare Link concorrenti verso lo stesso gateway
+        (il timer Home chiama get_balance ogni 5s, una richiesta puo' durare
+        fino a 30s: senza lock lo stack RNS si blocca dopo qualche ciclo).
+        """
+        lock = getattr(self, "_reticulum_request_lock", None)
+        if lock is not None and not lock.acquire(blocking=False):
+            print_yellow("[reticulum] richiesta gia' in corso — salto questo ciclo")
+            return None
+        try:
+            response = self._send_reticulum_request_once(gateway_id, request, timeout)
+            if response or not allow_fallback:
                 return response
-        return None
+
+            for peer in self._reticulum_gateway_candidates(limit=3):
+                other = peer.get('gateway_id')
+                if not other or other == gateway_id:
+                    continue
+                name = peer.get('name') or str(other)[:16]
+                print_yellow(f"[reticulum] fallback sul gateway {name} (hops {peer.get('hops', '?')})")
+                response = self._send_reticulum_request_once(other, request, timeout)
+                if response:
+                    return response
+            return None
+        finally:
+            if lock is not None:
+                lock.release()
 
     def _send_reticulum_request_once(self, gateway_id: str, request: Dict, timeout: int = 90) -> Optional[Dict]:
         if not self.reticulum:
@@ -2773,7 +2793,14 @@ class WalletBackend:
         if not self.metrics:
             return {"success": False, "message": self.t("backend.get_peer_metrics.metrics_not_available")}
         
-        success = self.metrics.request_gateway_info(gateway_id)
+        lock = getattr(self, "_reticulum_request_lock", None)
+        if lock is not None and not lock.acquire(blocking=False):
+            return {"success": False, "message": "Reticulum occupato (richiesta in corso) — riprova"}
+        try:
+            success = self.metrics.request_gateway_info(gateway_id)
+        finally:
+            if lock is not None:
+                lock.release()
         
         if success:
             peers = self.metrics.get_all_peers()
@@ -2818,7 +2845,16 @@ class WalletBackend:
             print(self.t("backend.test_all_gateways.timestamp_testando_name_gw_id", timestamp=timestamp, name=name, gw_id=gw_id))
             
             try:
-                success = self.metrics.request_gateway_info(gw_id, timeout_seconds=timeout_seconds)
+                _lk = getattr(self, "_reticulum_request_lock", None)
+                if _lk is not None and not _lk.acquire(blocking=False):
+                    print_yellow("[reticulum] occupato — salto il test di questo gateway")
+                    success = False
+                else:
+                    try:
+                        success = self.metrics.request_gateway_info(gw_id, timeout_seconds=timeout_seconds)
+                    finally:
+                        if _lk is not None:
+                            _lk.release()
                 tested += 1
                 
                 if success:
