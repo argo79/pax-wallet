@@ -222,7 +222,7 @@ def rns_config_path():
 
 def _gateway_block(host, port):
     return ("  [[PAX Gateway]]\n"
-            "    type = TCPClientInterface\n"
+            "    type = BackboneClientInterface\n"
             "    interface_enabled = True\n"
             f"    target_host = {host}\n"
             f"    target_port = {int(port)}\n")
@@ -293,7 +293,7 @@ def ensure_rns_config(host=None, port=4242):
 
     Android non riceve multicast in modo affidabile (manca
     CHANGE_WIFI_MULTICAST_STATE), quindi di default si usa un
-    TCPClientInterface verso il gateway. La config non viene mai sovrascritta:
+    BackboneClientInterface verso il gateway. La config non viene mai sovrascritta:
     se il file esiste viene aggiornato solo il blocco ``[[PAX Gateway]]``,
     cosi' le interfacce aggiunte a mano (RNode BLE, TCP server, ...) restano.
     """
@@ -1883,7 +1883,7 @@ class SettingsScreen(Screen):
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         content.add_widget(Label(
             text="RNode BT/BLE:  port = ble://<MAC o nome>   |   "
-                 "WiFi/LAN:  TCPClientInterface (target_host/target_port)\n"
+                 "Gateway:  BackboneClientInterface (target_host/target_port)\n"
                  "[filter] required_only=yes + allowed_types=rns.rec.gateway, rns.rec.wallet "
                  "fa ricevere SOLO gli annunci PAX (scarta il flood)",
             font_size='9sp', size_hint_y=None, height='48dp'))
