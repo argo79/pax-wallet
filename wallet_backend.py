@@ -2900,6 +2900,7 @@ class WalletBackend:
                 "gateway_id": gw_id,
                 "hops": hops,
                 "status": status,
+                "success": (status == "✅ ONLINE"),
                 "has_internet": has_internet,
                 "tor_status": tor_status
             })
