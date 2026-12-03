@@ -218,14 +218,14 @@ install_deps() {
         pip install coincurve==19.0.0
         pip install bip32 mnemonic xrpl-py stellar-sdk ecdsa base58 pyinstaller
         pip install colorama
-        pip install "RNS==1.6.1" --no-deps
+        pip install "RNS==1.6.2" --no-deps
         pip install PySocks
         pip install 'requests[socks]'
         pip install 'httpx[socks]'
     else
         pip install bip32 mnemonic xrpl-py stellar-sdk cryptography ecdsa base58 pyinstaller
         pip install colorama
-        pip install "RNS==1.6.1"
+        pip install "RNS==1.6.2"
         pip install PySocks
         pip install 'requests[socks]'
         pip install 'httpx[socks]'
@@ -523,7 +523,7 @@ Write-Host ""
 Write-Host "📦 Dipendenze..." -ForegroundColor Yellow
 pip install bip32 mnemonic xrpl-py stellar-sdk cryptography ecdsa base58 pyinstaller
 pip install colorama
-pip install "RNS==1.6.1"
+pip install "RNS==1.6.2"
 pip install PySocks
 pip install 'requests[socks]'
 pip install 'httpx[socks]'
