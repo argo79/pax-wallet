@@ -306,6 +306,13 @@ build_single() {
         echo "   💻 Build CLI (--onefile)"
     fi
     
+    # Moduli inutili esclusi per ridurre la dimensione dei binari
+    COMMON_EXCLUDES="--exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module doctest --exclude-module test --exclude-module pdb"
+    GUI_EXCLUDES=""
+    if [[ "$SCRIPT_NAME" == "paxwallet_gui" ]]; then
+        GUI_EXCLUDES="--exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtMultimediaWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.Qt3DRender --exclude-module PySide6.Qt3DInput --exclude-module PySide6.Qt3DLogic --exclude-module PySide6.Qt3DAnimation --exclude-module PySide6.Qt3DExtras --exclude-module PySide6.QtQuick --exclude-module PySide6.QtQuickWidgets --exclude-module PySide6.QtQml --exclude-module PySide6.QtWebSockets --exclude-module PySide6.QtCharts --exclude-module PySide6.QtDataVisualization --exclude-module PySide6.QtPrintSupport --exclude-module PySide6.QtSql --exclude-module PySide6.QtTest"
+    fi
+
     pyinstaller $BUILD_UI_FLAG \
         --name "${APP_NAME}" \
         --collect-all RNS \
@@ -339,6 +346,8 @@ build_single() {
         --hidden-import httpx \
         --hidden-import socksio \
         --hidden-import address_book \
+        $COMMON_EXCLUDES \
+        $GUI_EXCLUDES \
         "$SCRIPT_FILE"
     
     # Verifica se il file esiste

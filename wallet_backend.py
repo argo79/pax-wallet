@@ -212,6 +212,8 @@ class WalletBackend:
             self.reticulum_config.wallet = type('obj', (object,), {'discover_since_seconds': discover_since})()
         
         self.metrics = None
+        self._public_ip = None
+        self._public_ip_ts = 0.0
         
         self._cached_wallet_list = None
         self._cached_wallet_list_time = 0
@@ -361,7 +363,11 @@ class WalletBackend:
             return False
 
     def _get_public_ip(self) -> str:
-        """Ottiene IP pubblico via TOR o diretto"""
+        """Ottiene IP pubblico via TOR o diretto (con cache breve, 300s)."""
+        import time as _t
+        now = _t.time()
+        if self._public_ip and (now - self._public_ip_ts) < 300:
+            return self._public_ip
         try:
             import requests
             session = requests.Session()
@@ -374,10 +380,12 @@ class WalletBackend:
             
             r = session.get("https://api.ipify.org?format=json", timeout=10)
             if r.status_code == 200:
-                return r.json().get("ip", "N/A")
+                self._public_ip = r.json().get("ip", "N/A")
+                self._public_ip_ts = now
+                return self._public_ip
         except Exception as e:
             print_yellow(self.t("backend.get_public_ip.errore_ip_pubblico_e", e=e))
-        return "N/A"
+        return self._public_ip or "N/A"
 
     # ============================================================
     # RETICULUM - RPC PER OPERAZIONI LEDGER

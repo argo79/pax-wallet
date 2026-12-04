@@ -360,7 +360,7 @@ def confirm_dialog(title, message, on_confirm, confirm_text="Conferma"):
     popup.open()
 
 
-def open_qr_scanner(on_result, title="Scansiona QR"):
+def open_qr_scanner(on_result, title=I18N.t("scan_qr")):
     """Apre il popup con la fotocamera e chiama ``on_result(testo)`` al primo QR."""
     # permesso CAMERA a runtime (Android 6+)
     try:
@@ -384,11 +384,11 @@ def open_qr_scanner(on_result, title="Scansiona QR"):
     except Exception as exc:
         content.add_widget(Label(text=f"Camera non disponibile: {exc}"))
 
-    status = Label(text="Inquadra il QR del destinatario",
+    status = Label(text=I18N.t("scan_qr_hint"),
                    size_hint_y=None, height='36dp', font_size='12sp')
     content.add_widget(status)
     btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=4)
-    btn_close = Button(text="Chiudi")
+    btn_close = Button(text=I18N.t("close"))
     btn_box.add_widget(btn_close)
     content.add_widget(btn_box)
 
@@ -458,7 +458,7 @@ def run_async(app, label, fn, on_done=None, status_label=None, guard=False):
 
     if guard and getattr(app, '_op_busy', False):
         if status_label is not None:
-            status_label.text = "⏳ operazione in corso…"
+            status_label.text = I18N.t("op_in_progress")
         return
     if guard:
         app._op_busy = True
@@ -516,9 +516,9 @@ class HomeScreen(Screen):
         balance_card.add_widget(self.address_label)
 
         actions_row = BoxLayout(size_hint_y=None, height='36dp', spacing=4)
-        self.copy_btn = Button(text="Copia indirizzo", font_size='12sp')
+        self.copy_btn = Button(text=I18N.t("copy_address"), font_size='12sp')
         self.copy_btn.bind(on_press=self.copy_address)
-        self.qr_btn = Button(text="Ricevi (QR)", font_size='12sp')
+        self.qr_btn = Button(text=I18N.t("receive_qr"), font_size='12sp')
         self.qr_btn.bind(on_press=self.show_receive_qr)
         actions_row.add_widget(self.copy_btn)
         actions_row.add_widget(self.qr_btn)
@@ -597,18 +597,18 @@ class HomeScreen(Screen):
                                        keep_ratio=True, size_hint_y=None,
                                        height='380dp'))
         else:
-            content.add_widget(Label(text="QR non disponibile su questo device"))
+            content.add_widget(Label(text=I18N.t("qr_not_available")))
         content.add_widget(Label(text=self.address, font_size='10sp',
                                  size_hint_y=None, height='36dp'))
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=4)
-        btn_copy = Button(text="Copia")
+        btn_copy = Button(text=I18N.t("copy"))
         btn_copy.bind(on_press=lambda *_: self.copy_address())
-        btn_close = Button(text="Chiudi")
+        btn_close = Button(text=I18N.t("close"))
         btn_box.add_widget(btn_copy)
         btn_box.add_widget(btn_close)
         content.add_widget(btn_box)
 
-        popup = Popup(title="Ricevi: scansiona questo QR", content=content,
+        popup = Popup(title=I18N.t("receive_scan_qr"), content=content,
                       size_hint=(0.9, 0.9))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
@@ -633,8 +633,8 @@ class WalletScreen(Screen):
         
         # Header
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="Wallet", font_size='20sp', bold=True))
-        back_btn = Button(text="Back", size_hint_x=0.2)
+        header.add_widget(Label(text=I18N.t("wallet"), font_size='20sp', bold=True))
+        back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
@@ -657,21 +657,21 @@ class WalletScreen(Screen):
         row1 = BoxLayout(spacing=5)
         row2 = BoxLayout(spacing=5)
         row3 = BoxLayout(spacing=5)
-        btn_create = Button(text="Create Wallet")
+        btn_create = Button(text=I18N.t("create_wallet"))
         btn_create.bind(on_press=self.create_wallet)
-        btn_import = Button(text="Import Wallet")
+        btn_import = Button(text=I18N.t("import_wallet"))
         btn_import.bind(on_press=self.import_wallet)
-        btn_info = Button(text="Wallet info")
+        btn_info = Button(text=I18N.t("wallet_info"))
         btn_info.bind(on_press=self.wallet_info)
-        btn_remove = Button(text="Remove")
+        btn_remove = Button(text=I18N.t("remove"))
         btn_remove.bind(on_press=self.remove_wallet_popup)
         row1.add_widget(btn_create)
         row1.add_widget(btn_import)
         row2.add_widget(btn_info)
         row2.add_widget(btn_remove)
-        btn_faucet = Button(text="Faucet")
+        btn_faucet = Button(text=I18N.t("faucet"))
         btn_faucet.bind(on_press=self.fund_testnet)
-        btn_export = Button(text="Export seed")
+        btn_export = Button(text=I18N.t("export_seed"))
         btn_export.bind(on_press=self.export_seed)
         row3.add_widget(btn_faucet)
         row3.add_widget(btn_export)
@@ -712,32 +712,32 @@ class WalletScreen(Screen):
         from kivy.uix.textinput import TextInput
         
         content = BoxLayout(orientation='vertical', spacing=8, padding=8)
-        name_input = TextInput(hint_text="Wallet name", multiline=False,
+        name_input = TextInput(hint_text=I18N.t("wallet_name"), multiline=False,
                                size_hint_y=None, height='44dp')
         crypto_input = TextInput(text="XRP", hint_text="XRP/XLM", multiline=False,
                                  size_hint_y=None, height='44dp')
         network_input = TextInput(text="testnet", hint_text="testnet/mainnet",
                                   multiline=False, size_hint_y=None, height='44dp')
 
-        content.add_widget(Label(text="Create Wallet", size_hint_y=None, height='24dp'))
+        content.add_widget(Label(text=I18N.t("create_wallet"), size_hint_y=None, height='24dp'))
         content.add_widget(name_input)
-        content.add_widget(Label(text="Crypto:", size_hint_y=None, height='24dp'))
+        content.add_widget(Label(text=I18N.t("crypto"), size_hint_y=None, height='24dp'))
         content.add_widget(crypto_input)
-        content.add_widget(Label(text="Network:", size_hint_y=None, height='24dp'))
+        content.add_widget(Label(text=I18N.t("network"), size_hint_y=None, height='24dp'))
         content.add_widget(network_input)
 
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_create = Button(text="Create")
-        btn_cancel = Button(text="Cancel")
+        btn_create = Button(text=I18N.t("create"))
+        btn_cancel = Button(text=I18N.t("cancel"))
         btn_box.add_widget(btn_create)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
         
-        popup = Popup(title="Create Wallet", content=content, size_hint=(0.95, 0.9))
+        popup = Popup(title=I18N.t("create_wallet"), content=content, size_hint=(0.95, 0.9))
         
         def do_create(instance):
             if self.app.backend is None:
-                content.add_widget(Label(text="Unlock first", color=(1, 0, 0, 1)))
+                content.add_widget(Label(text=I18N.t("unlock_first"), color=(1, 0, 0, 1)))
                 return
             name = name_input.text or "default"
             crypto = crypto_input.text.upper() or "XRP"
@@ -772,21 +772,21 @@ class WalletScreen(Screen):
         from kivy.uix.textinput import TextInput
 
         content = BoxLayout(orientation='vertical', spacing=8, padding=8)
-        seed_input = TextInput(hint_text="Seed / mnemonic / secret numbers",
+        seed_input = TextInput(hint_text=I18N.t("seed_mnemonic_numbers"),
                                multiline=True, size_hint_y=None, height='110dp')
-        name_input = TextInput(hint_text="Wallet name", multiline=False,
+        name_input = TextInput(hint_text=I18N.t("wallet_name"), multiline=False,
                                size_hint_y=None, height='44dp')
         crypto_input = TextInput(text="auto", hint_text="auto/XRP/XLM",
                                  multiline=False, size_hint_y=None, height='44dp')
         network_input = TextInput(text="testnet", hint_text="testnet/mainnet",
                                   multiline=False, size_hint_y=None, height='44dp')
 
-        content.add_widget(Label(text="Import Wallet", size_hint_y=None, height='24dp'))
+        content.add_widget(Label(text=I18N.t("import_wallet"), size_hint_y=None, height='24dp'))
         content.add_widget(seed_input)
         content.add_widget(name_input)
-        content.add_widget(Label(text="Crypto:", size_hint_y=None, height='20dp'))
+        content.add_widget(Label(text=I18N.t("crypto"), size_hint_y=None, height='20dp'))
         content.add_widget(crypto_input)
-        content.add_widget(Label(text="Network:", size_hint_y=None, height='20dp'))
+        content.add_widget(Label(text=I18N.t("network"), size_hint_y=None, height='20dp'))
         content.add_widget(network_input)
 
         msg = Label(text="", size_hint_y=None, height='20dp', font_size='11sp',
@@ -794,14 +794,14 @@ class WalletScreen(Screen):
         content.add_widget(msg)
 
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_import = Button(text="Import")
-        btn_cancel = Button(text="Cancel")
+        btn_import = Button(text=I18N.t("import"))
+        btn_cancel = Button(text=I18N.t("cancel"))
         btn_box.add_widget(btn_import)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
         content.add_widget(Widget())
 
-        popup = Popup(title="Import Wallet", content=content, size_hint=(0.95, 0.92))
+        popup = Popup(title=I18N.t("import_wallet"), content=content, size_hint=(0.95, 0.92))
 
         def do_import(instance):
             seed = seed_input.text.strip()
@@ -858,12 +858,12 @@ class WalletScreen(Screen):
 
         info = TextInput(text=text, readonly=True, font_size='10sp')
         content.add_widget(info)
-        content.add_widget(Label(text="Non condividere queste informazioni",
+        content.add_widget(Label(text=I18N.t("do_not_share"),
                                  size_hint_y=None, height='20dp', font_size='10sp',
                                  color=(1, 0.5, 0.4, 1)))
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
-        popup = Popup(title="Wallet info", content=content, size_hint=(0.95, 0.92))
+        popup = Popup(title=I18N.t("wallet_info"), content=content, size_hint=(0.95, 0.92))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
 
@@ -878,10 +878,10 @@ class WalletScreen(Screen):
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         scroll, rows = make_scroll_list(0.85)
         content.add_widget(scroll)
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
 
-        popup = Popup(title="Rimuovi wallet", content=content, size_hint=(0.9, 0.85))
+        popup = Popup(title=I18N.t("remove_wallet"), content=content, size_hint=(0.9, 0.85))
         btn_close.bind(on_press=popup.dismiss)
 
         def do_remove(name):
@@ -904,7 +904,7 @@ class WalletScreen(Screen):
                 f"{w['name']}{marker}",
                 on_press=lambda _b, n=w["name"]: do_remove(n)))
         if not wallets:
-            rows.add_widget(make_list_row("Nessun wallet"))
+            rows.add_widget(make_list_row(I18N.t("no_wallets_found")))
         popup.open()
 
     def fund_testnet(self, instance):
@@ -942,9 +942,9 @@ class WalletScreen(Screen):
             size_hint_y=None, height='24dp', font_size='10sp',
             color=(1, 0.4, 0.4, 1)))
         content.add_widget(TextInput(text=text, readonly=True, font_size='10sp'))
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
-        popup = Popup(title="Export wallet", content=content, size_hint=(0.95, 0.92))
+        popup = Popup(title=I18N.t("export_wallet"), content=content, size_hint=(0.95, 0.92))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
 
@@ -963,38 +963,38 @@ class SendScreen(Screen):
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="Send", font_size='20sp', bold=True))
-        back_btn = Button(text="Back", size_hint_x=0.2)
+        header.add_widget(Label(text=I18N.t("send"), font_size='20sp', bold=True))
+        back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
         
         form = BoxLayout(orientation='vertical', spacing=10)
-        self.address_input = TextInput(hint_text="Address", multiline=False,
+        self.address_input = TextInput(hint_text=I18N.t("address"), multiline=False,
                                        size_hint_y=None, height='44dp')
-        self.amount_input = TextInput(hint_text="Amount", multiline=False,
+        self.amount_input = TextInput(hint_text=I18N.t("amount"), multiline=False,
                                       input_filter='float',
                                       size_hint_y=None, height='44dp')
-        self.memo_input = TextInput(hint_text="Memo (optional)", multiline=False,
+        self.memo_input = TextInput(hint_text=I18N.t("memo_optional"), multiline=False,
                                     size_hint_y=None, height='44dp')
         form.add_widget(self.address_input)
         scan_row = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
-        self.scan_btn = Button(text="Scansiona QR", font_size='12sp')
+        self.scan_btn = Button(text=I18N.t("scan_qr"), font_size='12sp')
         self.scan_btn.bind(on_press=self.scan_qr)
         scan_row.add_widget(self.scan_btn)
         form.add_widget(scan_row)
         form.add_widget(self.amount_input)
         form.add_widget(self.memo_input)
 
-        self.dest_tag_input = TextInput(hint_text="Destination tag (optional)",
+        self.dest_tag_input = TextInput(hint_text=I18N.t("dest_tag_optional"),
                                         input_filter='int', multiline=False,
                                         size_hint_y=None, height='44dp')
         form.add_widget(self.dest_tag_input)
 
         self.net_mode = 'reticulum'
         mode_row = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
-        self.mode_internet_btn = Button(text="Internet", font_size='12sp')
-        self.mode_reticulum_btn = Button(text="Reticulum", font_size='12sp')
+        self.mode_internet_btn = Button(text=I18N.t("internet"), font_size='12sp')
+        self.mode_reticulum_btn = Button(text=I18N.t("reticulum"), font_size='12sp')
         self.mode_internet_btn.bind(on_press=lambda *_: self.set_mode('internet'))
         self.mode_reticulum_btn.bind(on_press=lambda *_: self.set_mode('reticulum'))
         mode_row.add_widget(self.mode_internet_btn)
@@ -1006,7 +1006,7 @@ class SendScreen(Screen):
                                   font_size='13sp')
         form.add_widget(self.status_label)
 
-        self.send_btn = Button(text="Send Payment", size_hint_y=None, height='48dp')
+        self.send_btn = Button(text=I18N.t("send_payment"), size_hint_y=None, height='48dp')
         self.send_btn.bind(on_press=self.send_payment)
         form.add_widget(self.send_btn)
 
@@ -1036,12 +1036,12 @@ class SendScreen(Screen):
         """Valida i campi e chiede conferma prima di inviare."""
         address = self.address_input.text.strip()
         if not address:
-            self.status_label.text = "Address required"
+            self.status_label.text = I18N.t("address_required")
             return
         try:
             amount = float(self.amount_input.text.strip())
         except ValueError:
-            self.status_label.text = "Invalid amount"
+            self.status_label.text = I18N.t("invalid_amount")
             return
         memo = self.memo_input.text.strip()
 
@@ -1051,11 +1051,11 @@ class SendScreen(Screen):
             try:
                 destination_tag = int(tag_text)
             except ValueError:
-                self.status_label.text = "Invalid destination tag"
+                self.status_label.text = I18N.t("invalid_dest_tag")
                 return
 
         if self.app.backend is None:
-            self.status_label.text = "Unlock first"
+            self.status_label.text = I18N.t("unlock_first")
             return
 
         mode = "Internet" if self.net_mode == 'internet' else "Reticulum"
@@ -1069,7 +1069,7 @@ class SendScreen(Screen):
     def _execute_send(self, address, amount, memo, destination_tag):
         """Esegue il pagamento (chiamato dopo la conferma)."""
         self.send_btn.disabled = True
-        self.status_label.text = "Sending..."
+        self.status_label.text = I18N.t("sending")
         try:
             self.app.backend.use_internet = (self.net_mode == 'internet')
             result = self.app.backend.send_payment(
@@ -1100,8 +1100,8 @@ class HistoryScreen(Screen):
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="History", font_size='20sp', bold=True))
-        back_btn = Button(text="Back", size_hint_x=0.2)
+        header.add_widget(Label(text=I18N.t("history"), font_size='20sp', bold=True))
+        back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
@@ -1109,7 +1109,7 @@ class HistoryScreen(Screen):
         self.history_scroll, self.history_rows = make_scroll_list(0.8)
         layout.add_widget(self.history_scroll)
         
-        refresh_btn = Button(text="Refresh", size_hint_y=0.08)
+        refresh_btn = Button(text=I18N.t("refresh"), size_hint_y=0.08)
         refresh_btn.bind(on_press=self.refresh_history)
         layout.add_widget(refresh_btn)
         
@@ -1123,7 +1123,7 @@ class HistoryScreen(Screen):
         if not self.app.backend:
             return
         self.history_rows.clear_widgets()
-        self.history_rows.add_widget(make_list_row("⏳ Caricamento storico…"))
+        self.history_rows.add_widget(make_list_row(I18N.t("loading_history")))
         def done(result):
             self.history_rows.clear_widgets()
             if not result.get("success"):
@@ -1134,7 +1134,7 @@ class HistoryScreen(Screen):
             crypto = result.get("crypto", "XRP")
             my_address = result.get("address", "")
             if not transactions:
-                self.history_rows.add_widget(make_list_row("Nessuna transazione"))
+                self.history_rows.add_widget(make_list_row(I18N.t("no_transactions_found")))
                 return
             for tx in transactions:
                 line, detail = self._describe(tx, crypto, my_address)
@@ -1149,9 +1149,9 @@ class HistoryScreen(Screen):
 
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         content.add_widget(TextInput(text=text, readonly=True, font_size='11sp'))
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
-        popup = Popup(title="Dettaglio transazione", content=content,
+        popup = Popup(title=I18N.t("details"), content=content,
                       size_hint=(0.95, 0.85))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
@@ -1278,7 +1278,7 @@ class ReticulumScreen(Screen):
         header = BoxLayout(size_hint_y=0.08)
         header.add_widget(Label(text=I18N.short('reticulum', 'Reticulum'),
                                 font_size='20sp', bold=True))
-        back_btn = Button(text="Back", size_hint_x=0.2)
+        back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
@@ -1315,7 +1315,7 @@ class ReticulumScreen(Screen):
             self.gateways = result.get("gateways", []) or []
             self.peer_rows.clear_widgets()
             if not self.gateways:
-                self.peer_rows.add_widget(make_list_row("Nessun peer trovato"))
+                self.peer_rows.add_widget(make_list_row(I18N.t("no_peers_found")))
             for gw in self.gateways:
                 text = f"{gw.get('name', 'Unknown')} (hops: {gw.get('hops', '?')})"
                 self.peer_rows.add_widget(make_list_row(
@@ -1333,14 +1333,14 @@ class ReticulumScreen(Screen):
         content.add_widget(Label(text=f"{gw.get('name', '?')}\n{gw_id[:40]}",
                                  size_hint_y=None, height='48dp', font_size='11sp'))
 
-        btn_info = Button(text="Info gateway", size_hint_y=None, height='46dp')
-        btn_remove = Button(text="Remove gateway", size_hint_y=None, height='46dp')
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='46dp')
+        btn_info = Button(text=I18N.t("info_gateway"), size_hint_y=None, height='46dp')
+        btn_remove = Button(text=I18N.t("remove_gateway"), size_hint_y=None, height='46dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='46dp')
         for b in (btn_info, btn_remove, btn_close):
             content.add_widget(b)
         content.add_widget(Widget())
 
-        popup = Popup(title="Gateway", content=content, size_hint=(0.95, 0.6))
+        popup = Popup(title=I18N.t("gateway"), content=content, size_hint=(0.95, 0.6))
         btn_close.bind(on_press=popup.dismiss)
 
         def do_info(*_a):
@@ -1351,8 +1351,8 @@ class ReticulumScreen(Screen):
                         f"{k}: {v}" for k, v in result.items() if k != "success"))
                 else:
                     text = str(result)
-                self._show_text("Info gateway", str(text))
-                self.status_label.text = "Info gateway: fatto"
+                self._show_text(I18N.t("info_gateway"), str(text))
+                self.status_label.text = I18N.t("info_done")
             run_async(self.app, "Info gateway",
                       lambda: self.app.backend.request_gateway_info(gw_id),
                       on_done=done, status_label=self.status_label)
@@ -1371,7 +1371,7 @@ class ReticulumScreen(Screen):
         def _run():
             result = self.app.backend.remove_gateway(gw_id)
             if isinstance(result, dict) and result.get("success"):
-                self.status_label.text = "Gateway rimosso"
+                self.status_label.text = I18N.t("gateway_removed")
                 self.discover_peers()
             else:
                 msg = result.get("message", "Errore") if isinstance(result, dict) else str(result)
@@ -1384,7 +1384,7 @@ class ReticulumScreen(Screen):
 
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         content.add_widget(TextInput(text=str(text), readonly=True, font_size='11sp'))
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
         popup = Popup(title=title, content=content, size_hint=(0.95, 0.8))
         btn_close.bind(on_press=popup.dismiss)
@@ -1402,8 +1402,8 @@ class ReticulumScreen(Screen):
                              f"(hops {w.get('hops', '?')})")
             if len(lines) == 1:
                 lines.append(str(result.get("message", "Nessun wallet annunciato")))
-            self._show_text("Wallets annunciati", "\n".join(lines))
-            self.status_label.text = "Wallets: fatto"
+            self._show_text(I18N.t("wallets_announced"), "\n".join(lines))
+            self.status_label.text = I18N.t("wallets_done")
         run_async(self.app, "Wallets", self.app.backend.discover_wallets,
                   on_done=done, status_label=self.status_label)
 
@@ -1468,8 +1468,8 @@ class ReticulumScreen(Screen):
                              f"rel {round(b.get('reliability', 0) or 0, 2)}  rep {b.get('reputation', 50)}")
             else:
                 lines.append(str(result.get("message", "Nessun peer")))
-            self._show_text("Peer metrics", "\n".join(lines))
-            self.status_label.text = "Peer metrics: fatto"
+            self._show_text(I18N.t("peer_metrics"), "\n".join(lines))
+            self.status_label.text = I18N.t("peer_metrics_done")
         run_async(self.app, "Peer metrics", self.app.backend.get_peer_metrics,
                   on_done=done, status_label=self.status_label)
 
@@ -1480,8 +1480,8 @@ class ReticulumScreen(Screen):
         def done(result):
             results = result.get("results", []) or []
             if not results:
-                self._show_text("Test gateways", str(result.get("message", "Nessun gateway attivo")))
-                self.status_label.text = "Test gateways: fatto"
+                self._show_text(I18N.t("test_gateways"), str(result.get("message", "Nessun gateway attivo")))
+                self.status_label.text = I18N.t("test_gateways_done")
                 return
             lines = [
                 "✅ TEST COMPLETATO",
@@ -1506,8 +1506,8 @@ class ReticulumScreen(Screen):
                 "             📡 NO = nessun accesso internet",
                 "  TOR:       🧅✅ attivo/raggiungibile · 🧅❌ non raggiungibile · — non attivo",
             ]
-            self._show_text("Test gateways", "\n".join(lines))
-            self.status_label.text = "Test gateways: fatto"
+            self._show_text(I18N.t("test_gateways"), "\n".join(lines))
+            self.status_label.text = I18N.t("test_gateways_done")
         run_async(self.app, "Test gateways", self.app.backend.test_all_gateways,
                   on_done=done, status_label=self.status_label)
 
@@ -1529,7 +1529,7 @@ class ReticulumScreen(Screen):
                         lines.append(f"{label}.message: {value}")
                     continue
                 lines.append(f"{label}.{key}: {value}")
-        self._show_text("RNS status", "\n".join(lines) or "Nessun dato")
+        self._show_text(I18N.t("reticulum_status"), "\n".join(lines) or "Nessun dato")
 
     def start_gateway(self, instance=None):
         # Senza wallet sbloccato il backend (e quindi RNS) non esiste ancora
@@ -1565,13 +1565,13 @@ class AddressBookScreen(Screen):
 
         layout = BoxLayout(orientation='vertical', padding=10, spacing=8)
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="Address Book", font_size='20sp', bold=True))
-        back_btn = Button(text="Back", size_hint_x=0.2)
+        header.add_widget(Label(text=I18N.t("address_book"), font_size='20sp', bold=True))
+        back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
 
-        self.search_input = TextInput(hint_text="Cerca per nome o indirizzo",
+        self.search_input = TextInput(hint_text=I18N.t("search_placeholder"),
                                       multiline=False, size_hint_y=None,
                                       height='40dp')
         self.search_input.bind(text=self._on_search)
@@ -1584,7 +1584,7 @@ class AddressBookScreen(Screen):
                                   font_size='11sp')
         layout.add_widget(self.status_label)
 
-        btn_add = Button(text="Add Contact", size_hint_y=None, height='48dp')
+        btn_add = Button(text=I18N.t("add_contact"), size_hint_y=None, height='48dp')
         btn_add.bind(on_press=self.add_contact)
         layout.add_widget(btn_add)
 
@@ -1605,7 +1605,7 @@ class AddressBookScreen(Screen):
         self._contacts = {c.get("address"): c for c in contacts}
         self.contact_rows.clear_widgets()
         if not contacts:
-            self.contact_rows.add_widget(make_list_row("Nessun contatto"))
+            self.contact_rows.add_widget(make_list_row(I18N.t("no_contacts")))
             self.status_label.text = "0 contatti"
             return
         for c in contacts:
@@ -1646,22 +1646,22 @@ class AddressBookScreen(Screen):
                 fn()
             return _cb
 
-        btn_send = Button(text="Invia a", font_size='11sp')
+        btn_send = Button(text=I18N.t("send_to"), font_size='11sp')
         btn_send.bind(on_press=act(lambda: self.send_to(address)))
-        btn_info = Button(text="Info indirizzo", font_size='11sp')
+        btn_info = Button(text=I18N.t("info_address"), font_size='11sp')
         btn_info.bind(on_press=act(lambda: self.address_info(address, crypto)))
-        btn_fav = Button(text="Preferito", font_size='11sp')
+        btn_fav = Button(text=I18N.t("favorite"), font_size='11sp')
         btn_fav.bind(on_press=act(lambda: self.toggle_favorite(address)))
-        btn_edit = Button(text="Modifica", font_size='11sp')
+        btn_edit = Button(text=I18N.t("edit"), font_size='11sp')
         btn_edit.bind(on_press=act(lambda: self.edit_contact(contact)))
         for b in (btn_send, btn_info, btn_fav, btn_edit):
             grid.add_widget(b)
         content.add_widget(grid)
 
         row = BoxLayout(size_hint_y=None, height='44dp', spacing=5)
-        btn_del = Button(text="Elimina", font_size='11sp')
+        btn_del = Button(text=I18N.t("delete"), font_size='11sp')
         btn_del.bind(on_press=act(lambda: self.delete_contact(address, name)))
-        btn_close = Button(text="Chiudi", font_size='11sp')
+        btn_close = Button(text=I18N.t("close"), font_size='11sp')
         row.add_widget(btn_del)
         row.add_widget(btn_close)
         content.add_widget(row)
@@ -1687,9 +1687,9 @@ class AddressBookScreen(Screen):
 
         content = BoxLayout(orientation='vertical', spacing=8, padding=8)
         address_input = TextInput(text=contact.get("address", ""),
-                                  hint_text="Address", multiline=False,
+                                  hint_text=I18N.t("address"), multiline=False,
                                   size_hint_y=None, height='44dp')
-        name_input = TextInput(text=contact.get("name", ""), hint_text="Name",
+        name_input = TextInput(text=contact.get("name", ""), hint_text=I18N.t("name"),
                                multiline=False, size_hint_y=None, height='44dp')
         crypto_input = TextInput(text=contact.get("crypto", "XRP"),
                                  hint_text="XRP/XLM", multiline=False,
@@ -1698,12 +1698,12 @@ class AddressBookScreen(Screen):
                                   hint_text="mainnet/testnet", multiline=False,
                                   size_hint_y=None, height='44dp')
         tags_input = TextInput(text=", ".join(contact.get("tags", []) or []),
-                               hint_text="tags (separati da virgola)",
+                               hint_text=I18N.t("tags"),
                                multiline=False, size_hint_y=None, height='44dp')
-        notes_input = TextInput(text=contact.get("notes", ""), hint_text="Notes",
+        notes_input = TextInput(text=contact.get("notes", ""), hint_text=I18N.t("notes"),
                                 multiline=True, size_hint_y=None, height='70dp')
 
-        content.add_widget(Label(text="Modifica contatto" if editing else "Nuovo contatto",
+        content.add_widget(Label(text=I18N.t("edit_contact") if editing else "Nuovo contatto",
                                  size_hint_y=None, height='24dp'))
         content.add_widget(address_input)
         content.add_widget(name_input)
@@ -1717,14 +1717,14 @@ class AddressBookScreen(Screen):
         content.add_widget(msg)
 
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_ok = Button(text="Salva")
-        btn_cancel = Button(text="Annulla")
+        btn_ok = Button(text=I18N.t("save"))
+        btn_cancel = Button(text=I18N.t("cancel"))
         btn_box.add_widget(btn_ok)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
         content.add_widget(Widget())
 
-        popup = Popup(title="Contatto", content=content, size_hint=(0.95, 0.92))
+        popup = Popup(title=I18N.t("contact"), content=content, size_hint=(0.95, 0.92))
         btn_cancel.bind(on_press=popup.dismiss)
 
         def do_save(*_a):
@@ -1761,7 +1761,7 @@ class AddressBookScreen(Screen):
         result = self.app.backend.toggle_favorite(address)
         if result.get("success"):
             self.refresh_contacts()
-            self.status_label.text = "Preferiti aggiornati"
+            self.status_label.text = I18N.t("favorite_updated")
         else:
             self.status_label.text = str(result.get("message", "Errore"))[:40]
 
@@ -1772,13 +1772,13 @@ class AddressBookScreen(Screen):
         content = BoxLayout(orientation='vertical', spacing=8, padding=8)
         content.add_widget(Label(text=f"Eliminare '{name or address[:16]}'?"))
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_yes = Button(text="Elimina")
-        btn_no = Button(text="Annulla")
+        btn_yes = Button(text=I18N.t("delete"))
+        btn_no = Button(text=I18N.t("cancel"))
         btn_box.add_widget(btn_yes)
         btn_box.add_widget(btn_no)
         content.add_widget(btn_box)
 
-        popup = Popup(title="Conferma", content=content, size_hint=(0.9, 0.35))
+        popup = Popup(title=I18N.t("confirm"), content=content, size_hint=(0.9, 0.35))
         btn_no.bind(on_press=popup.dismiss)
 
         def do_delete(*_a):
@@ -1786,7 +1786,7 @@ class AddressBookScreen(Screen):
             result = self.app.backend.delete_contact(address)
             if result.get("success"):
                 self.refresh_contacts()
-                self.status_label.text = "Contatto eliminato"
+                self.status_label.text = I18N.t("contact_deleted")
             else:
                 self.status_label.text = str(result.get("message", "Errore"))[:40]
 
@@ -1824,9 +1824,9 @@ class AddressBookScreen(Screen):
             text = str(result.get("message", "Info non disponibile"))
 
         content.add_widget(TextInput(text=text, readonly=True, font_size='11sp'))
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
-        popup = Popup(title="Info indirizzo", content=content, size_hint=(0.95, 0.8))
+        popup = Popup(title=I18N.t("info_address"), content=content, size_hint=(0.95, 0.8))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
 
@@ -1842,7 +1842,7 @@ class SettingsScreen(Screen):
         header = BoxLayout(size_hint_y=0.08)
         header.add_widget(Label(text=I18N.short('settings', 'Settings'),
                                 font_size='20sp', bold=True))
-        back_btn = Button(text="Back", size_hint_x=0.2)
+        back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
@@ -1853,7 +1853,7 @@ class SettingsScreen(Screen):
 
         # Internet
         box_int = BoxLayout(size_hint_y=None, height='40dp')
-        box_int.add_widget(Label(text="Internet:"))
+        box_int.add_widget(Label(text=I18N.t("internet")))
         self.internet_status = Label(text="?")
         box_int.add_widget(self.internet_status)
         btn_internet = Button(text=I18N.short('toggle', 'Toggle'), size_hint_x=0.35)
@@ -1863,7 +1863,7 @@ class SettingsScreen(Screen):
 
         # TOR
         box_tor = BoxLayout(size_hint_y=None, height='40dp')
-        box_tor.add_widget(Label(text="TOR:"))
+        box_tor.add_widget(Label(text=I18N.t("tor")))
         self.tor_status = Label(text="?")
         box_tor.add_widget(self.tor_status)
         btn_tor = Button(text=I18N.short('toggle', 'Toggle'), size_hint_x=0.35)
@@ -1884,17 +1884,17 @@ class SettingsScreen(Screen):
 
         # Gateway RNS (TCP) per la modalità Reticulum
         box_rns = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
-        box_rns.add_widget(Label(text="RNS GW:"))
+        box_rns.add_widget(Label(text=I18N.t("rns_gw")))
         self.rns_gw_input = TextInput(hint_text="192.168.1.10:4242",
                                       multiline=False)
         box_rns.add_widget(self.rns_gw_input)
-        btn_rns = Button(text="Salva", size_hint_x=0.35)
+        btn_rns = Button(text=I18N.t("save"), size_hint_x=0.35)
         btn_rns.bind(on_press=self.set_rns_gateway)
         box_rns.add_widget(btn_rns)
         inner.add_widget(box_rns)
 
         # Editor completo della config Reticulum (interfacce: RNode BLE, TCP, ...)
-        btn_rns_cfg = Button(text="Config Reticulum (interfacce)",
+        btn_rns_cfg = Button(text=I18N.t("config_reticulum"),
                              size_hint_y=None, height='46dp')
         btn_rns_cfg.bind(on_press=self.open_rns_config)
         inner.add_widget(btn_rns_cfg)
@@ -1906,7 +1906,7 @@ class SettingsScreen(Screen):
         inner.add_widget(btn_password)
 
         # Config
-        btn_config = Button(text="Config gateway/wallet/sync",
+        btn_config = Button(text=I18N.t("config_gateway_sync"),
                             size_hint_y=None, height='46dp')
         btn_config.bind(on_press=self.open_config)
         inner.add_widget(btn_config)
@@ -1963,17 +1963,17 @@ class SettingsScreen(Screen):
         """Imposta il gateway RNS (IP:porta) usato in modalità Reticulum."""
         raw = self.rns_gw_input.text.strip()
         if not raw:
-            self.status_label.text = "Inserisci IP:porta"
+            self.status_label.text = I18N.t("insert_ip_port")
             return
         host, _, port = raw.partition(":")
         host = host.strip()
         try:
             port = int((port or "4242").strip())
         except ValueError:
-            self.status_label.text = "Porta non valida"
+            self.status_label.text = I18N.t("invalid_port")
             return
         if not host:
-            self.status_label.text = "IP non valido"
+            self.status_label.text = I18N.t("invalid_ip")
             return
         try:
             ensure_rns_config(host, port)
@@ -2019,13 +2019,13 @@ class SettingsScreen(Screen):
         btn_row = BoxLayout(size_hint_y=None, height='46dp', spacing=5)
         btn_save = Button(text=I18N.short('save_config', 'Save'))
         btn_reload = Button(text=I18N.short('reload_config', 'Reload'))
-        btn_restart = Button(text="Riavvia app")
-        btn_close = Button(text="Chiudi")
+        btn_restart = Button(text=I18N.t("restart_app"))
+        btn_close = Button(text=I18N.t("close"))
         for b in (btn_save, btn_reload, btn_restart, btn_close):
             btn_row.add_widget(b)
         content.add_widget(btn_row)
 
-        popup = Popup(title="Config Reticulum", content=content,
+        popup = Popup(title=I18N.t("config_reticulum"), content=content,
                       size_hint=(0.97, 0.95))
 
         def do_save(*_a):
@@ -2035,17 +2035,17 @@ class SettingsScreen(Screen):
             except Exception as exc:
                 self.status_label.text = f"Errore salvataggio: {str(exc)[:30]}"
                 return
-            self.status_label.text = "Config RNS salvata — premi 'Riavvia app'"
+            self.status_label.text = I18N.t("config_rns_saved")
 
         def do_reload(*_a):
             try:
                 editor.text = path.read_text(encoding='utf-8')
-                self.status_label.text = "Config ricaricata"
+                self.status_label.text = I18N.t("config_loaded")
             except Exception as exc:
                 self.status_label.text = f"Errore: {str(exc)[:30]}"
 
         def do_restart(*_a):
-            self.status_label.text = "Riavvio app…"
+            self.status_label.text = I18N.t("restarting")
             self.app.restart_app()
 
         btn_save.bind(on_press=do_save)
@@ -2061,7 +2061,7 @@ class SettingsScreen(Screen):
         try:
             port = int(self.tor_port_input.text.strip())
         except ValueError:
-            self.status_label.text = "Porta non valida"
+            self.status_label.text = I18N.t("invalid_port")
             return
         self.app.backend.tor_socks_port = port
         try:
@@ -2094,7 +2094,7 @@ class SettingsScreen(Screen):
         btn_row = BoxLayout(size_hint_y=None, height='46dp', spacing=5)
         btn_save = Button(text=I18N.short('save_config', 'Save'))
         btn_reload = Button(text=I18N.short('reload_config', 'Reload'))
-        btn_close = Button(text="Chiudi")
+        btn_close = Button(text=I18N.t("close"))
         btn_row.add_widget(btn_save)
         btn_row.add_widget(btn_reload)
         btn_row.add_widget(btn_close)
@@ -2112,14 +2112,14 @@ class SettingsScreen(Screen):
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(editor.text, encoding='utf-8')
-                self.status_label.text = "Config salvata"
+                self.status_label.text = I18N.t("config_saved")
             except Exception as exc:
                 self.status_label.text = f"Errore salvataggio: {str(exc)[:30]}"
 
         def do_reload(*_a):
             try:
                 editor.text = path.read_text(encoding='utf-8')
-                self.status_label.text = "Config ricaricata"
+                self.status_label.text = I18N.t("config_loaded")
             except Exception as exc:
                 self.status_label.text = f"Errore: {str(exc)[:30]}"
 
@@ -2133,14 +2133,14 @@ class SettingsScreen(Screen):
         from kivy.uix.popup import Popup
 
         content = BoxLayout(orientation='vertical', spacing=10, padding=10)
-        old_input = TextInput(password=True, hint_text="Old password",
+        old_input = TextInput(password=True, hint_text=I18N.t("old_password"),
                               multiline=False, size_hint_y=None, height='44dp')
-        new_input = TextInput(password=True, hint_text="New password",
+        new_input = TextInput(password=True, hint_text=I18N.t("new_password"),
                               multiline=False, size_hint_y=None, height='44dp')
-        confirm_input = TextInput(password=True, hint_text="Confirm password",
+        confirm_input = TextInput(password=True, hint_text=I18N.t("confirm_password"),
                                   multiline=False, size_hint_y=None, height='44dp')
 
-        content.add_widget(Label(text="Change Password", size_hint_y=None, height='24dp'))
+        content.add_widget(Label(text=I18N.t("change_password"), size_hint_y=None, height='24dp'))
         content.add_widget(old_input)
         content.add_widget(new_input)
         content.add_widget(confirm_input)
@@ -2150,14 +2150,14 @@ class SettingsScreen(Screen):
         content.add_widget(msg)
 
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_change = Button(text="Change")
-        btn_cancel = Button(text="Cancel")
+        btn_change = Button(text=I18N.t("change"))
+        btn_cancel = Button(text=I18N.t("cancel"))
         btn_box.add_widget(btn_change)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
         content.add_widget(Widget())
 
-        popup = Popup(title="Change Password", content=content, size_hint=(0.95, 0.9))
+        popup = Popup(title=I18N.t("change_password"), content=content, size_hint=(0.95, 0.9))
         btn_cancel.bind(on_press=popup.dismiss)
 
         def do_change(*_a):
@@ -2174,7 +2174,7 @@ class SettingsScreen(Screen):
             if result.get("success"):
                 popup.dismiss()
                 self.app._password = new
-                self.status_label.text = "Password cambiata"
+                self.status_label.text = I18N.t("password_changed")
             else:
                 msg.text = str(result.get("message", "Errore"))[:50]
 
@@ -2191,30 +2191,30 @@ class SendTokenScreen(Screen):
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
 
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="Send Token", font_size='20sp', bold=True))
-        back_btn = Button(text="Back", size_hint_x=0.2)
+        header.add_widget(Label(text=I18N.t("send_token"), font_size='20sp', bold=True))
+        back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
 
         form = BoxLayout(orientation='vertical', spacing=8)
-        self.address_input = TextInput(hint_text="Address", multiline=False,
+        self.address_input = TextInput(hint_text=I18N.t("address"), multiline=False,
                                        size_hint_y=None, height='44dp')
         form.add_widget(self.address_input)
 
         scan_row = BoxLayout(size_hint_y=None, height='40dp', spacing=4)
-        scan_btn = Button(text="Scansiona QR", font_size='12sp')
+        scan_btn = Button(text=I18N.t("scan_qr"), font_size='12sp')
         scan_btn.bind(on_press=self.scan_qr)
         scan_row.add_widget(scan_btn)
         form.add_widget(scan_row)
 
-        self.token_input = TextInput(hint_text="Token (es. RLUSD)", multiline=False,
+        self.token_input = TextInput(hint_text=I18N.t("token_placeholder"), multiline=False,
                                      size_hint_y=None, height='44dp')
-        self.amount_input = TextInput(hint_text="Amount", input_filter='float',
+        self.amount_input = TextInput(hint_text=I18N.t("amount"), input_filter='float',
                                       multiline=False, size_hint_y=None, height='44dp')
-        self.issuer_input = TextInput(hint_text="Issuer (opzionale)", multiline=False,
+        self.issuer_input = TextInput(hint_text=I18N.t("issuer_optional"), multiline=False,
                                       size_hint_y=None, height='44dp')
-        self.dest_tag_input = TextInput(hint_text="Destination tag (opzionale)",
+        self.dest_tag_input = TextInput(hint_text=I18N.t("dest_tag_optional"),
                                         input_filter='int', multiline=False,
                                         size_hint_y=None, height='44dp')
         form.add_widget(self.token_input)
@@ -2226,7 +2226,7 @@ class SendTokenScreen(Screen):
                                   font_size='13sp')
         form.add_widget(self.status_label)
 
-        self.send_btn = Button(text="Send Token", size_hint_y=None, height='48dp')
+        self.send_btn = Button(text=I18N.t("send_token"), size_hint_y=None, height='48dp')
         self.send_btn.bind(on_press=self.send_token)
         form.add_widget(self.send_btn)
         form.add_widget(Widget())
@@ -2241,17 +2241,17 @@ class SendTokenScreen(Screen):
         address = self.address_input.text.strip()
         token = self.token_input.text.strip()
         if not address:
-            self.status_label.text = "Address required"
+            self.status_label.text = I18N.t("address_required")
             return
         if not token:
-            self.status_label.text = "Token required"
+            self.status_label.text = I18N.t("token_required")
             return
         try:
             amount = float(self.amount_input.text.strip())
             if amount <= 0:
                 raise ValueError
         except ValueError:
-            self.status_label.text = "Invalid amount"
+            self.status_label.text = I18N.t("invalid_amount")
             return
 
         issuer = self.issuer_input.text.strip() or None
@@ -2261,15 +2261,15 @@ class SendTokenScreen(Screen):
             try:
                 destination_tag = int(tag_text)
             except ValueError:
-                self.status_label.text = "Invalid destination tag"
+                self.status_label.text = I18N.t("invalid_dest_tag")
                 return
 
         if self.app.backend is None:
-            self.status_label.text = "Unlock first"
+            self.status_label.text = I18N.t("unlock_first")
             return
 
         self.send_btn.disabled = True
-        self.status_label.text = "Sending..."
+        self.status_label.text = I18N.t("sending")
         try:
             result = self.app.backend.send_token(address, token, amount,
                                                  issuer, destination_tag)
@@ -2299,8 +2299,8 @@ class TrustlineScreen(Screen):
 
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text="Trustline", font_size='20sp', bold=True))
-        back_btn = Button(text="Back", size_hint_x=0.2)
+        header.add_widget(Label(text=I18N.t("trustline"), font_size='20sp', bold=True))
+        back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
         layout.add_widget(header)
@@ -2315,13 +2315,13 @@ class TrustlineScreen(Screen):
         actions = BoxLayout(orientation='vertical', size_hint_y=0.24, spacing=5)
         row1 = BoxLayout(spacing=5)
         row2 = BoxLayout(spacing=5)
-        btn_refresh = Button(text="Aggiorna", font_size='12sp')
+        btn_refresh = Button(text=I18N.t("refresh"), font_size='12sp')
         btn_refresh.bind(on_press=self.refresh_trustlines)
-        btn_create = Button(text="Crea", font_size='12sp')
+        btn_create = Button(text=I18N.t("create"), font_size='12sp')
         btn_create.bind(on_press=self.create_trustline)
-        btn_flags = Button(text="Issuer flags", font_size='12sp')
+        btn_flags = Button(text=I18N.t("issuer_flags"), font_size='12sp')
         btn_flags.bind(on_press=self.issuer_flags)
-        btn_remove = Button(text="Rimuovi", font_size='12sp')
+        btn_remove = Button(text=I18N.t("remove"), font_size='12sp')
         btn_remove.bind(on_press=self.remove_trustline)
         row1.add_widget(btn_refresh)
         row1.add_widget(btn_create)
@@ -2338,10 +2338,10 @@ class TrustlineScreen(Screen):
 
     def refresh_trustlines(self, *args):
         if self.app.backend is None:
-            self.status_label.text = "Unlock first"
+            self.status_label.text = I18N.t("unlock_first")
             return
         self.tl_rows.clear_widgets()
-        self.tl_rows.add_widget(make_list_row("⏳ Caricamento trustline…"))
+        self.tl_rows.add_widget(make_list_row(I18N.t("loading_trustlines")))
         def done(result):
             self.tl_rows.clear_widgets()
             if not result.get("success"):
@@ -2350,7 +2350,7 @@ class TrustlineScreen(Screen):
             self.trustlines = result.get("trustlines", []) or []
             self.status_label.text = f"{len(self.trustlines)} trustline"
             if not self.trustlines:
-                self.tl_rows.add_widget(make_list_row("Nessuna trustline"))
+                self.tl_rows.add_widget(make_list_row(I18N.t("no_trustlines_found")))
                 return
             for tl in self.trustlines:
                 asset = tl.get("currency", tl.get("asset_code", "???"))
@@ -2400,7 +2400,7 @@ class TrustlineScreen(Screen):
         add("Unfreeze", lambda: b.unfreeze_trustline(asset, issuer))
         content.add_widget(grid)
 
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
         popup = Popup(title=f"Trustline {asset}", content=content,
                       size_hint=(0.95, 0.85))
@@ -2433,16 +2433,16 @@ class TrustlineScreen(Screen):
         from kivy.uix.popup import Popup
 
         content = BoxLayout(orientation='vertical', spacing=8, padding=8)
-        asset_input = TextInput(hint_text="Asset (es. RLUSD)", multiline=False,
+        asset_input = TextInput(hint_text=I18N.t("asset"), multiline=False,
                                 size_hint_y=None, height='44dp')
-        issuer_input = TextInput(hint_text="Issuer address", multiline=False,
+        issuer_input = TextInput(hint_text=I18N.t("issuer_address"), multiline=False,
                                  size_hint_y=None, height='44dp')
         limit_input = TextInput(text="1000000000", input_filter='float',
                                 multiline=False, size_hint_y=None, height='44dp')
-        content.add_widget(Label(text="Crea trustline", size_hint_y=None, height='24dp'))
+        content.add_widget(Label(text=I18N.t("create_trustline"), size_hint_y=None, height='24dp'))
         content.add_widget(asset_input)
         content.add_widget(issuer_input)
-        content.add_widget(Label(text="Limite:", size_hint_y=None, height='20dp'))
+        content.add_widget(Label(text=I18N.t("limit"), size_hint_y=None, height='20dp'))
         content.add_widget(limit_input)
 
         msg = Label(text="", size_hint_y=None, height='20dp', font_size='11sp',
@@ -2450,14 +2450,14 @@ class TrustlineScreen(Screen):
         content.add_widget(msg)
 
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_ok = Button(text="Crea")
-        btn_cancel = Button(text="Annulla")
+        btn_ok = Button(text=I18N.t("create"))
+        btn_cancel = Button(text=I18N.t("cancel"))
         btn_box.add_widget(btn_ok)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
         content.add_widget(Widget())
 
-        popup = Popup(title="Crea trustline", content=content, size_hint=(0.95, 0.8))
+        popup = Popup(title=I18N.t("create_trustline"), content=content, size_hint=(0.95, 0.8))
         btn_cancel.bind(on_press=popup.dismiss)
 
         def do_create(*_a):
@@ -2487,10 +2487,10 @@ class TrustlineScreen(Screen):
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         scroll, rows = make_scroll_list(0.85)
         content.add_widget(scroll)
-        btn_close = Button(text="Chiudi", size_hint_y=None, height='44dp')
+        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
 
-        popup = Popup(title="Rimuovi trustline", content=content, size_hint=(0.9, 0.85))
+        popup = Popup(title=I18N.t("remove_trustline"), content=content, size_hint=(0.9, 0.85))
         btn_close.bind(on_press=popup.dismiss)
 
         def do_remove(asset, issuer):
@@ -2510,7 +2510,7 @@ class TrustlineScreen(Screen):
                 f"{asset}  {issuer[:24]}",
                 on_press=lambda _b, a=asset, i=issuer: do_remove(a, i)))
         if not tls:
-            rows.add_widget(make_list_row("Nessuna trustline"))
+            rows.add_widget(make_list_row(I18N.t("no_trustlines_found")))
         popup.open()
 
 
@@ -2525,13 +2525,13 @@ class TrustlineScreen(Screen):
         content.add_widget(limit_input)
 
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_ok = Button(text="Salva")
-        btn_cancel = Button(text="Annulla")
+        btn_ok = Button(text=I18N.t("save"))
+        btn_cancel = Button(text=I18N.t("cancel"))
         btn_box.add_widget(btn_ok)
         btn_box.add_widget(btn_cancel)
         content.add_widget(btn_box)
 
-        popup = Popup(title="Modifica limite", content=content, size_hint=(0.9, 0.42))
+        popup = Popup(title=I18N.t("modify_limit"), content=content, size_hint=(0.9, 0.42))
         btn_cancel.bind(on_press=popup.dismiss)
 
         def do_save(*_a):
@@ -2564,20 +2564,20 @@ class TrustlineScreen(Screen):
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         content.add_widget(Label(text=text or "Nessun flag", font_size='11sp',
                                  size_hint_y=None, height='110dp'))
-        flag_input = TextInput(hint_text="Flag (es. RequireAuth)", multiline=False,
+        flag_input = TextInput(hint_text=I18N.t("flag"), multiline=False,
                                size_hint_y=None, height='44dp')
         content.add_widget(flag_input)
 
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_on = Button(text="Attiva")
-        btn_off = Button(text="Disattiva")
-        btn_close = Button(text="Chiudi")
+        btn_on = Button(text=I18N.t("activate"))
+        btn_off = Button(text=I18N.t("deactivate"))
+        btn_close = Button(text=I18N.t("close"))
         btn_box.add_widget(btn_on)
         btn_box.add_widget(btn_off)
         btn_box.add_widget(btn_close)
         content.add_widget(btn_box)
 
-        popup = Popup(title="Issuer flags", content=content, size_hint=(0.95, 0.7))
+        popup = Popup(title=I18N.t("issuer_flags"), content=content, size_hint=(0.95, 0.7))
         btn_close.bind(on_press=popup.dismiss)
 
         def set_flag(enable):
@@ -2661,6 +2661,20 @@ class PaxWalletApp(App):
         except Exception as _exc:
             print(f"[qr] self-test FALLITO: {_exc}")
 
+        # Abilita la ricezione multicast WiFi (AutoInterface su Android)
+        try:
+            from jnius import autoclass
+            from android import mActivity
+            _ctx = autoclass('android.content.Context')
+            _wm = mActivity.getSystemService(_ctx.WIFI_SERVICE)
+            _lock = _wm.createMulticastLock('paxwallet_mcast')
+            _lock.setReferenceCounted(False)
+            _lock.acquire()
+            self._mcast_lock = _lock
+            print("[app] WifiMulticastLock acquisito")
+        except Exception as _exc:
+            print(f"[app] multicast lock non disponibile: {_exc}")
+
         try:
             Window.bind(on_keyboard=self._on_keyboard)
         except Exception as exc:  # pragma: no cover - difensivo
@@ -2734,17 +2748,17 @@ class PaxWalletApp(App):
         from kivy.uix.textinput import TextInput
         
         content = BoxLayout(orientation='vertical', spacing=8, padding=8)
-        password_input = TextInput(password=True, hint_text="Enter password",
+        password_input = TextInput(password=True, hint_text=I18N.t("insert_password"),
                                    multiline=False, size_hint_y=None, height='44dp')
         content.add_widget(Label(text="PAX WALLET", size_hint_y=None, height='28dp'))
         content.add_widget(password_input)
 
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=5)
-        btn_unlock = Button(text="Unlock")
+        btn_unlock = Button(text=I18N.t("unlock"))
         btn_box.add_widget(btn_unlock)
         content.add_widget(btn_box)
         
-        popup = Popup(title="Unlock", content=content, size_hint=(0.9, 0.45))
+        popup = Popup(title=I18N.t("unlock"), content=content, size_hint=(0.9, 0.45))
         
         def do_unlock(instance):
             password = password_input.text
@@ -2772,7 +2786,7 @@ class PaxWalletApp(App):
                     self._password = password
                     popup.dismiss()
                 else:
-                    content.add_widget(Label(text="Wrong password", color=(1, 0, 0, 1)))
+                    content.add_widget(Label(text=I18N.t("incorrect_password"), color=(1, 0, 0, 1)))
         
         btn_unlock.bind(on_press=do_unlock)
         password_input.bind(on_text_validate=do_unlock)
