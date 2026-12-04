@@ -14,7 +14,7 @@ source.exclude_patterns = test_*.py,*.md,*.log
 
 version = 1.1.1
 
-requirements = python3,kivy,openssl,libbz2,cffi,cryptography,pynacl,pycryptodome,coincurve,ifaddr,xrpl-py,ECPy,Deprecated,wrapt,types-Deprecated,ecdsa,base58,mnemonic,bip32,requests,charset-normalizer,websockets,httpx,anyio,toml,colorama,typing-extensions,rns,pyserial,stellar-sdk==15.0.0,pydantic==2.12.3,pydantic-core,annotated-types,typing-inspection,xdrlib3,requests-sse,qrcode,pillow,pyzbar,bleak
+requirements = python3,kivy,openssl,libbz2,cffi,cryptography,pynacl,pycryptodome,coincurve,ifaddr,xrpl-py,ECPy,Deprecated,wrapt,types-Deprecated,ecdsa,base58,mnemonic,bip32,requests,charset-normalizer,websockets,httpx,anyio,toml,colorama,typing-extensions,rns==1.6.2,pyserial,stellar-sdk==15.0.0,pydantic==2.12.3,pydantic-core,annotated-types,typing-inspection,xdrlib3,requests-sse,qrcode,pillow,pyzbar,bleak
 
 android.api = 33
 android.minapi = 24

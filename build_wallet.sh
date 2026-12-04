@@ -215,20 +215,20 @@ install_deps() {
     
     if [[ "$PLATFORM" == "android" ]]; then
         echo "   📱 Android/Termux: usando versioni compatibili..."
-        pip install coincurve==19.0.0
-        pip install bip32 mnemonic xrpl-py stellar-sdk ecdsa base58 pyinstaller
-        pip install colorama
+        pip install coincurve==20.0.0
+        pip install bip32==5.0.0 mnemonic==0.21 xrpl-py==5.1.0 stellar-sdk==15.0.0 ecdsa==0.19.2 base58==2.1.1 pyinstaller==6.21.0
+        pip install colorama==0.4.6
         pip install "RNS==1.6.2" --no-deps
-        pip install PySocks
-        pip install 'requests[socks]'
-        pip install 'httpx[socks]'
+        pip install PySocks==1.7.1
+        pip install 'requests[socks]==2.34.2'
+        pip install 'httpx[socks]==0.28.1'
     else
-        pip install bip32 mnemonic xrpl-py stellar-sdk cryptography ecdsa base58 pyinstaller
-        pip install colorama
+        pip install bip32==5.0.0 mnemonic==0.21 xrpl-py==5.1.0 stellar-sdk==15.0.0 cryptography==49.0.0 ecdsa==0.19.2 base58==2.1.1 pyinstaller==6.21.0
+        pip install colorama==0.4.6
         pip install "RNS==1.6.2"
-        pip install PySocks
-        pip install 'requests[socks]'
-        pip install 'httpx[socks]'
+        pip install PySocks==1.7.1
+        pip install 'requests[socks]==2.34.2'
+        pip install 'httpx[socks]==0.28.1'
     fi
     
     # Dipendenze per desktop GUI
@@ -237,7 +237,7 @@ install_deps() {
         if [[ "$PLATFORM" == "android" ]]; then
             echo "   ⚠️ Android: PySide6 potrebbe non funzionare correttamente"
         fi
-        pip install PySide6
+        pip install PySide6==6.11.1
     fi
     
     echo "✅ Dipendenze installate"
@@ -521,13 +521,13 @@ Write-Host "   ✅ wallet_core.dll trovato" -ForegroundColor Green
 # DIPENDENZE
 Write-Host ""
 Write-Host "📦 Dipendenze..." -ForegroundColor Yellow
-pip install bip32 mnemonic xrpl-py stellar-sdk cryptography ecdsa base58 pyinstaller
-pip install colorama
+pip install bip32==5.0.0 mnemonic==0.21 xrpl-py==5.1.0 stellar-sdk==15.0.0 cryptography==49.0.0 ecdsa==0.19.2 base58==2.1.1 pyinstaller==6.21.0
+pip install colorama==0.4.6
 pip install "RNS==1.6.2"
-pip install PySocks
-pip install 'requests[socks]'
-pip install 'httpx[socks]'
-pip install PySide6
+pip install PySocks==1.7.1
+pip install 'requests[socks]==2.34.2'
+pip install 'httpx[socks]==0.28.1'
+pip install PySide6==6.11.1
 
 $XRPL_PATH = python -c "import xrpl, os; print(os.path.dirname(xrpl.__file__))" 2>$null
 $DEF_PATH = "$XRPL_PATH/core/binarycodec/definitions/definitions.json"
