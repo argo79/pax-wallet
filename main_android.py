@@ -362,8 +362,97 @@ def confirm_dialog(title, message, on_confirm, confirm_text=None):
     popup.open()
 
 
-def open_qr_scanner(on_result, title=I18N.t("scan_qr")):
-    """Apre il popup con la fotocamera e chiama ``on_result(testo)`` al primo QR."""
+def _qr_bytes(b):
+    """Normalizza un buffer camera in ``bytes`` (o None)."""
+    if b is None:
+        return None
+    if isinstance(b, (bytes, bytearray)):
+        return bytes(b)
+    ts = getattr(b, 'tostring', None)
+    if callable(ts):
+        try:
+            return ts()
+        except Exception:
+            pass
+    try:
+        return bytes(b)
+    except Exception:
+        return None
+
+
+def _qr_display_rotation():
+    """Gradi (0/90/180/270) per raddrizzare la camera posteriore su Android."""
+    deg = 90
+    try:
+        from jnius import autoclass
+        from android import mActivity
+        Camera = autoclass('android.hardware.Camera')
+        CameraInfo = autoclass('android.hardware.Camera$CameraInfo')
+        info = CameraInfo()
+        Camera.getCameraInfo(0, info)
+        orient = int(info.orientation)
+        try:
+            disp = mActivity.getWindowManager().getDefaultDisplay()
+            rot = int(disp.getRotation()) * 90
+        except Exception:
+            rot = 0
+        deg = (orient - rot + 360) % 360
+    except Exception as exc:
+        print(f"[qr] orientamento default 90 ({exc})")
+        deg = 90
+    return deg
+
+
+def _qr_frame_L(cam):
+    """Estrae un frame in scala di grigi ('L') dalla camera; None se non pronto."""
+    from PIL import Image as PILImage
+    raw = getattr(cam, '_camera', None)
+    if raw is None:
+        return None
+    # 1) Piano di luminanza NV21 (buffer preview callback): il piu affidabile
+    try:
+        gf = getattr(raw, 'grab_frame', None)
+        res = getattr(raw, '_resolution', None)
+        if callable(gf) and res:
+            data = _qr_bytes(gf())
+            w, h = int(res[0]), int(res[1])
+            if data and w > 0 and h > 0 and len(data) >= w * h:
+                return PILImage.frombytes('L', (w, h), data[:w * h])
+    except Exception as exc:
+        print(f"[qr] NV21 errore: {exc}")
+    # 2) Fallback: readback dell'FBO (RGBA, origine in basso)
+    try:
+        fbo = getattr(raw, '_fbo', None)
+        if fbo is not None:
+            fw, fh = int(fbo.size[0]), int(fbo.size[1])
+            px = _qr_bytes(getattr(fbo, 'pixels', None))
+            if px and fw > 0 and fh > 0 and len(px) >= fw * fh * 4:
+                im = PILImage.frombytes('RGBA', (fw, fh), px).convert('L')
+                return im.transpose(PILImage.FLIP_TOP_BOTTOM)
+    except Exception as exc:
+        print(f"[qr] FBO errore: {exc}")
+    return None
+
+
+def _qr_decode(img):
+    """Decodifica un QR provando le 4 rotazioni. Ritorna testo o None."""
+    from PIL import Image as PILImage
+    from pyzbar.pyzbar import decode
+    for op in (None, PILImage.ROTATE_90, PILImage.ROTATE_180, PILImage.ROTATE_270):
+        im = img if op is None else img.transpose(op)
+        try:
+            res = decode(im)
+        except Exception:
+            res = []
+        if res:
+            return res[0].data.decode('utf-8', 'ignore').strip()
+    return None
+
+
+def open_qr_scanner(on_result, title=None):
+    """Popup con anteprima camera + decodifica QR (Android)."""
+    if title is None:
+        title = I18N.t("scan_qr")
     # permesso CAMERA a runtime (Android 6+)
     try:
         from android.permissions import request_permissions, Permission
@@ -373,18 +462,26 @@ def open_qr_scanner(on_result, title=I18N.t("scan_qr")):
 
     try:
         from kivy.uix.camera import Camera
+        from kivy.uix.image import Image as KvImage
+        from kivy.graphics.texture import Texture
     except Exception as exc:
         print(f"[qr] camera non disponibile: {exc}")
         return
     from kivy.uix.popup import Popup
 
     content = BoxLayout(orientation='vertical', spacing=6)
+    preview = KvImage(size_hint_y=0.8, allow_stretch=True, keep_ratio=True)
+    content.add_widget(preview)
+
     cam = None
     try:
+        # Serve solo ad avviare il core-camera: i frame vengono letti per la decodifica
         cam = Camera(play=True, resolution=(640, 480))
-        content.add_widget(cam)
     except Exception as exc:
         content.add_widget(Label(text=f"Camera non disponibile: {exc}"))
+
+    rot_deg = _qr_display_rotation() if cam is not None else 0
+    print(f"[qr] scanner avviato rot={rot_deg}")
 
     status = Label(text=I18N.t("scan_qr_hint"),
                    size_hint_y=None, height='36dp', font_size='12sp')
@@ -397,31 +494,44 @@ def open_qr_scanner(on_result, title=I18N.t("scan_qr")):
     popup = Popup(title=title, content=content, size_hint=(0.95, 0.9))
     btn_close.bind(on_press=popup.dismiss)
 
+    _tex = {}
+
+    def _render(img):
+        """Anteprima in scala di grigi raddrizzata in portrait."""
+        disp = img
+        if rot_deg:
+            disp = disp.rotate(-rot_deg, expand=True)
+        rgb = disp.convert('RGB')
+        w, h = rgb.size
+        tex = _tex.get('tex')
+        if tex is None or list(tex.size) != [w, h]:
+            tex = Texture.create(size=(w, h), colorfmt='rgb')
+            _tex['tex'] = tex
+            preview.texture = tex
+        tex.blit_buffer(rgb.tobytes(), colorfmt='rgb', bufferfmt='ubyte')
+        preview.canvas.ask_update()
+
     def _grab(_dt):
         if cam is None or not popup.parent:
             return True
         try:
-            tex = getattr(cam, 'texture', None)
-            if tex is None:
+            img = _qr_frame_L(cam)
+            if img is None:
                 return True
-            w, h = tex.size
-            if not w or not h:
-                return True
-            from PIL import Image as PILImage
-            img = PILImage.frombytes('RGBA', (w, h), bytes(tex.pixels))
-            img = img.convert('L')
-            from pyzbar.pyzbar import decode
-            results = decode(img)
-            if results:
-                code = results[0].data.decode('utf-8', 'ignore').strip()
-                if code:
-                    status.text = f"Letto: {code[:22]}..."
-                    popup.dismiss()
-                    try:
-                        on_result(code)
-                    except Exception as exc:
-                        print(f"[qr] errore callback: {exc}")
-                    return False
+            code = _qr_decode(img)
+            if code:
+                print(f"[qr] decodificato {img.size}: {code[:40]}")
+                status.text = f"Letto: {code[:22]}..."
+                popup.dismiss()
+                try:
+                    on_result(code)
+                except Exception as exc:
+                    print(f"[qr] errore callback: {exc}")
+                return False
+            try:
+                _render(img)
+            except Exception as exc:
+                print(f"[qr] render errore: {exc}")
         except ImportError as exc:
             status.text = f"Libreria mancante: {exc}"
             return False
@@ -429,7 +539,7 @@ def open_qr_scanner(on_result, title=I18N.t("scan_qr")):
             status.text = f"{I18N.t('error')}: {str(exc)[:40]}"
         return True
 
-    ev = Clock.schedule_interval(_grab, 0.6)
+    ev = Clock.schedule_interval(_grab, 0.4)
 
     def _cleanup(*_a):
         try:
