@@ -488,5 +488,14 @@
   "restarting": "Reiniciando…",
   "op_in_progress": "Operación en curso…",
   "loading_history": "Cargando historial…",
-  "loading_trustlines": "Cargando trustlines…"
+  "loading_trustlines": "Cargando trustlines…",
+  "no_wallets_announced": "Sin billeteras anunciadas",
+  "gateways_tested": "Gateways probados",
+  "legend": "Leyenda",
+  "not_reachable": "no accesible",
+  "no_internet": "sin acceso a internet",
+  "no_data": "Sin datos",
+  "no_flags": "Sin flags",
+  "net_label": "Red",
+  "contacts": "contactos"
 }

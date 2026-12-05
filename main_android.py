@@ -424,7 +424,7 @@ def open_qr_scanner(on_result, title=I18N.t("scan_qr")):
             status.text = f"Libreria mancante: {exc}"
             return False
         except Exception as exc:
-            status.text = f"Errore: {str(exc)[:40]}"
+            status.text = f"{I18N.t('error')}: {str(exc)[:40]}"
         return True
 
     ev = Clock.schedule_interval(_grab, 0.6)
@@ -692,7 +692,7 @@ class WalletScreen(Screen):
         self.wallet_rows.clear_widgets()
         wallets = self.app.backend.list_wallets()
         if not wallets:
-            self.wallet_status.text = "Nessun wallet salvato"
+            self.wallet_status.text = I18N.t("no_wallets_saved")
             return
         for w in wallets:
             marker = "> " if w.get("is_active") else "  "
@@ -1128,7 +1128,7 @@ class HistoryScreen(Screen):
             self.history_rows.clear_widgets()
             if not result.get("success"):
                 self.history_rows.add_widget(
-                    make_list_row(f"Errore: {result.get('message', 'sconosciuto')}"))
+                    make_list_row(f"{I18N.t('error')}: {result.get('message', 'sconosciuto')}"))
                 return
             transactions = result.get("transactions", []) or []
             crypto = result.get("crypto", "XRP")
@@ -1396,17 +1396,16 @@ class ReticulumScreen(Screen):
             return
         def done(result):
             wallets = result.get("wallets", []) or []
-            lines = [f"count: {result.get('count', len(wallets))}"]
+            lines = [f"{I18N.t('total')}: {result.get('count', len(wallets))}"]
             for w in wallets[:25]:
                 lines.append(f"{w.get('name', '?')} - {str(w.get('wallet_id', ''))[:20]} "
                              f"(hops {w.get('hops', '?')})")
             if len(lines) == 1:
-                lines.append(str(result.get("message", "Nessun wallet annunciato")))
+                lines.append(str(result.get("message", I18N.t("no_wallets_announced"))))
             self._show_text(I18N.t("wallets_announced"), "\n".join(lines))
             self.status_label.text = I18N.t("wallets_done")
         run_async(self.app, "Wallets", self.app.backend.discover_wallets,
                   on_done=done, status_label=self.status_label)
-
     def peer_metrics(self, instance=None):
         """Metriche dei peer conosciuti (come la CLI desktop)."""
         if not self.app.backend:
@@ -1415,15 +1414,15 @@ class ReticulumScreen(Screen):
         def done(result):
             peers = result.get("peers", []) or []
             stats = result.get("stats", {}) or {}
-            lines = [f"📊 Peer metrics — {result.get('count', len(peers))} peer"]
+            lines = [f"📊 {I18N.t('peer_metrics')} — {result.get('count', len(peers))} {I18N.t('peers')}"]
             if stats:
                 parts = []
-                if stats.get('total_peers'): parts.append(f"tot {stats.get('total_peers')}")
-                if stats.get('online_peers'): parts.append(f"online {stats.get('online_peers')}")
-                if stats.get('xrp_peers'): parts.append(f"xrp {stats.get('xrp_peers')}")
-                if stats.get('stellar_peers'): parts.append(f"xlm {stats.get('stellar_peers')}")
-                if stats.get('tor_peers'): parts.append(f"tor {stats.get('tor_peers')}")
-                if stats.get('avg_latency_ms'): parts.append(f"avg {round(stats.get('avg_latency_ms'), 0)}ms")
+                if stats.get('total_peers'): parts.append(f"{I18N.t('total')} {stats.get('total_peers')}")
+                if stats.get('online_peers'): parts.append(f"{I18N.t('online')} {stats.get('online_peers')}")
+                if stats.get('xrp_peers'): parts.append(f"XRP {stats.get('xrp_peers')}")
+                if stats.get('stellar_peers'): parts.append(f"XLM {stats.get('stellar_peers')}")
+                if stats.get('tor_peers'): parts.append(f"{I18N.t('tor')} {stats.get('tor_peers')}")
+                if stats.get('avg_latency_ms'): parts.append(f"{I18N.t('avg_latency')} {round(stats.get('avg_latency_ms'), 0)}ms")
                 if parts:
                     lines.append("  " + " | ".join(parts))
             lines.append("─" * 46)
@@ -1453,26 +1452,24 @@ class ReticulumScreen(Screen):
                     seen_s = f"{ago}s" if ago < 120 else (f"{ago // 60}m" if ago < 7200 else f"{ago // 3600}h")
                 else:
                     seen_s = "?"
-                lines.append(f"{idx:>2}. {name}  score {sc}  rel {rel}  rep {rep}")
-                lines.append(f"    hops {hops} · rtt {rtt_s} · XRP {xrp} · XLM {xlm} · net {net} · tor {tor}")
-                extra = f"    assets: {assets_s}" if assets_s else ""
+                lines.append(f"{idx:>2}. {name}  {I18N.t('score')} {sc}  {I18N.t('rel')} {rel}  {I18N.t('rep')} {rep}")
+                lines.append(f"    hops {hops} · {I18N.t('rtt_short')} {rtt_s} · XRP {xrp} · XLM {xlm} · {I18N.t('internet')} {net} · TOR {tor}")
+                extra = f"    {I18N.t('assets')}: {assets_s}" if assets_s else ""
                 if extra:
-                    extra += f" · seen {seen_s}"
+                    extra += f" · {I18N.t('last_seen')} {seen_s}"
                 else:
-                    extra = f"    seen {seen_s}"
+                    extra = f"    {I18N.t('last_seen')} {seen_s}"
                 lines.append(extra)
             if peers:
                 b = peers[0]
                 lines.append("─" * 46)
-                lines.append(f"🏆 Best: {str(b.get('name') or 'UNKNOWN')[:18]}  score {round(b.get('_score', 0))}  "
-                             f"rel {round(b.get('reliability', 0) or 0, 2)}  rep {b.get('reputation', 50)}")
+                lines.append(f"🏆 {I18N.t('best_peer')}: {str(b.get('name') or 'UNKNOWN')[:18]}  {I18N.t('score')} {round(b.get('_score', 0))}  {I18N.t('rel')} {round(b.get('reliability', 0) or 0, 2)}  {I18N.t('rep')} {b.get('reputation', 50)}")
             else:
-                lines.append(str(result.get("message", "Nessun peer")))
+                lines.append(str(result.get("message", I18N.t("no_peers_found"))))
             self._show_text(I18N.t("peer_metrics"), "\n".join(lines))
             self.status_label.text = I18N.t("peer_metrics_done")
         run_async(self.app, "Peer metrics", self.app.backend.get_peer_metrics,
                   on_done=done, status_label=self.status_label)
-
     def test_gateways(self, instance=None):
         """Testa tutti i gateway attivi (come la CLI desktop)."""
         if not self.app.backend:
@@ -1480,37 +1477,34 @@ class ReticulumScreen(Screen):
         def done(result):
             results = result.get("results", []) or []
             if not results:
-                self._show_text(I18N.t("test_gateways"), str(result.get("message", "Nessun gateway attivo")))
+                self._show_text(I18N.t("test_gateways"), str(result.get("message", I18N.t("no_gateways_found"))))
                 self.status_label.text = I18N.t("test_gateways_done")
                 return
             lines = [
-                "✅ TEST COMPLETATO",
-                f"Gateway testati: {result.get('count', len(results))}",
-                f"Risposte ricevute: {result.get('successful', 0)}",
+                f"✅ {I18N.t('test_completed')}",
+                f"{I18N.t('gateways_tested')}: {result.get('count', len(results))}",
+                f"{I18N.t('responses')}: {result.get('successful', 0)}",
                 "─" * 46,
             ]
             for idx, r in enumerate(results[:25], 1):
                 retic = "✅ ONLINE" if r.get("status") == "✅ ONLINE" else "❌ OFFLINE"
-                internet = "🌐 SI" if r.get("has_internet", False) else "📡 NO"
+                internet = f"🌐 {I18N.t('yes')}" if r.get("has_internet", False) else f"📡 {I18N.t('no')}"
                 tor = r.get("tor_status", "—")
                 hops = r.get("hops", "?")
                 name = str(r.get("name") or "UNKNOWN")[:16]
                 lines.append(f"{idx:>2}. {name}")
-                lines.append(f"    Rete {retic} · Net {internet} · TOR {tor} · hops {hops}")
+                lines.append(f"    {I18N.t('net_label')} {retic} · {I18N.t('internet')} {internet} · TOR {tor} · hops {hops}")
             lines += [
                 "─" * 46,
-                "Legenda:",
-                "  Reticulum: ✅ ONLINE = raggiungibile",
-                "             ❌ OFFLINE = non raggiungibile",
-                "  Internet:  🌐 SI = ha accesso internet",
-                "             📡 NO = nessun accesso internet",
-                "  TOR:       🧅✅ attivo/raggiungibile · 🧅❌ non raggiungibile · — non attivo",
+                f"{I18N.t('legend')}:",
+                f"  {I18N.t('reticulum')}: ✅ ONLINE = {I18N.t('reachable')} / ❌ OFFLINE = {I18N.t('not_reachable')}",
+                f"  {I18N.t('internet')}: 🌐 {I18N.t('yes')} = {I18N.t('has_internet')} / 📡 {I18N.t('no')} = {I18N.t('no_internet')}",
+                "  TOR: 🧅✅ / 🧅❌ / —",
             ]
             self._show_text(I18N.t("test_gateways"), "\n".join(lines))
             self.status_label.text = I18N.t("test_gateways_done")
         run_async(self.app, "Test gateways", self.app.backend.test_all_gateways,
                   on_done=done, status_label=self.status_label)
-
     def show_identity(self, instance=None):
         """Stato RNS / identita'."""
         if not self.app.backend:
@@ -1521,7 +1515,7 @@ class ReticulumScreen(Screen):
             try:
                 data = fn() or {}
             except Exception as exc:
-                lines.append(f"{label}: errore {exc}")
+                lines.append(f"{label}: {I18N.t('error')} {exc}")
                 continue
             for key, value in data.items():
                 if key in ("success", "message"):
@@ -1529,27 +1523,27 @@ class ReticulumScreen(Screen):
                         lines.append(f"{label}.message: {value}")
                     continue
                 lines.append(f"{label}.{key}: {value}")
-        self._show_text(I18N.t("reticulum_status"), "\n".join(lines) or "Nessun dato")
+        self._show_text(I18N.t("reticulum_status"), "\n".join(lines) or I18N.t("no_data"))
 
     def start_gateway(self, instance=None):
         # Senza wallet sbloccato il backend (e quindi RNS) non esiste ancora
         if not self.app.backend:
-            self.status_label.text = I18N.short('unlock_wallet', 'Sblocca il wallet')
+            self.status_label.text = I18N.t('unlock_first')
             return
         def done(result):
             result = result or {}
-            self.status_label.text = ("Gateway started" if result.get("success")
+            self.status_label.text = (I18N.t("gateway_started") if result.get("success")
                                       else str(result.get("message", "Errore"))[:50])
         run_async(self.app, "Start GW", self.app.backend.start_gateway,
                   on_done=done, status_label=self.status_label, guard=True)
 
     def stop_gateway(self, instance=None):
         if not self.app.backend:
-            self.status_label.text = I18N.short('unlock_wallet', 'Sblocca il wallet')
+            self.status_label.text = I18N.t('unlock_first')
             return
         def done(result):
             result = result or {}
-            self.status_label.text = ("Gateway stopped" if result.get("success")
+            self.status_label.text = (I18N.t("gateway_stopped") if result.get("success")
                                       else str(result.get("message", "Errore"))[:50])
         run_async(self.app, "Stop GW", self.app.backend.stop_gateway,
                   on_done=done, status_label=self.status_label, guard=True)
@@ -1606,7 +1600,7 @@ class AddressBookScreen(Screen):
         self.contact_rows.clear_widgets()
         if not contacts:
             self.contact_rows.add_widget(make_list_row(I18N.t("no_contacts")))
-            self.status_label.text = "0 contatti"
+            self.status_label.text = f"0 {I18N.t('contacts')}"
             return
         for c in contacts:
             star = "★ " if c.get("is_favorite") else "   "
@@ -2042,7 +2036,7 @@ class SettingsScreen(Screen):
                 editor.text = path.read_text(encoding='utf-8')
                 self.status_label.text = I18N.t("config_loaded")
             except Exception as exc:
-                self.status_label.text = f"Errore: {str(exc)[:30]}"
+                self.status_label.text = f"{I18N.t('error')}: {str(exc)[:30]}"
 
         def do_restart(*_a):
             self.status_label.text = I18N.t("restarting")
@@ -2121,7 +2115,7 @@ class SettingsScreen(Screen):
                 editor.text = path.read_text(encoding='utf-8')
                 self.status_label.text = I18N.t("config_loaded")
             except Exception as exc:
-                self.status_label.text = f"Errore: {str(exc)[:30]}"
+                self.status_label.text = f"{I18N.t('error')}: {str(exc)[:30]}"
 
         btn_save.bind(on_press=do_save)
         btn_reload.bind(on_press=do_reload)
@@ -2562,7 +2556,7 @@ class TrustlineScreen(Screen):
             text = str(result)
 
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
-        content.add_widget(Label(text=text or "Nessun flag", font_size='11sp',
+        content.add_widget(Label(text=text or I18N.t("no_flags"), font_size='11sp',
                                  size_hint_y=None, height='110dp'))
         flag_input = TextInput(hint_text=I18N.t("flag"), multiline=False,
                                size_hint_y=None, height='44dp')

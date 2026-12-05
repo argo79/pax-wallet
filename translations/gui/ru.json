@@ -488,5 +488,14 @@
   "restarting": "Перезапуск…",
   "op_in_progress": "Операция выполняется…",
   "loading_history": "Загрузка истории…",
-  "loading_trustlines": "Загрузка trustlines…"
+  "loading_trustlines": "Загрузка trustlines…",
+  "no_wallets_announced": "Нет объявленных кошельков",
+  "gateways_tested": "Шлюзов протестировано",
+  "legend": "Легенда",
+  "not_reachable": "недоступен",
+  "no_internet": "нет доступа в интернет",
+  "no_data": "Нет данных",
+  "no_flags": "Нет флагов",
+  "net_label": "Сеть",
+  "contacts": "контакты"
 }

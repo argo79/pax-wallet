@@ -488,5 +488,14 @@
   "restarting": "Restarting…",
   "op_in_progress": "Operation in progress…",
   "loading_history": "Loading history…",
-  "loading_trustlines": "Loading trustlines…"
+  "loading_trustlines": "Loading trustlines…",
+  "no_wallets_announced": "No announced wallets",
+  "gateways_tested": "Gateways tested",
+  "legend": "Legend",
+  "not_reachable": "not reachable",
+  "no_internet": "no internet access",
+  "no_data": "No data",
+  "no_flags": "No flags",
+  "net_label": "Net",
+  "contacts": "contacts"
 }
