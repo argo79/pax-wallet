@@ -497,5 +497,7 @@
   "no_data": "Nessun dato",
   "no_flags": "Nessun flag",
   "net_label": "Rete",
-  "contacts": "contatti"
+  "contacts": "contatti",
+  "unit": "Unità",
+  "currency": "Valuta"
 }

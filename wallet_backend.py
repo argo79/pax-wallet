@@ -760,6 +760,7 @@ class WalletBackend:
                 "success": True,
                 "balance": result.get("balance", 0),
                 "crypto": result.get("crypto", crypto),
+                "rates": (response or {}).get("rates", {}) or {},
                 "message": self.t("backend.get_balance_reticulum.saldo_da_gateway_gateway_get_name_unknow", arg1=gateway.get('name', 'UNKNOWN'))
             }
         
@@ -814,7 +815,13 @@ class WalletBackend:
         
         try:
             balance = manager.get_balance(refresh)
-            return {"success": True, "balance": balance, "crypto": manager.crypto_type, "message": self.t("backend.get_balance.ok")}
+            res = {"success": True, "balance": balance, "crypto": manager.crypto_type, "message": self.t("backend.get_balance.ok")}
+            try:
+                from reticulum.rates import fetch_rates
+                res["rates"] = fetch_rates()
+            except Exception:
+                res["rates"] = {}
+            return res
         except Exception as e:
             print_yellow(self.t("backend.get_balance.internet_fallito_e_fallback_a_reticulum", e=e))
             return self._get_balance_reticulum()

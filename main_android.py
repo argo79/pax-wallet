@@ -507,12 +507,23 @@ class HomeScreen(Screen):
         layout.add_widget(header)
         
         # Balance
+        self._last_balance = None
+        self._last_crypto = None
+        self._last_rates = {}
         balance_card = BoxLayout(orientation='vertical', size_hint_y=0.3, padding=10, spacing=5)
+        bal_row = BoxLayout(size_hint_y=None, height='44dp', spacing=6)
         self.balance_label = Label(text=self.balance, font_size='32sp', bold=True)
+        self.eye_btn = Button(text="👁", font_size='16sp', size_hint_x=None, width='48dp')
+        self.eye_btn.bind(on_press=self._toggle_hide_balance)
+        bal_row.add_widget(self.balance_label)
+        bal_row.add_widget(self.eye_btn)
+        balance_card.add_widget(bal_row)
+        self.fiat_label = Label(text="", font_size='14sp', size_hint_y=None, height='20dp',
+                                color=(0.6, 0.85, 0.6, 1))
+        balance_card.add_widget(self.fiat_label)
         self.address_label = Label(text=self.address, font_size='9sp',
                                    size_hint_y=None, height='18dp',
                                    color=(0.5, 0.5, 0.5, 1))
-        balance_card.add_widget(self.balance_label)
         balance_card.add_widget(self.address_label)
 
         actions_row = BoxLayout(size_hint_y=None, height='36dp', spacing=4)
@@ -613,9 +624,61 @@ class HomeScreen(Screen):
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
 
-    def update_balance(self, balance, crypto):
-        self.balance = f"{balance:.6f} {crypto}"
-        self.balance_label.text = self.balance
+    def update_balance(self, balance, crypto, rates=None):
+        self._last_balance = balance
+        self._last_crypto = crypto
+        self._last_rates = rates or {}
+        self._render_balance()
+
+    def _render_balance(self):
+        bal = self._last_balance
+        crypto = self._last_crypto or "XRP"
+        rates = self._last_rates or {}
+        prefs = getattr(self.app, "_prefs", {}) or {}
+        hidden = bool(prefs.get("hide_balance", False))
+        unit = prefs.get("balance_unit", "unit")
+        cur = prefs.get("balance_currency", "none")
+        try:
+            self.eye_btn.text = "🙈" if hidden else "👁"
+        except Exception:
+            pass
+        if bal is None:
+            self.balance_label.text = "--.--"
+            self.fiat_label.text = ""
+            return
+        if hidden:
+            self.balance_label.text = "••••••"
+            self.fiat_label.text = ""
+            return
+        try:
+            b = float(bal)
+        except Exception:
+            b = 0.0
+        if crypto == "XLM":
+            if unit in ("drops", "stroops"):
+                self.balance_label.text = f"{int(round(b * 10_000_000)):,} stroops"
+            else:
+                self.balance_label.text = f"{b:.6f} XLM"
+        else:
+            if unit == "drops":
+                self.balance_label.text = f"{int(round(b * 1_000_000)):,} drops"
+            else:
+                self.balance_label.text = f"{b:.6f} XRP"
+        if cur in ("eur", "usd"):
+            rate = rates.get(f"{crypto.lower()}_{cur}")
+            if rate:
+                self.fiat_label.text = f"≈ {b * float(rate):,.2f} {cur.upper()}"
+            else:
+                self.fiat_label.text = "≈ ─"
+        else:
+            self.fiat_label.text = ""
+
+    def _toggle_hide_balance(self, *args):
+        prefs = load_prefs()
+        prefs["hide_balance"] = not bool(prefs.get("hide_balance", False))
+        save_prefs(prefs)
+        self.app._prefs = prefs
+        self._render_balance()
     
     def update_address(self, address):
         print(f"ADDRESS: {address}")
@@ -1915,6 +1978,20 @@ class SettingsScreen(Screen):
             lang_row.add_widget(btn)
         inner.add_widget(lang_row)
 
+        # Unità saldo (XRP/XLM vs drops/stroops)
+        inner.add_widget(Label(text=I18N.t("unit") + ":", size_hint_y=None, height='22dp'))
+        unit_row = BoxLayout(size_hint_y=None, height='44dp', spacing=4)
+        _b1 = Button(text="XRP/XLM", font_size='11sp'); _b1.bind(on_press=lambda *_: self.set_unit("unit")); unit_row.add_widget(_b1)
+        _b2 = Button(text="drops/stroops", font_size='11sp'); _b2.bind(on_press=lambda *_: self.set_unit("drops")); unit_row.add_widget(_b2)
+        inner.add_widget(unit_row)
+
+        # Valuta fiat (Nessuna/EUR/USD)
+        inner.add_widget(Label(text=I18N.t("currency") + ":", size_hint_y=None, height='22dp'))
+        cur_row = BoxLayout(size_hint_y=None, height='44dp', spacing=4)
+        for _code, _lbl in (("none", I18N.t("none")), ("eur", "EUR"), ("usd", "USD")):
+            _bc = Button(text=_lbl, font_size='12sp'); _bc.bind(on_press=lambda _b, c=_code: self.set_currency(c)); cur_row.add_widget(_bc)
+        inner.add_widget(cur_row)
+
         inner.add_widget(Widget(size_hint_y=None, height='20dp'))
         scroll.add_widget(inner)
         layout.add_widget(scroll)
@@ -2068,6 +2145,22 @@ class SettingsScreen(Screen):
         """Cambia lingua dell'interfaccia."""
         self.app.apply_language(code)
         self.status_label.text = f"Language: {code.upper()}"
+
+    def set_unit(self, unit):
+        prefs = load_prefs(); prefs["balance_unit"] = unit; save_prefs(prefs); self.app._prefs = prefs
+        try:
+            self.app.refresh_home()
+        except Exception:
+            pass
+        self.status_label.text = I18N.t("config_saved")
+
+    def set_currency(self, cur):
+        prefs = load_prefs(); prefs["balance_currency"] = cur; save_prefs(prefs); self.app._prefs = prefs
+        try:
+            self.app.refresh_home()
+        except Exception:
+            pass
+        self.status_label.text = I18N.t("config_saved")
 
     def open_config(self, instance):
         """Editor JSON della configurazione (gateway/wallet/sync)."""
@@ -2701,7 +2794,7 @@ class PaxWalletApp(App):
             def _bal(result):
                 if result.get("success"):
                     self.home_screen.update_balance(
-                        result.get("balance", 0), result.get("crypto", "XRP"))
+                        result.get("balance", 0), result.get("crypto", "XRP"), result.get("rates"))
             run_async(self, "Saldo", self.backend.get_balance, on_done=_bal)
         self.current_screen = 'home'
 
@@ -2713,7 +2806,7 @@ class PaxWalletApp(App):
             try:
                 if result.get("success"):
                     self.home_screen.update_balance(
-                        result.get("balance", 0), result.get("crypto", "XRP"))
+                        result.get("balance", 0), result.get("crypto", "XRP"), result.get("rates"))
                 address = self.backend.get_address()
                 if address.get("success"):
                     self.home_screen.update_address(address.get("address", ""))
@@ -2768,7 +2861,7 @@ class PaxWalletApp(App):
                 self.home_screen.update_address(address)
                 def _bal(result):
                     if result.get("success"):
-                        self.home_screen.update_balance(result.get("balance", 0), result.get("crypto", "XRP"))
+                        self.home_screen.update_balance(result.get("balance", 0), result.get("crypto", "XRP"), result.get("rates"))
                 run_async(self, "Saldo", self.backend.get_balance, on_done=_bal)
             else:
                 try:

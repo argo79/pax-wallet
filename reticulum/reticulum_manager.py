@@ -409,6 +409,15 @@ class GatewayServerHandler:
         try:
             response = self.metrics.process_info_request(data)
             if response:
+                try:
+                    if bool(getattr(getattr(self, "config", None), "use_internet", False)):
+                        from reticulum.rates import fetch_rates
+                        _r = fetch_rates()
+                        if _r:
+                            import json as _json
+                            _d = _json.loads(response); _d["rates"] = _r; response = _json.dumps(_d)
+                except Exception:
+                    pass
                 response_bytes = response.encode()
                 link_to_use = self.latest_link
                 if packet and hasattr(packet, 'link') and packet.link:
@@ -497,6 +506,14 @@ class GatewayServerHandler:
                 "tor_reachable": tor_reachable
             }
 
+        try:
+            if bool(getattr(getattr(self, "config", None), "use_internet", False)):
+                from reticulum.rates import fetch_rates
+                _r = fetch_rates()
+                if _r:
+                    response_data["rates"] = _r
+        except Exception:
+            pass
         response_bytes = json.dumps(response_data).encode()
         link_to_use = self.latest_link
         if packet and hasattr(packet, 'link') and packet.link:

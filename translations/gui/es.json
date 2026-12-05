@@ -497,5 +497,7 @@
   "no_data": "Sin datos",
   "no_flags": "Sin flags",
   "net_label": "Red",
-  "contacts": "contactos"
+  "contacts": "contactos",
+  "unit": "Unidad",
+  "currency": "Moneda"
 }
