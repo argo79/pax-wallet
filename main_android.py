@@ -333,7 +333,9 @@ def ensure_rns_config(host=None, port=4242):
     return config_file
 
 
-def confirm_dialog(title, message, on_confirm, confirm_text="Conferma"):
+def confirm_dialog(title, message, on_confirm, confirm_text=None):
+    if confirm_text is None:
+        confirm_text = I18N.t("confirm")
     """Popup di conferma: chiama ``on_confirm()`` solo se l'utente accetta."""
     from kivy.uix.popup import Popup
 
@@ -463,7 +465,7 @@ def run_async(app, label, fn, on_done=None, status_label=None, guard=False):
     if guard:
         app._op_busy = True
     if status_label is not None:
-        status_label.text = f"⏳ {label}…"
+        status_label.text = f"{label}…"
 
     def worker():
         try:
@@ -513,7 +515,7 @@ class HomeScreen(Screen):
         balance_card = BoxLayout(orientation='vertical', size_hint_y=0.3, padding=10, spacing=5)
         bal_row = BoxLayout(size_hint_y=None, height='44dp', spacing=6)
         self.balance_label = Label(text=self.balance, font_size='32sp', bold=True)
-        self.eye_btn = Button(text="👁", font_size='16sp', size_hint_x=None, width='48dp')
+        self.eye_btn = Button(text="Nasc.", font_size='11sp', size_hint_x=None, width='72dp')
         self.eye_btn.bind(on_press=self._toggle_hide_balance)
         bal_row.add_widget(self.balance_label)
         bal_row.add_widget(self.eye_btn)
@@ -639,7 +641,7 @@ class HomeScreen(Screen):
         unit = prefs.get("balance_unit", "unit")
         cur = prefs.get("balance_currency", "none")
         try:
-            self.eye_btn.text = "🙈" if hidden else "👁"
+            self.eye_btn.text = "Mostra" if hidden else "Nasc."
         except Exception:
             pass
         if bal is None:
@@ -957,7 +959,7 @@ class WalletScreen(Screen):
                 else:
                     self.wallet_status.text = str(
                         result.get("message", "Rimozione non riuscita"))
-            confirm_dialog("Rimuovi wallet",
+            confirm_dialog(I18N.t("remove_wallet"),
                            f"Rimuovere il wallet '{name}'?",
                            _confirm, "Rimuovi")
 
@@ -983,7 +985,7 @@ class WalletScreen(Screen):
             else:
                 self.wallet_status.text = str(result.get("message", "Errore"))[:60]
 
-        confirm_dialog("Faucet testnet", "Richiedere fondi dal faucet testnet?",
+        confirm_dialog(I18N.t("fund_testnet"), "Richiedere fondi dal faucet testnet?",
                        _run, "Richiedi")
 
     def export_seed(self, instance):
@@ -1125,7 +1127,7 @@ class SendScreen(Screen):
         message = (f"Invio {amount} a:\n{address}\n"
                    f"Destination tag: {destination_tag if destination_tag is not None else '-'}\n"
                    f"Memo: {memo or '-'}\nVia: {mode}")
-        confirm_dialog("Conferma invio", message,
+        confirm_dialog(I18N.t("confirm"), message,
                        lambda: self._execute_send(address, amount, memo, destination_tag),
                        "Invia")
 
@@ -1204,7 +1206,7 @@ class HistoryScreen(Screen):
                 self.history_rows.add_widget(make_list_row(
                     line, height=dp(44),
                     on_press=lambda _b, d=detail: self._open_detail(d)))
-        run_async(self.app, "Storico", lambda: self.app.backend.get_history(20), on_done=done)
+        run_async(self.app, I18N.t("history"), lambda: self.app.backend.get_history(20), on_done=done)
 
     def _open_detail(self, text):
         """Popup con il dettaglio completo della transazione."""
@@ -1346,7 +1348,7 @@ class ReticulumScreen(Screen):
         header.add_widget(back_btn)
         layout.add_widget(header)
 
-        self.status_label = Label(text="Status: -", size_hint_y=None, height='24dp',
+        self.status_label = Label(text=I18N.t("status") + ": -", size_hint_y=None, height='24dp',
                                   font_size='11sp')
         layout.add_widget(self.status_label)
 
@@ -1355,10 +1357,10 @@ class ReticulumScreen(Screen):
 
         actions = BoxLayout(orientation='vertical', size_hint_y=0.45, spacing=4)
         for pair in (
-            (("Discover peers", self.discover_peers), ("Wallets", self.discover_wallets)),
-            (("Peer metrics", self.peer_metrics), ("Test gateways", self.test_gateways)),
-            (("Start GW", self.start_gateway), ("Stop GW", self.stop_gateway)),
-            (("RNS status", self.show_identity), ("Aggiorna", self.discover_peers)),
+            ((I18N.t("discover_gateways"), self.discover_peers), (I18N.t("discover_wallets"), self.discover_wallets)),
+            ((I18N.t("peer_metrics"), self.peer_metrics), (I18N.t("test_gateways"), self.test_gateways)),
+            ((I18N.t("start_gateway"), self.start_gateway), (I18N.t("stop_gateway"), self.stop_gateway)),
+            ((I18N.t("reticulum_status"), self.show_identity), (I18N.short("refresh", "Aggiorna"), self.discover_peers)),
         ):
             row = BoxLayout(spacing=4)
             for label, handler in pair:
@@ -1383,8 +1385,8 @@ class ReticulumScreen(Screen):
                 text = f"{gw.get('name', 'Unknown')} (hops: {gw.get('hops', '?')})"
                 self.peer_rows.add_widget(make_list_row(
                     text, on_press=lambda _b, g=gw: self._gateway_actions(g)))
-            self.status_label.text = f"Found {len(self.gateways)} peers"
-        run_async(self.app, "Discover peers", self.app.backend.discover_gateways,
+            self.status_label.text = f"{I18N.t('found')}: {len(self.gateways)} {I18N.t('peers')}"
+        run_async(self.app, I18N.t("discover_gateways"), self.app.backend.discover_gateways,
                   on_done=done, status_label=self.status_label)
 
     def _gateway_actions(self, gw):
@@ -1416,14 +1418,14 @@ class ReticulumScreen(Screen):
                     text = str(result)
                 self._show_text(I18N.t("info_gateway"), str(text))
                 self.status_label.text = I18N.t("info_done")
-            run_async(self.app, "Info gateway",
+            run_async(self.app, I18N.t("info_gateway"),
                       lambda: self.app.backend.request_gateway_info(gw_id),
                       on_done=done, status_label=self.status_label)
 
         def do_remove(*_a):
             popup.dismiss()
-            confirm_dialog("Remove gateway", f"Rimuovere {gw_id[:24]}?",
-                           self._remove_gateway_id(gw_id), "Rimuovi")
+            confirm_dialog(I18N.t("remove_gateway"), f"{I18N.t('remove')} {gw_id[:24]}?",
+                           self._remove_gateway_id(gw_id), I18N.t("remove"))
 
         btn_info.bind(on_press=do_info)
         btn_remove.bind(on_press=do_remove)
@@ -1467,7 +1469,7 @@ class ReticulumScreen(Screen):
                 lines.append(str(result.get("message", I18N.t("no_wallets_announced"))))
             self._show_text(I18N.t("wallets_announced"), "\n".join(lines))
             self.status_label.text = I18N.t("wallets_done")
-        run_async(self.app, "Wallets", self.app.backend.discover_wallets,
+        run_async(self.app, I18N.t("discover_wallets"), self.app.backend.discover_wallets,
                   on_done=done, status_label=self.status_label)
     def peer_metrics(self, instance=None):
         """Metriche dei peer conosciuti (come la CLI desktop)."""
@@ -1477,7 +1479,7 @@ class ReticulumScreen(Screen):
         def done(result):
             peers = result.get("peers", []) or []
             stats = result.get("stats", {}) or {}
-            lines = [f"📊 {I18N.t('peer_metrics')} — {result.get('count', len(peers))} {I18N.t('peers')}"]
+            lines = [f"{I18N.t('peer_metrics')} — {result.get('count', len(peers))} {I18N.t('peers')}"]
             if stats:
                 parts = []
                 if stats.get('total_peers'): parts.append(f"{I18N.t('total')} {stats.get('total_peers')}")
@@ -1497,11 +1499,11 @@ class ReticulumScreen(Screen):
                 hops = p.get('hops', '?')
                 rtt = p.get('latency_ms')
                 rtt_s = f"{rtt:.0f}ms" if rtt is not None else "?ms"
-                xrp = "✅" if p.get('xrp_reachable') else "❌"
-                xlm = "✅" if p.get('stellar_reachable') else "❌"
-                net = "🌐" if p.get('has_internet') else "📡"
+                xrp = "OK" if p.get('xrp_reachable') else "X"
+                xlm = "OK" if p.get('stellar_reachable') else "X"
+                net = "INET" if p.get('has_internet') else "RNS"
                 te, tr = p.get('tor_enabled', False), p.get('tor_reachable', False)
-                tor = "🧅✅" if (te and tr) else ("🧅❌" if te else "—")
+                tor = "TOR" if (te and tr) else ("TOR!" if te else "-")
                 assets = p.get('assets') or []
                 if isinstance(assets, list):
                     assets_s = ", ".join(str(a) for a in assets[:3])
@@ -1526,12 +1528,12 @@ class ReticulumScreen(Screen):
             if peers:
                 b = peers[0]
                 lines.append("─" * 46)
-                lines.append(f"🏆 {I18N.t('best_peer')}: {str(b.get('name') or 'UNKNOWN')[:18]}  {I18N.t('score')} {round(b.get('_score', 0))}  {I18N.t('rel')} {round(b.get('reliability', 0) or 0, 2)}  {I18N.t('rep')} {b.get('reputation', 50)}")
+                lines.append(f"{I18N.t('best_peer')}: {str(b.get('name') or 'UNKNOWN')[:18]}  {I18N.t('score')} {round(b.get('_score', 0))}  {I18N.t('rel')} {round(b.get('reliability', 0) or 0, 2)}  {I18N.t('rep')} {b.get('reputation', 50)}")
             else:
                 lines.append(str(result.get("message", I18N.t("no_peers_found"))))
             self._show_text(I18N.t("peer_metrics"), "\n".join(lines))
             self.status_label.text = I18N.t("peer_metrics_done")
-        run_async(self.app, "Peer metrics", self.app.backend.get_peer_metrics,
+        run_async(self.app, I18N.t("peer_metrics"), self.app.backend.get_peer_metrics,
                   on_done=done, status_label=self.status_label)
     def test_gateways(self, instance=None):
         """Testa tutti i gateway attivi (come la CLI desktop)."""
@@ -1544,14 +1546,14 @@ class ReticulumScreen(Screen):
                 self.status_label.text = I18N.t("test_gateways_done")
                 return
             lines = [
-                f"✅ {I18N.t('test_completed')}",
+                f"{I18N.t('test_completed')}",
                 f"{I18N.t('gateways_tested')}: {result.get('count', len(results))}",
                 f"{I18N.t('responses')}: {result.get('successful', 0)}",
                 "─" * 46,
             ]
             for idx, r in enumerate(results[:25], 1):
-                retic = "✅ ONLINE" if r.get("status") == "✅ ONLINE" else "❌ OFFLINE"
-                internet = f"🌐 {I18N.t('yes')}" if r.get("has_internet", False) else f"📡 {I18N.t('no')}"
+                retic = "ONLINE" if r.get("status") == "✅ ONLINE" else "OFFLINE"
+                internet = f"INET {I18N.t('yes')}" if r.get("has_internet", False) else f"RNS {I18N.t('no')}"
                 tor = r.get("tor_status", "—")
                 hops = r.get("hops", "?")
                 name = str(r.get("name") or "UNKNOWN")[:16]
@@ -1560,13 +1562,13 @@ class ReticulumScreen(Screen):
             lines += [
                 "─" * 46,
                 f"{I18N.t('legend')}:",
-                f"  {I18N.t('reticulum')}: ✅ ONLINE = {I18N.t('reachable')} / ❌ OFFLINE = {I18N.t('not_reachable')}",
-                f"  {I18N.t('internet')}: 🌐 {I18N.t('yes')} = {I18N.t('has_internet')} / 📡 {I18N.t('no')} = {I18N.t('no_internet')}",
-                "  TOR: 🧅✅ / 🧅❌ / —",
+                f"  {I18N.t('reticulum')}: ONLINE = {I18N.t('reachable')} / OFFLINE = {I18N.t('not_reachable')}",
+                f"  {I18N.t('internet')}: INET {I18N.t('yes')} = {I18N.t('has_internet')} / RNS {I18N.t('no')} = {I18N.t('no_internet')}",
+                "  TOR: TOR / TOR! / -",
             ]
             self._show_text(I18N.t("test_gateways"), "\n".join(lines))
             self.status_label.text = I18N.t("test_gateways_done")
-        run_async(self.app, "Test gateways", self.app.backend.test_all_gateways,
+        run_async(self.app, I18N.t("test_gateways"), self.app.backend.test_all_gateways,
                   on_done=done, status_label=self.status_label)
     def show_identity(self, instance=None):
         """Stato RNS / identita'."""
@@ -1597,7 +1599,7 @@ class ReticulumScreen(Screen):
             result = result or {}
             self.status_label.text = (I18N.t("gateway_started") if result.get("success")
                                       else str(result.get("message", "Errore"))[:50])
-        run_async(self.app, "Start GW", self.app.backend.start_gateway,
+        run_async(self.app, I18N.t("start_gateway"), self.app.backend.start_gateway,
                   on_done=done, status_label=self.status_label, guard=True)
 
     def stop_gateway(self, instance=None):
@@ -1608,7 +1610,7 @@ class ReticulumScreen(Screen):
             result = result or {}
             self.status_label.text = (I18N.t("gateway_stopped") if result.get("success")
                                       else str(result.get("message", "Errore"))[:50])
-        run_async(self.app, "Stop GW", self.app.backend.stop_gateway,
+        run_async(self.app, I18N.t("stop_gateway"), self.app.backend.stop_gateway,
                   on_done=done, status_label=self.status_label, guard=True)
 
 
@@ -1666,7 +1668,7 @@ class AddressBookScreen(Screen):
             self.status_label.text = f"0 {I18N.t('contacts')}"
             return
         for c in contacts:
-            star = "★ " if c.get("is_favorite") else "   "
+            star = "* " if c.get("is_favorite") else "   "
             text = (f"{star}{c.get('name', 'N/A')}  [{c.get('crypto', 'XRP')}]\n"
                     f"{str(c.get('address', ''))[:38]}")
             self.contact_rows.add_widget(make_list_row(
@@ -2454,7 +2456,7 @@ class TrustlineScreen(Screen):
                 self.tl_rows.add_widget(make_list_row(
                     text, height=dp(56),
                     on_press=lambda _b, t=tl: self._open_actions(t)))
-        run_async(self.app, "Trustline", self.app.backend.get_trustlines, on_done=done,
+        run_async(self.app, I18N.t("trustline"), self.app.backend.get_trustlines, on_done=done,
                   status_label=self.status_label)
 
 
@@ -2477,14 +2479,14 @@ class TrustlineScreen(Screen):
             btn.bind(on_press=lambda *_: (popup.dismiss(), self._run_op(label, fn)))
             grid.add_widget(btn)
 
-        add("Info", lambda: b.get_trustline_info(asset, issuer))
-        add("Autorizza", lambda: b.authorize_trustline(asset, issuer))
-        add("Revoca auth", lambda: b.unauthorize_trustline(asset, issuer))
-        add("NoRipple", lambda: b.set_no_ripple(asset, issuer))
-        add("Ripple OK", lambda: b.clear_no_ripple(asset, issuer))
-        add("Limite", lambda: self._modify_limit(asset, issuer, tl.get("limit", 0)))
-        add("Freeze", lambda: b.freeze_trustline(asset, issuer))
-        add("Unfreeze", lambda: b.unfreeze_trustline(asset, issuer))
+        add(I18N.t("request_info"), lambda: b.get_trustline_info(asset, issuer))
+        add(I18N.t("authorize"), lambda: b.authorize_trustline(asset, issuer))
+        add(I18N.t("unauthorize"), lambda: b.unauthorize_trustline(asset, issuer))
+        add(I18N.t("no_ripple"), lambda: b.set_no_ripple(asset, issuer))
+        add(I18N.t("ripple_ok"), lambda: b.clear_no_ripple(asset, issuer))
+        add(I18N.t("limit"), lambda: self._modify_limit(asset, issuer, tl.get("limit", 0)))
+        add(I18N.t("freeze"), lambda: b.freeze_trustline(asset, issuer))
+        add(I18N.t("unfreeze"), lambda: b.unfreeze_trustline(asset, issuer))
         content.add_widget(grid)
 
         btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
@@ -2583,12 +2585,12 @@ class TrustlineScreen(Screen):
         def do_remove(asset, issuer):
             popup.dismiss()
             confirm_dialog(
-                "Rimuovi trustline",
-                f"Rimuovere la trustline {asset}?",
+                I18N.t("remove_trustline"),
+                f"{I18N.t('remove')} {asset}?",
                 lambda: self._run_op(
-                    "Rimuovi",
+                    I18N.t("remove"),
                     lambda: self.app.backend.remove_trustline(asset, issuer)),
-                "Rimuovi")
+                I18N.t("remove"))
 
         for tl in tls:
             asset = tl.get("currency", tl.get("asset_code", "???"))
@@ -2795,7 +2797,7 @@ class PaxWalletApp(App):
                 if result.get("success"):
                     self.home_screen.update_balance(
                         result.get("balance", 0), result.get("crypto", "XRP"), result.get("rates"))
-            run_async(self, "Saldo", self.backend.get_balance, on_done=_bal)
+            run_async(self, I18N.t("balance"), self.backend.get_balance, on_done=_bal)
         self.current_screen = 'home'
 
     def refresh_home(self, *args):
@@ -2812,7 +2814,7 @@ class PaxWalletApp(App):
                     self.home_screen.update_address(address.get("address", ""))
             except Exception as exc:
                 print(f"[ui] refresh: {exc}")
-        run_async(self, "Saldo", self.backend.get_balance, on_done=done)
+        run_async(self, I18N.t("balance"), self.backend.get_balance, on_done=done)
 
     def _on_keyboard(self, _window, key, *args):
         """BACK: torna a Home invece di chiudere l'app (dalla Home chiude)."""
@@ -2862,7 +2864,7 @@ class PaxWalletApp(App):
                 def _bal(result):
                     if result.get("success"):
                         self.home_screen.update_balance(result.get("balance", 0), result.get("crypto", "XRP"), result.get("rates"))
-                run_async(self, "Saldo", self.backend.get_balance, on_done=_bal)
+                run_async(self, I18N.t("balance"), self.backend.get_balance, on_done=_bal)
             else:
                 try:
                     wallets = self.backend.list_wallets() or []

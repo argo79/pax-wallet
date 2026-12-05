@@ -756,11 +756,18 @@ class WalletBackend:
         
         if response and response.get("success"):
             result = response.get("result", {})
+            _rates = (response or {}).get("rates", {}) or {}
+            if not _rates:
+                try:
+                    from reticulum.rates import fetch_rates
+                    _rates = fetch_rates()
+                except Exception:
+                    _rates = {}
             return {
                 "success": True,
                 "balance": result.get("balance", 0),
                 "crypto": result.get("crypto", crypto),
-                "rates": (response or {}).get("rates", {}) or {},
+                "rates": _rates,
                 "message": self.t("backend.get_balance_reticulum.saldo_da_gateway_gateway_get_name_unknow", arg1=gateway.get('name', 'UNKNOWN'))
             }
         

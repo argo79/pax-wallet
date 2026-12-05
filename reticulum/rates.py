@@ -50,4 +50,5 @@ def fetch_rates(timeout: int = 6) -> dict:
             print(f"[rates] fetch errore: {e}")
         except Exception:
             pass
-    return {}
+    with _LOCK:
+        return dict(_CACHE["rates"]) if _CACHE["rates"] else {}
