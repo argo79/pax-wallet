@@ -8,16 +8,29 @@ configurazione, identita' Reticulum) vanno quindi in ``files/``
 
 import os
 import shutil
+import sys
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
 
 
 def data_dir() -> Path:
-    """Directory dei dati persistenti."""
+    """Directory dei dati persistenti.
+
+    - Android: ``ANDROID_PRIVATE`` (``files/``, sopravvive agli update dell'APK).
+    - Override esplicito: ``PAXWALLET_DATA_DIR``.
+    - Desktop PyInstaller (frozen/onefile): ``~/.paxwallet`` — NON la cartella
+      temporanea ``_MEIxxxx`` che viene cancellata all'uscita.
+    - Esecuzione da sorgente: cartella del progetto (``APP_DIR``).
+    """
     private = os.environ.get("ANDROID_PRIVATE")
     if private:
         return Path(private)
+    override = os.environ.get("PAXWALLET_DATA_DIR")
+    if override:
+        return Path(override).expanduser()
+    if getattr(sys, "frozen", False):
+        return Path(os.path.expanduser("~")) / ".paxwallet"
     return APP_DIR
 
 
@@ -52,3 +65,11 @@ def data_path(name) -> Path:
     except OSError:
         pass
     return target
+
+
+# Log (solo se c'è una console reale) per far trovare subito all'utente i file
+try:
+    if sys.stdout is not None and not os.environ.get("ANDROID_PRIVATE"):
+        print(f"[paths] dati utente in: {data_dir()}")
+except Exception:
+    pass

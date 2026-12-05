@@ -535,6 +535,13 @@
     "result_get_message_errore": "❌ {arg1}"
   },
   "cmd_send": {
+    "riepilogo_destinatario": "Recipient",
+    "riepilogo_importo": "Amount",
+    "riepilogo_fee": "Fee (estimated)",
+    "riepilogo_totale": "Total",
+    "fee_non_stimabile": "n/a",
+    "conferma_invio_s_n": "Proceed? (y/n)",
+    "invio_annullato": "Send cancelled",
     "ammontare": "Amount: ",
     "ammontare_2": "Amount: ",
     "ammontare_non_valido_usa_il_punto_come_s": "❌ Invalid amount (use dot as decimal separator)",

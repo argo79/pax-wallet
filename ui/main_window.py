@@ -1000,6 +1000,46 @@ class SendView(QWidget):
                 self.status_label.setText(f"❌ > {self.t('invalid_dest_tag')}")
                 return
 
+        # --- Anteprima fee prima dell'invio ---
+        est = {}
+        try:
+            est = self.main.backend.get_fee_estimate() or {}
+        except Exception as e:
+            est = {"success": False, "message": str(e)}
+        unit = est.get("fee_unit") or "XRP"
+        if est.get("success") and est.get("fee") is not None:
+            try:
+                fee_val = float(est.get("fee"))
+            except Exception:
+                fee_val = 0.0
+            fee_line = f"{fee_val:.6f} {unit}"
+            try:
+                total_line = f"{(amount + fee_val):.6f} {unit}"
+            except Exception:
+                total_line = "-"
+        else:
+            fee_line = f"{self.t('fee_unknown')} ({str(est.get('message', ''))[:40]})"
+            total_line = "-"
+        summary = (
+            f"{self.t('destination')}: {address}\n"
+            f"{self.t('amount')}: {amount}\n"
+            f"{self.t('fee')} ({self.t('estimated')}): {fee_line}\n"
+            f"{self.t('total')}: {total_line}\n"
+            f"Tag: {destination_tag if destination_tag is not None else '-'}\n"
+            f"{self.t('memo')}: {memo or '-'}"
+        )
+        msg_box = QMessageBox(self)
+        msg_box.setWindowTitle(self.t("confirm"))
+        msg_box.setText(summary)
+        yes_button = msg_box.addButton(self.t("yes"), QMessageBox.YesRole)
+        msg_box.addButton(self.t("no"), QMessageBox.NoRole)
+        msg_box.exec_()
+        if msg_box.clickedButton() is not yes_button:
+            return
+
+        self._do_send(address, amount, memo, destination_tag)
+
+    def _do_send(self, address, amount, memo, destination_tag):
         self.send_btn.setEnabled(False)
         self.status_label.setText(f"⏳ > {self.t('sending')}")
 

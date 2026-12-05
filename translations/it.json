@@ -535,6 +535,13 @@
     "result_get_message_errore": "❌ {arg1}"
   },
   "cmd_send": {
+    "riepilogo_destinatario": "Destinatario",
+    "riepilogo_importo": "Importo",
+    "riepilogo_fee": "Fee (stimata)",
+    "riepilogo_totale": "Totale",
+    "fee_non_stimabile": "n.d.",
+    "conferma_invio_s_n": "Procedo? (s/n)",
+    "invio_annullato": "Invio annullato",
     "ammontare": "Ammontare: ",
     "ammontare_2": "Ammontare: ",
     "ammontare_non_valido_usa_il_punto_come_s": "❌ Ammontare non valido (usa il punto come separatore decimale)",

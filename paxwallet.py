@@ -1715,6 +1715,36 @@ class PaxWalletCLI:
                     print_red(self.t("cmd_send.destination_tag_non_valido_deve_essere_u"))
                     return
 
+        # --- Anteprima fee prima dell'invio ---
+        est = {}
+        try:
+            est = self.backend.get_fee_estimate() or {}
+        except Exception as e:
+            est = {"success": False, "message": str(e)}
+        unit = est.get("fee_unit") or "XRP"
+        if est.get("success") and est.get("fee") is not None:
+            try:
+                fee_val = float(est.get("fee"))
+            except Exception:
+                fee_val = 0.0
+            fee_str = f"{fee_val:.6f} {unit}"
+            total_str = f"{(amount + fee_val):.6f} {unit}"
+        else:
+            fee_str = f"{self.t('cmd_send.fee_non_stimabile')} ({str(est.get('message', ''))[:40]})"
+            total_str = "-"
+        print()
+        print(f"  {self.t('cmd_send.riepilogo_destinatario')}: {to_addr}")
+        print(f"  {self.t('cmd_send.riepilogo_importo')}: {amount} {unit}")
+        print(f"  {self.t('cmd_send.riepilogo_fee')}: {fee_str}")
+        print(f"  {self.t('cmd_send.riepilogo_totale')}: {total_str}")
+        if destination_tag is not None:
+            print(f"  Destination tag: {destination_tag}")
+        if memo:
+            print(f"  Memo: {memo}")
+        if input(self.t("cmd_send.conferma_invio_s_n")).strip().lower() not in ("s", "y"):
+            print_red(self.t("cmd_send.invio_annullato"))
+            return
+
         result = self.backend.send_payment(to_addr, amount, memo, encrypt_memo=False, destination_tag=destination_tag)
 
         if result.get("success"):

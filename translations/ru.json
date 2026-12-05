@@ -535,6 +535,13 @@
     "result_get_message_errore": "❌ {arg1}"
   },
   "cmd_send": {
+    "riepilogo_destinatario": "Получатель",
+    "riepilogo_importo": "Сумма",
+    "riepilogo_fee": "Комиссия (расчётная)",
+    "riepilogo_totale": "Итого",
+    "fee_non_stimabile": "н/д",
+    "conferma_invio_s_n": "Продолжить? (y/n)",
+    "invio_annullato": "Отправка отменена",
     "ammontare": "Сумма: ",
     "ammontare_2": "Сумма: ",
     "ammontare_non_valido_usa_il_punto_come_s": "❌ Неверная сумма (используйте точку как десятичный разделитель)",
