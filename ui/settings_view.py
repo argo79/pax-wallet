@@ -235,17 +235,6 @@ class SettingsView(QWidget):
         scroll_layout.addWidget(self.sync_group)
         
         # ========================================
-        # BACKGROUND
-        # ========================================
-        self.bg_group = QGroupBox(f"◈ {self.t('background')}")
-        self.bg_group.setStyleSheet("QGroupBox { font-weight: bold; }")
-        bg_layout = QHBoxLayout(self.bg_group)
-        self.background_check = QCheckBox(self.t("background_mode"))
-        bg_layout.addWidget(self.background_check)
-        bg_layout.addStretch()
-        scroll_layout.addWidget(self.bg_group)
-        
-        # ========================================
         # SKIN SELECTOR
         # ========================================
         self.skin_group = QGroupBox(f"🎨 {self.t('skin')}")
@@ -382,10 +371,6 @@ class SettingsView(QWidget):
         self.peers_per_cycle_label.setText(f"{self.t('peers_per_cycle')}:")
         self.sync_timeout_label.setText(f"{self.t('sync_timeout')}:")
         
-        # Background
-        self.bg_group.setTitle(f"◈ {self.t('background')}")
-        self.background_check.setText(self.t("background_mode"))
-        
         # Skin
         self.skin_group.setTitle(f"🎨 {self.t('skin')}")
         self.skin_label.setText(f"{self.t('theme')}:")
@@ -429,7 +414,6 @@ class SettingsView(QWidget):
                 gw = config.get("gateway", {})
                 w = config.get("wallet", {})
                 sync = config.get("sync", {})
-                bg = config.get("background", False)
                 
                 self.gw_name.setText(gw.get("name", ""))
                 self.announce_interval.setValue(gw.get("announce_interval", 300))
@@ -447,8 +431,6 @@ class SettingsView(QWidget):
                 
                 self.peers_per_cycle.setValue(sync.get("peers_per_cycle", 2))
                 self.sync_timeout.setValue(sync.get("timeout_seconds", 5))
-                
-                self.background_check.setChecked(bg)
                 
                 self.config_display.setText(json.dumps(config, indent=4))
                 self.status_label.setText(f"✅ {self.t('config_loaded')}")
@@ -486,8 +468,7 @@ class SettingsView(QWidget):
                 "sync": {
                     "peers_per_cycle": self.peers_per_cycle.value(),
                     "timeout_seconds": self.sync_timeout.value()
-                },
-                "background": self.background_check.isChecked()
+                }
             }
             
             config_path = app_config_path()

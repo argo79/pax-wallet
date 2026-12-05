@@ -203,8 +203,7 @@ else
     "sync": {
         "peers_per_cycle": 2,
         "timeout_seconds": 5
-    },
-    "background": false
+    }
 }
 JSON
   run_root install -m 600 -o "$SVC_USER" -g "$SVC_GROUP" "$TMP_CFG" "$CONFIG_FILE"

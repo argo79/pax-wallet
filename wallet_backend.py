@@ -291,8 +291,7 @@ class WalletBackend:
                 config = {
                     "gateway": {"internet": "on" if enabled else "off"},
                     "wallet": {},
-                    "sync": {},
-                    "background": False
+                    "sync": {}
                 }
                 with open(config_path, 'w') as f:
                     json.dump(config, f, indent=4)

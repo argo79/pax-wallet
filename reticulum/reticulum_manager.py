@@ -72,7 +72,6 @@ class ReticulumConfig:
         self.wallet_announce_interval = 60
         self.peers_per_cycle = 2
         self.sync_timeout_seconds = 5
-        self.background = False
         self.discover_since_seconds = 86400
 
         self._load_config(config_path)
@@ -105,8 +104,6 @@ class ReticulumConfig:
                 sync = data.get("sync", {})
                 self.peers_per_cycle = sync.get("peers_per_cycle", self.peers_per_cycle)
                 self.sync_timeout_seconds = sync.get("timeout_seconds", self.sync_timeout_seconds)
-                
-                self.background = data.get("background", self.background)
                 
                 print(f"✅ Config caricata da {config_path}")
             except Exception as e:

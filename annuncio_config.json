@@ -22,6 +22,5 @@
     "sync": {
         "peers_per_cycle": 2,
         "timeout_seconds": 5
-    },
-    "background": false
+    }
 }
