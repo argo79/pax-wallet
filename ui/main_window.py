@@ -488,11 +488,19 @@ class DashboardView(QWidget):
         self.balance_label = QLabel(f"--.-- {self.main.get_crypto() if self.main else 'XRP'}")
         self.balance_label.setObjectName("big_balance")
         bal_layout.addWidget(self.balance_label)
+        self.fiat_label = QLabel("")
+        bal_layout.addWidget(self.fiat_label)
         
         self.address_label = QLabel("")
         self.address_label.setObjectName("usd_balance")
         bal_layout.addWidget(self.address_label)
         
+        _view_row = QHBoxLayout()
+        self.eye_btn = QPushButton("👁"); self.eye_btn.clicked.connect(self.toggle_hide_balance); _view_row.addWidget(self.eye_btn)
+        self.unit_btn = QPushButton("XRP/XLM"); self.unit_btn.clicked.connect(self.toggle_unit); _view_row.addWidget(self.unit_btn)
+        self.cur_btn = QPushButton("EUR/USD"); self.cur_btn.clicked.connect(self.toggle_currency); _view_row.addWidget(self.cur_btn)
+        bal_layout.addLayout(_view_row)
+
         layout.addWidget(balance_widget)
         
         actions = QHBoxLayout()
@@ -552,7 +560,16 @@ class DashboardView(QWidget):
             if result.get("success"):
                 balance = result.get('balance', 0)
                 crypto = result.get('crypto', 'XRP')
-                self.balance_label.setText(f"{balance:.6f} {crypto}")
+                try:
+                    from prefs_shared import format_balance
+                    _txt, _fiat = format_balance(balance, crypto, result.get('rates'))
+                except Exception:
+                    _txt, _fiat = f"{balance:.6f} {crypto}", ""
+                self.balance_label.setText(_txt)
+                try:
+                    self.fiat_label.setText(_fiat)
+                except Exception:
+                    pass
                 self.main.update_balance_label(balance, crypto)
             else:
                 self.balance_label.setText(f"❌ {result.get('message', self.t('error'))}")
@@ -843,6 +860,37 @@ class DashboardView(QWidget):
 # ============================================================
 # SEND VIEW
 # ============================================================
+
+    def _refresh_after_pref(self):
+        try:
+            from prefs_shared import load_prefs
+            _p = load_prefs()
+            self.eye_btn.setText("🙈" if _p.get('hide_balance') else "👁")
+            self.unit_btn.setText("drops/stroops" if _p.get('balance_unit') in ('drops','stroops') else "XRP/XLM")
+            _c = _p.get('balance_currency','none')
+            self.cur_btn.setText(_c.upper() if _c != 'none' else "EUR/USD")
+        except Exception:
+            pass
+        try:
+            self.update_data()
+        except Exception:
+            pass
+
+    def toggle_hide_balance(self):
+        from prefs_shared import load_prefs, save_prefs
+        _p = load_prefs(); _p['hide_balance'] = not bool(_p.get('hide_balance', False)); save_prefs(_p)
+        self._refresh_after_pref()
+
+    def toggle_unit(self):
+        from prefs_shared import load_prefs, save_prefs
+        _p = load_prefs(); _p['balance_unit'] = 'unit' if _p.get('balance_unit') in ('drops','stroops') else 'drops'; save_prefs(_p)
+        self._refresh_after_pref()
+
+    def toggle_currency(self):
+        from prefs_shared import load_prefs, save_prefs
+        _p = load_prefs(); _order = ['none','eur','usd']; _c = _p.get('balance_currency','none')
+        _p['balance_currency'] = _order[(_order.index(_c)+1) % 3] if _c in _order else 'none'; save_prefs(_p)
+        self._refresh_after_pref()
 
 class SendView(QWidget):
     def __init__(self, main_window):

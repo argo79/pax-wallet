@@ -13,6 +13,8 @@ from typing import Optional, Dict, Any, List
 import RNS
 from dataclasses import dataclass
 
+from paths import data_file
+
 
 # ============================================================
 # DEFINIZIONI MESSAGGI
@@ -56,7 +58,12 @@ def sign_message(message: dict, identity) -> str:
 
 
 class GatewayMetrics:
-    def __init__(self, identity, gateway_name: str = "Gateway", db_path: Path = Path("gateway_peers.db")):
+    def __init__(self, identity, gateway_name: str = "Gateway", db_path: Path = None):
+        if db_path is None:
+            try:
+                db_path = data_file("gateway_peers.db")
+            except Exception:
+                db_path = Path("gateway_peers.db")
         self.identity = identity
         self.db_path = db_path
         self.gateway_name = gateway_name
@@ -720,7 +727,7 @@ class GatewayMetrics:
                 
                 # 🔥 CERCA IL NOME PIÙ RECENTE DA announce_cache.db
                 try:
-                    conn2 = sqlite3.connect("announce_cache.db")
+                    conn2 = sqlite3.connect(str(data_file("announce_cache.db")))
                     c2 = conn2.cursor()
                     c2.execute('''
                         SELECT name FROM gateway_announces 

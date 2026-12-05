@@ -261,6 +261,7 @@ class PaxWalletCLI:
         print(" 12) Reticulum")
         print(self.t("show_main_menu.13_rubrica"))
         print(self.t("show_main_menu.14_cambia_password"))
+        print(" 15) Vista saldo (unita/valuta)")
         print(self.t("show_main_menu.0_esci"))
         
         if active.get("name"):
@@ -304,6 +305,8 @@ class PaxWalletCLI:
             self._menu_address_book()
         elif choice == '14':
             self._cmd_change_password()
+        elif choice == '15':
+            self._cmd_balance_view()
         else:
             print_red(self.t("handle_main_choice.scelta_non_valida"))
     
@@ -495,9 +498,48 @@ class PaxWalletCLI:
         """Mostra saldo"""
         result = self.backend.get_balance()
         if result.get("success"):
-            print_green(self.t("cmd_balance.saldo_result_get_balance_0_6f_result_get", arg1=result.get('balance', 0), arg2=result.get('crypto', 'XRP')))
+            try:
+                from prefs_shared import format_balance
+                _txt, _fiat = format_balance(result.get('balance', 0), result.get('crypto', 'XRP'), result.get('rates'))
+            except Exception:
+                _txt, _fiat = f"{result.get('balance', 0):.6f} {result.get('crypto', 'XRP')}", ""
+            print_green(f"   Saldo: {_txt}")
+            if _fiat:
+                print(f"          {_fiat}")
         else:
             print_red(self.t("cmd_balance.result_get_message_errore", arg1=result.get('message', 'Errore')))
+
+    def _cmd_balance_view(self):
+        """Gestione vista saldo: unita e valuta (condivisa con Android)."""
+        from prefs_shared import load_prefs, save_prefs
+        while True:
+            prefs = load_prefs()
+            unit = prefs.get('balance_unit', 'unit')
+            cur = prefs.get('balance_currency', 'none')
+            hide = bool(prefs.get('hide_balance', False))
+            print("\n" + "=" * 50)
+            print("  👁 Vista saldo")
+            print("=" * 50)
+            print(f"  Unita:    {'drops/stroops' if unit in ('drops','stroops') else 'XRP/XLM'}")
+            print(f"  Valuta:   {cur.upper() if cur != 'none' else 'Nessuna'}")
+            print(f"  Nascosto: {'Si' if hide else 'No'}")
+            print("-" * 50)
+            print("  1) Cambia unita (XRP/XLM <-> drops/stroops)")
+            print("  2) Cambia valuta (Nessuna -> EUR -> USD)")
+            print(f"  3) {'Mostra' if hide else 'Nascondi'} saldo")
+            print("  0) Indietro")
+            try:
+                sub = input("  Scelta: ").strip()
+            except Exception:
+                break
+            if sub == '0':
+                break
+            elif sub == '1':
+                prefs['balance_unit'] = 'unit' if unit in ('drops','stroops') else 'drops'; save_prefs(prefs)
+            elif sub == '2':
+                order = ['none','eur','usd']; prefs['balance_currency'] = order[(order.index(cur)+1) % 3] if cur in order else 'none'; save_prefs(prefs)
+            elif sub == '3':
+                prefs['hide_balance'] = not hide; save_prefs(prefs)
     
     def _cmd_address(self):
         """Mostra indirizzo"""
@@ -602,7 +644,21 @@ class PaxWalletCLI:
             print(f"   Address:    {result.get('address', 'N/A')}")
             print(f"   Seed Type:  {result.get('seed_type', 'N/A')}")
             if result.get('balance') is not None:
-                print(f"   Balance:    {result.get('balance', 0):.6f} {result.get('crypto', 'XRP')}")
+                try:
+                    from prefs_shared import format_balance
+                    _rates = result.get('rates')
+                    if not _rates and getattr(self.backend, 'use_internet', False):
+                        try:
+                            from reticulum.rates import fetch_rates
+                            _rates = fetch_rates()
+                        except Exception:
+                            _rates = None
+                    _t2, _f2 = format_balance(result.get('balance', 0), result.get('crypto', 'XRP'), _rates)
+                except Exception:
+                    _t2, _f2 = f"{result.get('balance', 0):.6f} {result.get('crypto', 'XRP')}", ""
+                print(f"   Balance:    {_t2}")
+                if _f2:
+                    print(f"               {_f2}")
             
             if result.get('derived_wallets'):
                 print(self.t("cmd_info.n_wallet_derivati_len_result_get_derived", arg1=len(result.get('derived_wallets', []))))

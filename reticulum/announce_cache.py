@@ -9,12 +9,18 @@ import time
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 import threading
+from paths import data_file
 
 
 class AnnounceCache:
     """Cache SQLite per annunci gateway e wallet"""
     
-    def __init__(self, db_path: Path = Path("announce_cache.db")):
+    def __init__(self, db_path: Path = None):
+        if db_path is None:
+            try:
+                db_path = data_file("announce_cache.db")
+            except Exception:
+                db_path = Path("announce_cache.db")
         self.db_path = db_path
         self.lock = threading.Lock()
         self._init_db()

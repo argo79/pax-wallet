@@ -2874,7 +2874,7 @@ class WalletBackend:
                     
                     try:
                         import sqlite3
-                        conn = sqlite3.connect("gateway_peers.db")
+                        conn = sqlite3.connect(str(persistent_file("gateway_peers.db")))
                         c = conn.cursor()
                         c.execute('''
                             INSERT OR REPLACE INTO gateway_peers 
@@ -2896,7 +2896,7 @@ class WalletBackend:
                 
                 try:
                     import sqlite3
-                    conn = sqlite3.connect("gateway_peers.db")
+                    conn = sqlite3.connect(str(persistent_file("gateway_peers.db")))
                     c = conn.cursor()
                     c.execute('''
                         INSERT OR REPLACE INTO gateway_peers 
@@ -2936,7 +2936,7 @@ class WalletBackend:
             removed_from_peers = False
             
             try:
-                conn = sqlite3.connect("announce_cache.db")
+                conn = sqlite3.connect(str(persistent_file("announce_cache.db")))
                 c = conn.cursor()
                 c.execute("DELETE FROM gateway_announces WHERE gateway_id = ?", (gateway_id,))
                 if c.rowcount > 0:
@@ -2951,7 +2951,7 @@ class WalletBackend:
                 print_yellow(self.t("backend.remove_gateway.errore_rimozione_da_announce_cache_e", e=e))
             
             try:
-                conn = sqlite3.connect("gateway_peers.db")
+                conn = sqlite3.connect(str(persistent_file("gateway_peers.db")))
                 c = conn.cursor()
                 c.execute("DELETE FROM gateway_peers WHERE gateway_id = ?", (gateway_id,))
                 if c.rowcount > 0:
