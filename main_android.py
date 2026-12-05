@@ -1210,7 +1210,7 @@ class SendScreen(Screen):
         open_qr_scanner(lambda code: setattr(self.address_input, 'text', code))
 
     def send_payment(self, instance):
-        """Valida i campi e chiede conferma prima di inviare."""
+        """Valida i campi, stima la fee e mostra l'anteprima prima di inviare."""
         address = self.address_input.text.strip()
         if not address:
             self.status_label.text = I18N.t("address_required")
@@ -1235,13 +1235,45 @@ class SendScreen(Screen):
             self.status_label.text = I18N.t("unlock_first")
             return
 
+        self._preview_and_send(address, amount, memo, destination_tag)
+
+    def _preview_and_send(self, address, amount, memo, destination_tag):
+        """Stima la fee di rete e mostra un riepilogo prima dell'invio."""
         mode = "Internet" if self.net_mode == 'internet' else "Reticulum"
-        message = (f"Invio {amount} a:\n{address}\n"
-                   f"Destination tag: {destination_tag if destination_tag is not None else '-'}\n"
-                   f"Memo: {memo or '-'}\nVia: {mode}")
-        confirm_dialog(I18N.t("confirm"), message,
-                       lambda: self._execute_send(address, amount, memo, destination_tag),
-                       "Invia")
+
+        def done(est):
+            est = est or {}
+            unit = est.get("fee_unit") or "XRP"
+            if est.get("success") and est.get("fee") is not None:
+                try:
+                    fee_val = float(est.get("fee"))
+                except Exception:
+                    fee_val = 0.0
+                fee_line = f"{fee_val:.6f} {unit}"
+                try:
+                    total_line = f"{(float(amount) + fee_val):.6f} {unit}"
+                except Exception:
+                    total_line = "-"
+            else:
+                fee_line = I18N.t("fee_unknown", "n.d.")
+                if est.get("message"):
+                    fee_line += f" ({str(est.get('message'))[:40]})"
+                total_line = "-"
+            message = (
+                f"{I18N.t('destination', 'Destinatario')}: {address}\n"
+                f"{I18N.t('amount')}: {amount}\n"
+                f"{I18N.t('fee')} ({I18N.t('estimated', 'stimata')}): {fee_line}\n"
+                f"{I18N.t('total')}: {total_line}\n"
+                f"Tag: {destination_tag if destination_tag is not None else '-'}\n"
+                f"{I18N.t('memo')}: {memo or '-'}\n"
+                f"Via: {mode}"
+            )
+            confirm_dialog(I18N.t("confirm"), message,
+                           lambda: self._execute_send(address, amount, memo, destination_tag),
+                           I18N.t("send_payment"))
+
+        run_async(self.app, I18N.t("fee"), self.app.backend.get_fee_estimate,
+                  on_done=done, status_label=self.status_label)
 
     def _execute_send(self, address, amount, memo, destination_tag):
         """Esegue il pagamento (chiamato dopo la conferma)."""
@@ -1443,6 +1475,74 @@ class HistoryScreen(Screen):
         return line, detail
 
 
+def _format_gateway_info(peer):
+    """Formatta in righe leggibili il dict di un gateway (peer) ricevuto dal backend."""
+    import time as _t
+    lines = []
+    lines.append(f"{I18N.t('gateway')}: {peer.get('name') or 'UNKNOWN'}")
+    if peer.get("gateway_id"):
+        lines.append(f"ID: {peer.get('gateway_id')}")
+    if peer.get("identity_hash"):
+        lines.append(f"Identity: {peer.get('identity_hash')}")
+    head = []
+    if peer.get("hops") is not None:
+        head.append(f"hops {peer.get('hops')}")
+    lat = peer.get("latency_ms")
+    if lat is not None:
+        try:
+            head.append(f"{round(float(lat), 1)} ms")
+        except Exception:
+            head.append(f"{lat} ms")
+    head.append(I18N.t("online") if peer.get("is_online") else I18N.t("offline", "offline"))
+    lines.append(" · ".join(head))
+    inet = "INET ON" if peer.get("has_internet") else "INET OFF"
+    te, tr = peer.get("tor_enabled", False), peer.get("tor_reachable", False)
+    tor = "TOR ON" if (te and tr) else ("TOR !" if te else "TOR OFF")
+    lines.append(f"{inet} · {tor}")
+    xrp = "OK" if peer.get("xrp_reachable") else "X"
+    xlm = "OK" if peer.get("stellar_reachable") else "X"
+    xl = peer.get("xrp_latency_ms")
+    ml = peer.get("stellar_latency_ms")
+    xrp_s = "XRP " + xrp + (f" {round(float(xl), 0)}ms" if xl is not None else "")
+    xlm_s = "XLM " + xlm + (f" {round(float(ml), 0)}ms" if ml is not None else "")
+    lines.append(f"{xrp_s} · {xlm_s}")
+    assets = peer.get("assets") or []
+    if isinstance(assets, list) and assets:
+        lines.append(f"{I18N.t('assets')}: " + ", ".join(str(a) for a in assets))
+    networks = peer.get("networks") or []
+    if isinstance(networks, list) and networks:
+        lines.append(f"{I18N.t('networks')}: " + ", ".join(str(n) for n in networks))
+    fee = peer.get("fee")
+    if fee not in (None, "", "N/A"):
+        lines.append(f"{I18N.t('fee')}: {fee} {peer.get('fee_asset') or ''}".rstrip())
+    parts = []
+    if peer.get("reputation") is not None:
+        parts.append(f"{I18N.t('rep')} {peer.get('reputation')}")
+    if peer.get("reliability") is not None:
+        try:
+            parts.append(f"{I18N.t('rel')} {round(float(peer.get('reliability')), 2)}")
+        except Exception:
+            parts.append(f"{I18N.t('rel')} {peer.get('reliability')}")
+    if parts:
+        lines.append(" · ".join(parts))
+    radio = []
+    for key, lab in (("rssi", "RSSI"), ("snr", "SNR"), ("quality", "Q"), ("interface", "Iface")):
+        v = peer.get(key)
+        if v not in (None, "", 0):
+            radio.append(f"{lab} {v}")
+    if radio:
+        lines.append(" · ".join(radio))
+    ls = peer.get("last_seen")
+    if ls:
+        try:
+            ago = int(max(0, _t.time() - float(ls)))
+            seen = f"{ago}s" if ago < 120 else (f"{ago // 60}m" if ago < 7200 else f"{ago // 3600}h")
+            lines.append(f"{I18N.t('last_seen')}: {seen}")
+        except Exception:
+            pass
+    return lines
+
+
 class ReticulumScreen(Screen):
     """Reticulum: peer, metrics, gateway, identita'."""
 
@@ -1524,11 +1624,14 @@ class ReticulumScreen(Screen):
             popup.dismiss()
             def done(result):
                 if isinstance(result, dict):
-                    text = (result.get("message") or "\n".join(
-                        f"{k}: {v}" for k, v in result.items() if k != "success"))
+                    peer = result.get("peer")
+                    if isinstance(peer, dict) and peer:
+                        lines = _format_gateway_info(peer)
+                    else:
+                        lines = [str(result.get("message") or I18N.t("no_data"))]
                 else:
-                    text = str(result)
-                self._show_text(I18N.t("info_gateway"), str(text))
+                    lines = [str(result)]
+                self._show_text(I18N.t("info_gateway"), "\n".join(lines))
                 self.status_label.text = I18N.t("info_done")
             run_async(self.app, I18N.t("info_gateway"),
                       lambda: self.app.backend.request_gateway_info(gw_id),

@@ -1,4 +1,8 @@
 {
+  "offline": "offline",
+  "estimated": "estimated",
+  "destination": "Destination",
+  "fee_unknown": "n/a",
   "version": "Version",
   "dashboard": "◈ DASHBOARD",
   "send": "◈ SEND",

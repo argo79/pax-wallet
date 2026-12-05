@@ -1661,6 +1661,13 @@ class WalletBackend:
 
         if response and response.get("success"):
             result = response.get("result", {})
+            code = str(result.get("result_code", "") or "")
+            if code and not code.startswith("tes"):
+                return {
+                    "success": False,
+                    "tx_hash": result.get("hash", ""),
+                    "message": f"{self.t('backend.common.error')}: {code}"
+                }
             return {
                 "success": True,
                 "tx_hash": result.get("hash", "unknown"),
@@ -1676,7 +1683,7 @@ class WalletBackend:
     def _build_xrp_payment_tx_data(self, address: str, to_address: str, amount: float, memo: str, destination_tag, network: str):
         """Costruisce il tx_blob firmato per un pagamento XRP. Ritorna (tx_data|None, errore|None)."""
         from xrpl.models.transactions import Payment, Memo
-        from crypto_signing import autofill_and_sign
+        from crypto_signing import autofill, sign
         from xrpl.clients import JsonRpcClient
 
         try:
@@ -1700,7 +1707,27 @@ class WalletBackend:
             urls = {"mainnet": XRP_NODE_URLS["mainnet"], "testnet": XRP_NODE_URLS["testnet"], "devnet": XRP_NODE_URLS["devnet"]}
             client = JsonRpcClient(urls.get(network, urls["testnet"]))
             wallet = self.wallet._xrp_manager.get_wallet()
-            signed_tx = autofill_and_sign(payment, client, wallet)
+            filled = autofill(payment, client)
+            # --- tetto anti-spike sulla fee (default: 4x base fee, minimo 100 drops) ---
+            try:
+                cur_fee = int(getattr(filled, "fee", "0") or "0")
+            except Exception:
+                cur_fee = 0
+            base_drops = 10
+            try:
+                from xrpl.models.requests import Fee as _FeeReq
+                _fr = client.request(_FeeReq())
+                base_drops = int((_fr.result.get("drops", {}) or {}).get("base_fee") or 10)
+            except Exception:
+                base_drops = 10
+            cap_drops = max(base_drops * 4, 100)
+            if cur_fee > cap_drops:
+                print(f"[fee] cap {cur_fee} -> {cap_drops} drops (base {base_drops})")
+                try:
+                    filled = filled.model_copy(update={"fee": str(cap_drops)})
+                except Exception:
+                    pass
+            signed_tx = sign(filled, wallet)
             tx_blob = signed_tx.blob()
             if not tx_blob:
                 return None, self.t("backend.sign_and_submit_trustline_reticulum.errore_tx_blob_vuoto")
@@ -1734,6 +1761,50 @@ class WalletBackend:
             return {"tx_xdr": transaction.to_xdr(), "network": network, "crypto": "XLM"}, None
         except Exception as e:
             return None, self.t("backend.send_payment_reticulum.errore_costruzione_xlm_e", e=e)
+
+    def get_fee_estimate(self) -> Dict[str, Any]:
+        """Stima la fee di rete corrente per il wallet attivo (XRP/XLM), senza firmare.
+
+        XRP: RPC ``fee`` → drops.open_ledger_fee/base_fee.
+        XLM: Horizon ``/fee_stats`` → fee_charged (stroop).
+        """
+        if not self.wallet:
+            return {"success": False, "message": self.t("backend.common.error")}
+        try:
+            crypto = self.wallet.get_crypto_type()
+            network = self.wallet._xrp_manager.network
+        except Exception as exc:
+            return {"success": False, "message": str(exc)}
+        try:
+            if crypto == "XRP":
+                from xrpl.clients import JsonRpcClient
+                from xrpl.models.requests import Fee as _FeeReq
+                client = JsonRpcClient(XRP_NODE_URLS.get(network, XRP_NODE_URLS["testnet"]))
+                resp = client.request(_FeeReq())
+                drops = resp.result.get("drops", {}) or {}
+                fee_drops = int(drops.get("open_ledger_fee") or drops.get("base_fee") or 10)
+                return {
+                    "success": True, "crypto": "XRP", "network": network,
+                    "fee": fee_drops / DROPS_PER_XRP, "fee_unit": "XRP",
+                    "fee_drops": fee_drops,
+                    "base_fee": drops.get("base_fee"),
+                    "open_ledger_fee": drops.get("open_ledger_fee"),
+                }
+            if crypto == "XLM":
+                import requests
+                horizon = STELLAR_NODE_URLS["mainnet"] if network == "mainnet" else STELLAR_NODE_URLS["testnet"]
+                r = requests.get(horizon.rstrip("/") + "/fee_stats", timeout=10)
+                data = r.json() if r.ok else {}
+                charged = data.get("fee_charged", {}) or {}
+                stroops = int(charged.get("mode") or charged.get("min") or 100)
+                return {
+                    "success": True, "crypto": "XLM", "network": network,
+                    "fee": stroops / 10_000_000, "fee_unit": "XLM",
+                    "fee_stroops": stroops,
+                }
+            return {"success": False, "message": f"crypto non supportata: {crypto}"}
+        except Exception as exc:
+            return {"success": False, "message": str(exc)}
 
     def send_payment(self, *args, **kwargs):
         """Routing via adapter crypto (R7.4)."""
