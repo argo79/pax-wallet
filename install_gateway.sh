@@ -10,6 +10,8 @@
 #  - Il primo avvio headless crea la cassaforte (password) e l'identità RNS usando
 #    la variabile PAX_WALLET_PASSWORD: nessuna interazione manuale per il gateway.
 #  - I dati finiscono in /home/<utente>/.paxwallet (grazie al fix di paths.py).
+#  - Se il binario non è presente viene scaricato dalla release GitHub
+#    (paxwallet-it/en, Linux x86_64). NON serve compilare sul server.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -72,9 +74,23 @@ echo "=================================================="
 ask "Lingua del gateway (it/en)" "it" PAX_LANG
 case "$PAX_LANG" in it|en) ;; *) die "Lingua non valida: $PAX_LANG (usa it o en)";; esac
 
-ask "Percorso del binario sorgente" "dist/paxwallet-${PAX_LANG}" BIN_SRC
+# Architettura (per il download del binario precompilato dalla release)
+ARCH_DEFAULT="x86_64"
+case "$(uname -m)" in
+  aarch64|arm64) ARCH_DEFAULT="arm64" ;;
+  *) ARCH_DEFAULT="x86_64" ;;
+esac
+ask "Architettura del binario (x86_64/arm64)" "$ARCH_DEFAULT" ARCH
+case "$ARCH" in x86_64|arm64) ;; *) die "Architettura non valida: $ARCH";; esac
+
+# Release GitHub per il download automatico del binario
+PAX_REPO="argo79/pax-wallet"
+PAX_RELEASE_TAG="v1.1.1"
+
+ask "Percorso del binario (vuoto = scarica dalla release)" "dist/paxwallet-${PAX_LANG}" BIN_SRC
 if [ ! -f "$BIN_SRC" ] && [ -f "$SCRIPT_DIR/$BIN_SRC" ]; then BIN_SRC="$SCRIPT_DIR/$BIN_SRC"; fi
-[ -f "$BIN_SRC" ] || die "Binario non trovato: $BIN_SRC (compila prima con ./build_wallet.sh)"
+DOWNLOAD_NEEDED=0
+if [ ! -f "$BIN_SRC" ]; then DOWNLOAD_NEEDED=1; fi
 
 ask "Directory di installazione" "/opt/paxwallet" INSTALL_DIR
 ask "Utente di sistema" "paxwallet" SVC_USER
@@ -97,7 +113,12 @@ ENV_FILE="${USER_HOME}/.paxwallet.env"
 
 echo
 info "Lingua      : $PAX_LANG"
-info "Binario     : $BIN_SRC"
+info "Arch        : $ARCH"
+if [ "$DOWNLOAD_NEEDED" = "1" ]; then
+  info "Binario     : (da scaricare) https://github.com/${PAX_REPO}/releases/download/${PAX_RELEASE_TAG}/paxwallet-${PAX_LANG}"
+else
+  info "Binario     : $BIN_SRC"
+fi
 info "            -> $BIN_DST"
 info "Utente      : $SVC_USER ($USER_HOME)"
 info "Gateway     : $GW_NAME  internet=$GW_INET  tor=$GW_TOR"
@@ -121,7 +142,30 @@ else
   SVC_GROUP="$SVC_USER"
 fi
 
-# ---------- Binario ----------
+# ---------- Binario (scarica se necessario, poi installa) ----------
+if [ "$DOWNLOAD_NEEDED" = "1" ]; then
+  URL="https://github.com/${PAX_REPO}/releases/download/${PAX_RELEASE_TAG}/paxwallet-${PAX_LANG}"
+  if [ "$ARCH" = "arm64" ]; then
+    die "Nessun binario precompilato arm64 nella release. Builda sul server in un venv (python3 -m venv venv && source venv/bin/activate && ./build_wallet.sh), oppure usa una VPS x86_64."
+  fi
+  if [ "$DRY_RUN" = "1" ]; then
+    info "[dry-run] scaricherei: $URL"
+  else
+    info "Binario non trovato, scarico: $URL"
+    DL_DIR="$(mktemp -d)"
+    if command -v curl >/dev/null 2>&1; then
+      curl -fL --retry 3 -o "$DL_DIR/paxwallet-${PAX_LANG}" "$URL" || die "Download fallito: $URL"
+    elif command -v wget >/dev/null 2>&1; then
+      wget -O "$DL_DIR/paxwallet-${PAX_LANG}" "$URL" || die "Download fallito: $URL"
+    else
+      die "Serve curl o wget per scaricare il binario."
+    fi
+    chmod +x "$DL_DIR/paxwallet-${PAX_LANG}"
+    BIN_SRC="$DL_DIR/paxwallet-${PAX_LANG}"
+    ok "Scaricato: $BIN_SRC"
+  fi
+fi
+
 info "Installo il binario in $INSTALL_DIR ..."
 run_root install -Dm755 "$BIN_SRC" "$BIN_DST"
 ok "Binario: $BIN_DST"
