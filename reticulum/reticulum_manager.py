@@ -1693,6 +1693,18 @@ class ReticulumManager:
         }
 
 
+    def get_interface_stats(self) -> Dict:
+        """Statistiche delle interfacce RNS (equivalente a rnstatus)."""
+        try:
+            if ReticulumManager._reticulum is not None:
+                stats = ReticulumManager._reticulum.get_interface_stats()
+                if isinstance(stats, dict):
+                    return stats
+        except Exception as exc:
+            print(f"[rns] interfacce non disponibili: {exc}")
+        return {"interfaces": []}
+
+
 if __name__ == "__main__":
     manager = ReticulumManager()
     manager.init()

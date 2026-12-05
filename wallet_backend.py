@@ -2554,6 +2554,58 @@ class WalletBackend:
         
         return {"success": True, "status": status, "message": self.t("backend.get_balance.ok")}
 
+    def get_rns_interfaces(self) -> list:
+        """Elenco interfacce RNS in forma leggibile (nome, UP/DOWN, mode, bitrate, peers)."""
+        if not self.reticulum:
+            return []
+        try:
+            stats = self.reticulum.get_interface_stats() or {}
+        except Exception as exc:
+            print(f"[rns] get_rns_interfaces: {exc}")
+            return []
+        mode_names = {
+            0x01: "Full", 0x02: "Point-to-Point", 0x03: "Access Point",
+            0x04: "Roaming", 0x05: "Boundary", 0x06: "Gateway", 0x07: "Internal",
+        }
+        try:
+            from RNS.Interfaces.Interface import Interface as _I
+            mode_names = {
+                _I.MODE_FULL: "Full", _I.MODE_POINT_TO_POINT: "Point-to-Point",
+                _I.MODE_ACCESS_POINT: "Access Point", _I.MODE_ROAMING: "Roaming",
+                _I.MODE_BOUNDARY: "Boundary", _I.MODE_GATEWAY: "Gateway",
+                _I.MODE_INTERNAL: "Internal",
+            }
+        except Exception:
+            pass
+        out = []
+        for iface in (stats.get("interfaces") or []):
+            try:
+                out.append({
+                    "name": iface.get("name", "?"),
+                    "up": bool(iface.get("status")),
+                    "mode": mode_names.get(iface.get("mode"), str(iface.get("mode"))),
+                    "bitrate_h": self._human_bitrate(iface.get("bitrate") or 0),
+                    "peers": iface.get("peers"),
+                })
+            except Exception:
+                continue
+        return out
+
+    @staticmethod
+    def _human_bitrate(bps) -> str:
+        """Bitrate leggibile (bps/kbps/Mbps/Gbps)."""
+        try:
+            bps = float(bps)
+        except Exception:
+            return ""
+        if bps < 1000:
+            return f"{bps:.0f} bps"
+        for unit in ("kbps", "Mbps", "Gbps"):
+            bps /= 1000.0
+            if bps < 1000 or unit == "Gbps":
+                return f"{bps:.1f} {unit}"
+        return ""
+
     def start_gateway(self) -> Dict[str, Any]:
         if not self.reticulum:
             return {"success": False, "message": self.t("backend.get_gateway_status.reticulum_not_available")}

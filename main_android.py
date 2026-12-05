@@ -608,14 +608,15 @@ class HomeScreen(Screen):
         
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         
-        # Header
-        header = BoxLayout(size_hint_y=0.1)
-        header.add_widget(Label(text="PAX WALLET", font_size='24sp', bold=True))
-        btn_refresh = Button(text="R", font_size='12sp', size_hint_x=0.12)
+        # Header (verticale: titolo / versione / refresh)
+        header = BoxLayout(orientation='vertical', size_hint_y=0.17, spacing=2)
+        header.add_widget(Label(text="PAX WALLET", font_size='22sp', bold=True))
+        header.add_widget(Label(text=f"{I18N.t('version', 'Versione')} {VERSION}",
+                                font_size='11sp', color=(0.5, 0.5, 0.5, 1)))
+        btn_refresh = Button(text=I18N.short("refresh", "Aggiorna"), font_size='13sp',
+                             size_hint_y=None, height='36dp')
         btn_refresh.bind(on_press=lambda *_: self.app.refresh_home())
         header.add_widget(btn_refresh)
-        header.add_widget(Label(text=f"v{VERSION}", font_size='10sp',
-                                size_hint_x=0.22, color=(0.5, 0.5, 0.5, 1)))
         layout.add_widget(header)
         
         # Balance
@@ -871,10 +872,11 @@ class WalletScreen(Screen):
             return
         for w in wallets:
             marker = "> " if w.get("is_active") else "  "
+            addr = w.get("address") or w.get("address_short", "")
             btn = Button(
-                text=f"{marker}{w['name']}   [{w['crypto']}/{w['network']}]\n{w.get('address_short', '')}",
-                size_hint_y=None, height=dp(56),
-                halign='left', valign='middle',
+                text=f"{marker}{w['name']}   [{w['crypto']}/{w['network']}]\n{addr}",
+                size_hint_y=None, height=dp(66),
+                halign='left', valign='middle', font_size='11sp',
             )
             btn.bind(size=lambda inst, val: setattr(inst, 'text_size', (val[0] - dp(8), None)))
             btn.bind(on_release=lambda _b, name=w['name']: self._activate_wallet(name))
@@ -1681,23 +1683,67 @@ class ReticulumScreen(Screen):
         run_async(self.app, I18N.t("test_gateways"), self.app.backend.test_all_gateways,
                   on_done=done, status_label=self.status_label)
     def show_identity(self, instance=None):
-        """Stato RNS / identita'."""
+        """Stato RNS / identita' + interfacce (formato leggibile, tipo rnstatus)."""
         if not self.app.backend:
             return
         lines = []
-        for label, fn in (("gateway", self.app.backend.get_gateway_status),
-                          ("ip", self.app.backend.get_ip_status)):
-            try:
-                data = fn() or {}
-            except Exception as exc:
-                lines.append(f"{label}: {I18N.t('error')} {exc}")
-                continue
-            for key, value in data.items():
-                if key in ("success", "message"):
-                    if key == "message" and value:
-                        lines.append(f"{label}.message: {value}")
-                    continue
-                lines.append(f"{label}.{key}: {value}")
+        status = {}
+        err = None
+        try:
+            data = self.app.backend.get_gateway_status() or {}
+            status = data.get("status") or {}
+            if data.get("success") is False:
+                err = data.get("message")
+        except Exception as exc:
+            err = exc
+
+        # Identita' / stato
+        lines.append("[ RNS ]")
+        lines.append("  " + I18N.t("gateway") + ": " +
+                     str(status.get("gateway_name") or status.get("name") or "UNKNOWN"))
+        lines.append("  GW: " + str(status.get("gateway_address") or "-"))
+        lines.append("  WALLET: " + str(status.get("wallet_address") or "-"))
+        gw = "ON" if status.get("gateway_running") else "OFF"
+        inet = "ON" if status.get("use_internet") else "OFF"
+        tor = "ON" if status.get("use_tor") else "OFF"
+        lines.append("  " + I18N.t("status") + ": GW " + gw + " | Internet " + inet + " | TOR " + tor)
+
+        # Ledger
+        lines.append("")
+        lines.append("[ LEDGER ]")
+        xrp = "OK" if status.get("xrp_reachable") else "DOWN"
+        xlm = "OK" if status.get("stellar_reachable") else "DOWN"
+        xrp_ms = status.get("xrp_latency_ms")
+        xlm_ms = status.get("stellar_latency_ms")
+        lines.append("  XRP: " + xrp + ("  " + str(xrp_ms) + " ms" if xrp_ms is not None else ""))
+        lines.append("  XLM: " + xlm + ("  " + str(xlm_ms) + " ms" if xlm_ms is not None else ""))
+        lines.append("  " + I18N.t("found") + ": " + str(status.get("announces_received", 0)) +
+                     " " + I18N.t("peers") + "  (GW " + str(status.get("gateway_count", 0)) +
+                     " / W " + str(status.get("wallet_count", 0)) + ")")
+
+        # Interfacce (rnstatus)
+        lines.append("")
+        lines.append("[ " + I18N.short("interface", "Interface").upper() + " ]")
+        try:
+            ifaces = self.app.backend.get_rns_interfaces() or []
+        except Exception as exc:
+            ifaces = []
+            lines.append("  " + I18N.t("error") + ": " + str(exc))
+        if not ifaces:
+            lines.append("  " + I18N.t("no_data"))
+        for it in ifaces:
+            state = "UP" if it.get("up") else "DOWN"
+            seg = "  - " + str(it.get("name", "?")) + ": " + state + ", " + str(it.get("mode") or "-")
+            br = it.get("bitrate_h") or ""
+            if br:
+                seg += ", " + br
+            if it.get("peers") is not None:
+                seg += ", peers " + str(it.get("peers"))
+            lines.append(seg)
+
+        if err:
+            lines.append("")
+            lines.append(I18N.t("error") + ": " + str(err))
         self._show_text(I18N.t("reticulum_status"), "\n".join(lines) or I18N.t("no_data"))
 
     def start_gateway(self, instance=None):
