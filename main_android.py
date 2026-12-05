@@ -698,7 +698,7 @@ class WalletScreen(Screen):
         
         # Header
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text=I18N.t("wallet"), font_size='20sp', bold=True))
+        header.add_widget(Label(text=I18N.short("wallet", "Portafoglio"), font_size='20sp', bold=True))
         back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
@@ -1028,7 +1028,7 @@ class SendScreen(Screen):
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text=I18N.t("send"), font_size='20sp', bold=True))
+        header.add_widget(Label(text=I18N.short("send", "Invia"), font_size='20sp', bold=True))
         back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
@@ -1165,7 +1165,7 @@ class HistoryScreen(Screen):
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text=I18N.t("history"), font_size='20sp', bold=True))
+        header.add_widget(Label(text=I18N.short("history", "Storico"), font_size='20sp', bold=True))
         back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
@@ -1174,7 +1174,7 @@ class HistoryScreen(Screen):
         self.history_scroll, self.history_rows = make_scroll_list(0.8)
         layout.add_widget(self.history_scroll)
         
-        refresh_btn = Button(text=I18N.t("refresh"), size_hint_y=0.08)
+        refresh_btn = Button(text=I18N.short("refresh", "Aggiorna"), size_hint_y=0.08)
         refresh_btn.bind(on_press=self.refresh_history)
         layout.add_widget(refresh_btn)
         
@@ -1206,7 +1206,7 @@ class HistoryScreen(Screen):
                 self.history_rows.add_widget(make_list_row(
                     line, height=dp(44),
                     on_press=lambda _b, d=detail: self._open_detail(d)))
-        run_async(self.app, I18N.t("history"), lambda: self.app.backend.get_history(20), on_done=done)
+        run_async(self.app, I18N.short("history", "Storico"), lambda: self.app.backend.get_history(20), on_done=done)
 
     def _open_detail(self, text):
         """Popup con il dettaglio completo della transazione."""
@@ -1624,7 +1624,7 @@ class AddressBookScreen(Screen):
 
         layout = BoxLayout(orientation='vertical', padding=10, spacing=8)
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text=I18N.t("address_book"), font_size='20sp', bold=True))
+        header.add_widget(Label(text=I18N.short("address_book", "Rubrica"), font_size='20sp', bold=True))
         back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
@@ -2280,7 +2280,7 @@ class SendTokenScreen(Screen):
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
 
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text=I18N.t("send_token"), font_size='20sp', bold=True))
+        header.add_widget(Label(text=I18N.short("send_token", "Invia Token"), font_size='20sp', bold=True))
         back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
@@ -2315,7 +2315,7 @@ class SendTokenScreen(Screen):
                                   font_size='13sp')
         form.add_widget(self.status_label)
 
-        self.send_btn = Button(text=I18N.t("send_token"), size_hint_y=None, height='48dp')
+        self.send_btn = Button(text=I18N.short("send_token", "Invia Token"), size_hint_y=None, height='48dp')
         self.send_btn.bind(on_press=self.send_token)
         form.add_widget(self.send_btn)
         form.add_widget(Widget())
@@ -2388,7 +2388,7 @@ class TrustlineScreen(Screen):
 
         layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
         header = BoxLayout(size_hint_y=0.08)
-        header.add_widget(Label(text=I18N.t("trustline"), font_size='20sp', bold=True))
+        header.add_widget(Label(text=I18N.short("trustline", "Trustline"), font_size='20sp', bold=True))
         back_btn = Button(text=I18N.t("back"), size_hint_x=0.2)
         back_btn.bind(on_press=lambda x: setattr(self.app, 'current_screen', 'home'))
         header.add_widget(back_btn)
@@ -2404,7 +2404,7 @@ class TrustlineScreen(Screen):
         actions = BoxLayout(orientation='vertical', size_hint_y=0.24, spacing=5)
         row1 = BoxLayout(spacing=5)
         row2 = BoxLayout(spacing=5)
-        btn_refresh = Button(text=I18N.t("refresh"), font_size='12sp')
+        btn_refresh = Button(text=I18N.short("refresh", "Aggiorna"), font_size='12sp')
         btn_refresh.bind(on_press=self.refresh_trustlines)
         btn_create = Button(text=I18N.t("create"), font_size='12sp')
         btn_create.bind(on_press=self.create_trustline)
@@ -2456,7 +2456,7 @@ class TrustlineScreen(Screen):
                 self.tl_rows.add_widget(make_list_row(
                     text, height=dp(56),
                     on_press=lambda _b, t=tl: self._open_actions(t)))
-        run_async(self.app, I18N.t("trustline"), self.app.backend.get_trustlines, on_done=done,
+        run_async(self.app, I18N.short("trustline", "Trustline"), self.app.backend.get_trustlines, on_done=done,
                   status_label=self.status_label)
 
 
