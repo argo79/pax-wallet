@@ -791,6 +791,7 @@ class HomeScreen(Screen):
             from jnius import autoclass, cast
             from android import mActivity
             Intent = autoclass('android.content.Intent')
+            JString = autoclass('java.lang.String')
             uri = self._qr_to_gallery()
             if uri is None:
                 raise RuntimeError("media uri null")
@@ -799,7 +800,9 @@ class HomeScreen(Screen):
             intent.setType("image/png")
             intent.putExtra(Intent.EXTRA_STREAM, cast('android.os.Parcelable', uri))
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            chooser = Intent.createChooser(intent, I18N.t("share_qr", "Share QR"))
+            title = JString(I18N.t("share_qr", "Share QR"))
+            chooser = Intent.createChooser(
+                intent, cast('java.lang.CharSequence', title))
             mActivity.startActivity(chooser)
         except Exception as exc:
             print(f"[qr] share: {exc}")
