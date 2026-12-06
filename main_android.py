@@ -718,45 +718,69 @@ class HomeScreen(Screen):
         if not self.address:
             return None
         try:
-            from jnius import autoclass
+            from jnius import autoclass, jbytearray
             from android import mActivity
             png = self._qr_png_bytes()
             if not png:
                 return None
-            ImagesMedia = autoclass('android.provider.MediaStore$Images$Media')
+            Uri = autoclass('android.net.Uri')
             ContentValues = autoclass('android.content.ContentValues')
-            Environment = autoclass('android.os.Environment')
             resolver = mActivity.getContentResolver()
             values = ContentValues()
-            values.put(ImagesMedia.DISPLAY_NAME, f"paxwallet_qr_{self.address[-8:]}.png")
-            values.put(ImagesMedia.MIME_TYPE, "image/png")
-            values.put(ImagesMedia.RELATIVE_PATH,
-                       Environment.DIRECTORY_PICTURES + "/PaxWallet")
-            uri = resolver.insert(ImagesMedia.EXTERNAL_CONTENT_URI, values)
+            # Nomi colonna letterali di MediaStore.MediaColumns (robusti in jnius)
+            values.put("title", f"paxwallet_qr_{self.address[-8:]}.png")
+            values.put("mime_type", "image/png")
+            values.put("relative_path", "Pictures/PaxWallet")
+            collection = Uri.parse("content://media/external/images/media")
+            uri = resolver.insert(collection, values)
             if uri is None:
                 return None
             stream = resolver.openOutputStream(uri)
-            stream.write(png)
+            stream.write(jbytearray(png))
             stream.flush()
             stream.close()
             return uri
         except Exception as exc:
+            import traceback
+            traceback.print_exc()
             print(f"[qr] gallery: {exc}")
             return None
 
+    def _qr_save_external(self):
+        """Fallback: salva il QR nella cartella esterna dell'app (raggiungibile dal file manager)."""
+        try:
+            import os
+            from jnius import autoclass
+            from android import mActivity
+            Environment = autoclass('android.os.Environment')
+            ext = mActivity.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+            if ext is None:
+                return None
+            outdir = os.path.join(ext.getAbsolutePath(), "PaxWallet")
+            os.makedirs(outdir, exist_ok=True)
+            outpath = os.path.join(outdir, f"paxwallet_qr_{self.address[-8:]}.png")
+            png = self._qr_png_bytes()
+            if png:
+                with open(outpath, 'wb') as f:
+                    f.write(png)
+                return outpath
+        except Exception as exc:
+            print(f"[qr] external: {exc}")
+        return None
+
     def save_qr(self, *args):
-        """Salva il QR nella Galleria."""
+        """Salva il QR nella Galleria (fallback: cartella esterna dell'app)."""
         if not self.address:
             return
         uri = self._qr_to_gallery()
         if uri is not None:
             self._qr_feedback(I18N.t("qr_saved", "Saved to Gallery"))
+            return
+        path = self._qr_save_external()
+        if path:
+            self._qr_feedback(I18N.t("qr_saved", "Saved") + f": {path}")
         else:
-            try:
-                path = self._qr_png_path()
-                self._qr_feedback(I18N.t("qr_saved", "Saved") + f": {path}")
-            except Exception as exc:
-                self._qr_feedback(f"{I18N.t('error')}: {str(exc)[:30]}")
+            self._qr_feedback(str(I18N.t("error")))
 
     def share_qr(self, *args):
         """Condividi il QR tramite lo share sheet Android."""
