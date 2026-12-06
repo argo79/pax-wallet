@@ -87,7 +87,7 @@ case "$ARCH" in x86_64|arm64) ;; *) die "Invalid architecture: $ARCH";; esac
 
 # GitHub release for automatic binary download
 PAX_REPO="argo79/pax-wallet"
-PAX_RELEASE_TAG="v1.1.1"
+PAX_RELEASE_TAG="v1.2.0"
 
 ask "Binary path (empty = download from the release)" "dist/paxwallet-${PAX_LANG}" BIN_SRC
 if [ ! -f "$BIN_SRC" ] && [ -f "$SCRIPT_DIR/$BIN_SRC" ]; then BIN_SRC="$SCRIPT_DIR/$BIN_SRC"; fi
