@@ -718,7 +718,7 @@ class HomeScreen(Screen):
         if not self.address:
             return None
         try:
-            from jnius import autoclass, jbytearray
+            from jnius import autoclass
             from android import mActivity
             png = self._qr_png_bytes()
             if not png:
@@ -736,7 +736,8 @@ class HomeScreen(Screen):
             if uri is None:
                 return None
             stream = resolver.openOutputStream(uri)
-            stream.write(jbytearray(png))
+            for b in png:
+                stream.write(b)
             stream.flush()
             stream.close()
             return uri
