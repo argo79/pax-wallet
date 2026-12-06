@@ -12,6 +12,8 @@
 #  - Data is stored in /home/<user>/.paxwallet (thanks to the paths.py fix).
 #  - If the binary is not present it is downloaded from the GitHub release
 #    (paxwallet-it/en, Linux x86_64). NO need to build on the server.
+#  - A Reticulum BackboneInterface SERVER is written to ~/.reticulum/config so
+#    remote Android clients (BackboneClientInterface) can connect over the internet.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -97,9 +99,11 @@ ask "System user" "paxwallet" SVC_USER
 ask "Gateway name" "gateway-VPS" GW_NAME
 ask "Internet (on/off)" "on" GW_INET
 ask "TOR (on/off)" "off" GW_TOR
+ask "Reticulum backbone listen port" "4242" BACKBONE_PORT
 
 case "$GW_INET" in on|off) ;; *) die "internet must be on/off";; esac
 case "$GW_TOR" in on|off) ;; *) die "TOR must be on/off";; esac
+case "$BACKBONE_PORT" in ''|*[!0-9]*) die "Invalid backbone port: $BACKBONE_PORT";; esac
 
 ask_secret "Wallet password" WALLET_PW
 
@@ -110,6 +114,8 @@ USER_HOME="/home/${SVC_USER}"
 DATA_DIR="${USER_HOME}/.paxwallet"
 CONFIG_FILE="${DATA_DIR}/annuncio_config.json"
 ENV_FILE="${USER_HOME}/.paxwallet.env"
+RNS_DIR="${USER_HOME}/.reticulum"
+RNS_CFG="${RNS_DIR}/config"
 
 echo
 info "Language    : $PAX_LANG"
@@ -122,6 +128,7 @@ fi
 info "            -> $BIN_DST"
 info "User        : $SVC_USER ($USER_HOME)"
 info "Gateway     : $GW_NAME  internet=$GW_INET  tor=$GW_TOR"
+info "Backbone    : 0.0.0.0:${BACKBONE_PORT} (BackboneInterface server)"
 info "Unit        : $UNIT"
 echo
 read -r -p "Proceed with the installation? [Y/n]: " CONF || true
@@ -211,6 +218,33 @@ JSON
   ok "Config created: $CONFIG_FILE"
 fi
 
+# ---------- Reticulum transport config (backbone server for remote clients) ----------
+info "Configuring Reticulum backbone on 0.0.0.0:${BACKBONE_PORT} ($RNS_CFG)"
+run_root install -d -o "$SVC_USER" -g "$SVC_GROUP" -m 700 "$RNS_DIR"
+if [ -f "$RNS_CFG" ] && grep -q 'BackboneInterface' "$RNS_CFG"; then
+  ok "BackboneInterface already configured, leaving it as-is."
+else
+  if [ -f "$RNS_CFG" ]; then
+    run_root cp -a "$RNS_CFG" "${RNS_CFG}.bak" 2>/dev/null || true
+    warn "Backed up existing Reticulum config to ${RNS_CFG}.bak"
+  fi
+  TMP_RNS="$(mktemp)"
+  cat > "$TMP_RNS" <<RNS
+[reticulum]
+  enable_transport = Yes
+
+[interfaces]
+  [[VPS Backbone]]
+    type = BackboneInterface
+    interface_enabled = Yes
+    listen_ip = 0.0.0.0
+    port = ${BACKBONE_PORT}
+RNS
+  run_root install -m 644 -o "$SVC_USER" -g "$SVC_GROUP" "$TMP_RNS" "$RNS_CFG"
+  rm -f "$TMP_RNS"
+  ok "Reticulum config created with BackboneInterface on 0.0.0.0:${BACKBONE_PORT}"
+fi
+
 # ---------- Password (env file) ----------
 info "Saving password to $ENV_FILE (mode 600) ..."
 TMP_ENV="$(mktemp)"
@@ -277,8 +311,16 @@ cat <<EOF
 
   Data:     ${DATA_DIR}
   Config:   ${CONFIG_FILE}
+  RNS cfg:  ${RNS_CFG}
   Password: ${ENV_FILE} (chmod 600)
   Binary:   ${BIN_DST}
 
+  Backbone: listening on 0.0.0.0:${BACKBONE_PORT} (BackboneInterface server)
+
+  IMPORTANT: open the backbone TCP port on the firewall, e.g.:
+    ${SU}ufw allow ${BACKBONE_PORT}/tcp
+    (or: ${SU}firewall-cmd --permanent --add-port=${BACKBONE_PORT}/tcp && ${SU}firewall-cmd --reload)
+
   To change name/internet/TOR: edit ${CONFIG_FILE} and restart the service.
+  To change backbone port: edit ${RNS_CFG} and restart the service.
 EOF
