@@ -72,6 +72,23 @@ def make_list_row(text, height=dp(52), on_press=None):
     return row
 
 
+def make_scrollable_label(text, font_size='11sp', size_hint_y=1.0):
+    """Testo di sola lettura, scorrevole e con a capo, SENZA selezione.
+
+    E' una Label dentro una ScrollView: le Label non hanno i "manici" di
+    selezione Android che invece restano visibili sui TextInput readonly.
+    """
+    from kivy.uix.label import Label
+    from kivy.uix.scrollview import ScrollView
+    _lbl = Label(text=str(text), font_size=font_size, size_hint_y=None,
+                 halign='left', valign='top', markup=False)
+    _lbl.bind(width=lambda inst, val: setattr(inst, 'text_size', (max(0, int(val)), None)))
+    _lbl.bind(texture_size=lambda inst, val: setattr(inst, 'height', val[1]))
+    _scroll = ScrollView(size_hint=(1, size_hint_y))
+    _scroll.add_widget(_lbl)
+    return _scroll
+
+
 def make_selectable_list(size_hint_y, data=None):
     """Crea una RecycleView con layout selezionabile.
 
@@ -1142,7 +1159,7 @@ class WalletScreen(Screen):
         else:
             text = str(result.get("message", "Wallet info non disponibile"))
 
-        info = TextInput(text=text, readonly=True, font_size='10sp')
+        info = make_scrollable_label(text, '10sp')
         content.add_widget(info)
         content.add_widget(Label(text=I18N.t("do_not_share"),
                                  size_hint_y=None, height='20dp', font_size='10sp',
@@ -1227,7 +1244,7 @@ class WalletScreen(Screen):
             text="ATTENZIONE: contiene la chiave privata. Non condividerla.",
             size_hint_y=None, height='24dp', font_size='10sp',
             color=(1, 0.4, 0.4, 1)))
-        content.add_widget(TextInput(text=text, readonly=True, font_size='10sp'))
+        content.add_widget(make_scrollable_label(text, '10sp'))
         btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
         popup = Popup(title=I18N.t("export_wallet"), content=content, size_hint=(0.95, 0.92))
@@ -1466,7 +1483,7 @@ class HistoryScreen(Screen):
         from kivy.uix.popup import Popup
 
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
-        content.add_widget(TextInput(text=text, readonly=True, font_size='11sp'))
+        content.add_widget(make_scrollable_label(text, '11sp'))
         btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
         popup = Popup(title=I18N.t("details"), content=content,
@@ -1830,7 +1847,7 @@ class ReticulumScreen(Screen):
         from kivy.uix.popup import Popup
 
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
-        content.add_widget(TextInput(text=str(text), readonly=True, font_size='11sp'))
+        content.add_widget(make_scrollable_label(text, '11sp'))
         btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
         popup = Popup(title=title, content=content, size_hint=(0.95, 0.8))
@@ -2115,12 +2132,12 @@ class AddressBookScreen(Screen):
         notes = contact.get("notes", "") or "-"
 
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
-        info = TextInput(
-            text=(f"Name: {name}\nAddress: {address}\nCrypto: {crypto}\n"
-                  f"Network: {str(contact.get('network', 'mainnet')).upper()}\n"
-                  f"Favorite: {fav}\nTags: {tags}\nNotes: {notes}\n"
-                  f"TX: {contact.get('tx_count', 0)}"),
-            readonly=True, font_size='11sp')
+        info = make_scrollable_label(
+            (f"Name: {name}\nAddress: {address}\nCrypto: {crypto}\n"
+             f"Network: {str(contact.get('network', 'mainnet')).upper()}\n"
+             f"Favorite: {fav}\nTags: {tags}\nNotes: {notes}\n"
+             f"TX: {contact.get('tx_count', 0)}"),
+            '11sp')
         content.add_widget(info)
 
         grid = GridLayout(cols=2, spacing=5, size_hint_y=None, height=dp(140))
@@ -2308,7 +2325,7 @@ class AddressBookScreen(Screen):
         else:
             text = str(result.get("message", "Info non disponibile"))
 
-        content.add_widget(TextInput(text=text, readonly=True, font_size='11sp'))
+        content.add_widget(make_scrollable_label(text, '11sp'))
         btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
         content.add_widget(btn_close)
         popup = Popup(title=I18N.t("info_address"), content=content, size_hint=(0.95, 0.8))
