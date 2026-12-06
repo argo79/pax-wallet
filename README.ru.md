@@ -8,9 +8,9 @@
 
 > **Payment Autonomous eXchange — Мир через свободные деньги**
 
-**🌍 Языки:** [English](README.md) · **Русский** · *[добавить язык](#добавление-нового-языка)*
+**🌍 Языки:** [English](README.md) · [Italiano](README.it.md) · [Español](README.es.md) · **Русский** · *[добавить язык](#добавление-нового-языка)*
 
-[![Version](https://img.shields.io/badge/version-v0.9.0b-blue.svg)](https://github.com/argo79/pax-wallet/releases)
+[![Version](https://img.shields.io/badge/version-v1.2.0-blue.svg)](https://github.com/argo79/pax-wallet/releases)
 [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://opensource.org/license/gpl-3.0)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![Rust](https://img.shields.io/badge/Rust-stable-orange?logo=rust)](https://www.rust-lang.org/)
@@ -309,14 +309,27 @@ flowchart TB
 
 ### Из релиза (рекомендуется)
 
-**Linux**
+Скачайте последние бинарники (**v1.2.0**) со страницы
+[Releases](https://github.com/argo79/pax-wallet/releases/latest):
+
+| Файл | Платформа |
+|------|-----------|
+| `paxwallet-en` / `paxwallet-it` | Linux CLI (English / Italiano) |
+| `paxwallet-gui` | Linux GUI (PySide6) |
+| `paxwallet-kivy-android-release.apk` | Android |
+
+**Linux CLI**
 ```bash
-wget https://github.com/argo79/pax-wallet/releases/download/v0.9.1b/paxwallet
-chmod +x paxwallet-en paxwallet-it
+curl -L -o paxwallet-en \
+  https://github.com/argo79/pax-wallet/releases/download/v1.2.0/paxwallet-en
+chmod +x paxwallet-en
 ./paxwallet-en interactive
 ```
 
-**Windows**
+**Android** — установите `paxwallet-kivy-android-release.apk`
+(разрешите установку из неизвестных источников).
+
+**Windows** — соберите `paxwallet-en.exe` через `build_windows.ps1` (нужен `wallet_core.dll`):
 ```powershell
 paxwallet-en.exe interactive
 ```
@@ -405,6 +418,57 @@ Miglior gateway        найти лучший шлюз для актива
 Richiedi info gateway  запросить информацию о шлюзе
 Invia transazione      отправить транзакцию через Reticulum
 ```
+
+### 🛰️ Шлюз в фоне (VPS / сервер, systemd)
+
+Шлюз Reticulum работает без меню (флаг `--gateway`) и управляется через
+**systemd**. Установщик **`install_gateway.sh`** делает всё сам: скачивает
+бинарник из релиза (если его нет), создаёт сервисного пользователя, пишет
+конфиги Reticulum и шлюза, ставит unit systemd и запускает сервис.
+
+**Установка одной командой на сервере:**
+```bash
+# 1) получить установщик
+curl -L -o install_gateway.sh \
+  https://raw.githubusercontent.com/argo79/pax-wallet/master/install_gateway.sh
+chmod +x install_gateway.sh
+
+# 2) запустить (спросит язык, имя шлюза, internet/TOR, пароль кошелька, ...)
+sudo ./install_gateway.sh
+```
+
+Что делает мастер:
+- скачивает `paxwallet-en` / `paxwallet-it` из релиза **v1.2.0**, если бинарника нет
+  (x86_64; на ARM64 соберите локально в venv);
+- создаёт пользователя `paxwallet`, ставит бинарник в `/opt/paxwallet`;
+- пишет `/home/paxwallet/.paxwallet/annuncio_config.json` (настройки шлюза);
+- пишет `/home/paxwallet/.reticulum/config` с **`BackboneInterface`-сервером**
+  на TCP `0.0.0.0:4242` — чтобы подключались удалённые клиенты Android;
+- сохраняет пароль в `/home/paxwallet/.paxwallet.env` (права `600`);
+- ставит и запускает unit **`paxwallet-gateway.service`**.
+
+**Управление сервисом:**
+```bash
+sudo systemctl status  paxwallet-gateway
+sudo journalctl -u paxwallet-gateway -f
+sudo systemctl restart paxwallet-gateway
+sudo systemctl disable --now paxwallet-gateway
+```
+
+**Откройте порт backbone** (клиенты Android подключаются к `<server-ip>:4242`):
+```bash
+sudo ufw allow 4242/tcp
+# или: sudo firewall-cmd --permanent --add-port=4242/tcp && sudo firewall-cmd --reload
+```
+
+**Данные и конфиг** — в `/home/paxwallet/.paxwallet/` (постоянно):
+`annuncio_config.json`, `wallets/`, идентичность RNS. Конфиг Reticulum:
+`/home/paxwallet/.reticulum/config`. Меняйте файл и делайте
+`sudo systemctl restart paxwallet-gateway`.
+
+> Ручной запуск (без systemd): `PAX_WALLET_PASSWORD='…' ./paxwallet-en --gateway`.
+> Пароль берётся из `PAX_WALLET_PASSWORD` (без TTY); `SIGTERM`/`SIGINT` корректно
+> останавливают шлюз.
 
 ---
 

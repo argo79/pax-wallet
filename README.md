@@ -8,9 +8,9 @@
 
 > **Payment Autonomous eXchange — Peace Through Free Money**
 
-**🌍 Languages:** **English** · [Русский](README.ru.md) · *[add your language](#adding-a-new-language)*
+**🌍 Languages:** **English** · [Italiano](README.it.md) · [Español](README.es.md) · [Русский](README.ru.md) · *[add your language](#adding-a-new-language)*
 
-[![Version](https://img.shields.io/badge/version-v0.9.0b-blue.svg)](https://github.com/argo79/pax-wallet/releases)
+[![Version](https://img.shields.io/badge/version-v1.2.0-blue.svg)](https://github.com/argo79/pax-wallet/releases)
 [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://opensource.org/license/gpl-3.0)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![Rust](https://img.shields.io/badge/Rust-stable-orange?logo=rust)](https://www.rust-lang.org/)
@@ -309,14 +309,26 @@ flowchart TB
 
 ### From release (recommended)
 
-**Linux**
+Download the latest binaries (**v1.2.0**) from the
+[Releases page](https://github.com/argo79/pax-wallet/releases/latest):
+
+| Asset | Platform |
+|-------|----------|
+| `paxwallet-en` / `paxwallet-it` | Linux CLI (English / Italiano) |
+| `paxwallet-gui` | Linux desktop GUI (PySide6) |
+| `paxwallet-kivy-android-release.apk` | Android app |
+
+**Linux CLI**
 ```bash
-wget https://github.com/argo79/pax-wallet/releases/download/v0.9.1b/paxwallet
-chmod +x paxwallet-en paxwallet-it
+curl -L -o paxwallet-en \
+  https://github.com/argo79/pax-wallet/releases/download/v1.2.0/paxwallet-en
+chmod +x paxwallet-en
 ./paxwallet-en interactive
 ```
 
-**Windows**
+**Android** — install `paxwallet-kivy-android-release.apk` (allow "install from unknown sources").
+
+**Windows** — build `paxwallet-en.exe` with `build_windows.ps1` (needs `wallet_core.dll`):
 ```powershell
 paxwallet-en.exe interactive
 ```
@@ -406,47 +418,60 @@ Richiedi info gateway  request gateway info
 Invia transazione      send a transaction via Reticulum
 ```
 
-### Headless gateway (server mode)
+### 🛰️ Run the gateway in the background (VPS / server, systemd)
 
-Run the Reticulum gateway without the interactive menu (`systemd`-friendly):
+The Reticulum gateway runs headless with `--gateway` and is meant to be managed
+by **systemd**. The installer **`install_gateway.sh`** automates everything: it
+downloads the binary from the release (if missing), creates a dedicated service
+user, writes the Reticulum + gateway configs, installs the systemd unit and
+starts the service.
+
+**One-shot install on the server:**
 
 ```bash
-export PAX_WALLET_PASSWORD='your-wallet-password'
-python3 paxwallet_it.py --gateway
-# or: python3 paxwallet.py --lang en --gateway
+# 1) get the installer
+curl -L -o install_gateway.sh \
+  https://raw.githubusercontent.com/argo79/pax-wallet/master/install_gateway.sh
+chmod +x install_gateway.sh
+
+# 2) run it (asks for language, gateway name, internet/TOR, wallet password, ...)
+sudo ./install_gateway.sh
 ```
 
-In headless mode the wallet password is read from `PAX_WALLET_PASSWORD`
-(no TTY prompt); without it the CLI falls back to the interactive prompt.
-`SIGTERM`/`SIGINT` stop the gateway gracefully (announce loop, query loop and
-destination are cleaned up).
+What the wizard does:
+- downloads `paxwallet-en` / `paxwallet-it` from the **v1.2.0** release when the
+  binary is not found (x86_64; on ARM64 build locally in a venv first);
+- creates the system user `paxwallet` and installs the binary in `/opt/paxwallet`;
+- writes `/home/paxwallet/.paxwallet/annuncio_config.json` (gateway settings);
+- writes `/home/paxwallet/.reticulum/config` with a **`BackboneInterface` server**
+  on TCP `0.0.0.0:4242`, so remote Android clients can connect;
+- stores the wallet password in `/home/paxwallet/.paxwallet.env` (mode `600`);
+- installs and starts the unit **`paxwallet-gateway.service`**.
 
-Example unit, `/etc/systemd/system/pax-gateway.service`:
+**Manage the service:**
 
-```ini
-[Unit]
-Description=PAX Wallet Reticulum gateway
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=pax
-WorkingDirectory=/opt/pax-wallet
-Environment=PAX_WALLET_PASSWORD=CHANGE_ME
-ExecStart=/opt/pax-wallet/venv/bin/python paxwallet.py --lang en --gateway
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
+```bash
+sudo systemctl status  paxwallet-gateway
+sudo journalctl -u paxwallet-gateway -f           # live logs
+sudo systemctl restart paxwallet-gateway
+sudo systemctl disable --now paxwallet-gateway    # stop + disable (uninstall)
 ```
 
-Gateway settings live in `annuncio_config.json` (`gateway.name`,
-`gateway.announce_interval`, `gateway.internet`, `gateway.use_tor`); the network
-interfaces are configured in `~/.reticulum/config` (see `rnsd --exampleconfig`).
-Open the TCP listen port (default `4242`) in the firewall so peers can connect,
-and make sure only one process binds that port on the host.
+**Open the backbone port** (Android clients connect to `<server-ip>:4242`):
+
+```bash
+sudo ufw allow 4242/tcp
+# or: sudo firewall-cmd --permanent --add-port=4242/tcp && sudo firewall-cmd --reload
+```
+
+**Data & config** live in `/home/paxwallet/.paxwallet/` (persistent):
+`annuncio_config.json`, `wallets/`, RNS identity. Reticulum transport config:
+`/home/paxwallet/.reticulum/config`. Edit either file and
+`sudo systemctl restart paxwallet-gateway` to apply.
+
+> Manual run (no systemd): `PAX_WALLET_PASSWORD='…' ./paxwallet-en --gateway`.
+> The password is read from `PAX_WALLET_PASSWORD` (no TTY prompt);
+> `SIGTERM`/`SIGINT` stop the gateway gracefully.
 
 ---
 
