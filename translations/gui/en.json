@@ -1,4 +1,7 @@
 {
+  "share": "Share",
+  "qr_saved": "Saved to Gallery",
+  "share_failed": "Share failed",
   "offline": "offline",
   "estimated": "estimated",
   "destination": "Destination",

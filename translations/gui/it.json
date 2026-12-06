@@ -1,4 +1,7 @@
 {
+  "share": "Condividi",
+  "qr_saved": "Salvato in Galleria",
+  "share_failed": "Condivisione non riuscita",
   "offline": "offline",
   "estimated": "stimata",
   "destination": "Destinatario",

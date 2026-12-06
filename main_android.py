@@ -640,11 +640,14 @@ class HomeScreen(Screen):
         balance_card.add_widget(self.address_label)
 
         actions_row = BoxLayout(size_hint_y=None, height='36dp', spacing=4)
-        self.copy_btn = Button(text=I18N.t("copy_address"), font_size='12sp')
-        self.copy_btn.bind(on_press=self.copy_address)
+        self.share_btn = Button(text=I18N.t("share", "Share"), font_size='12sp')
+        self.share_btn.bind(on_press=self.share_qr)
+        self.save_btn = Button(text=I18N.t("save"), font_size='12sp')
+        self.save_btn.bind(on_press=self.save_qr)
         self.qr_btn = Button(text=I18N.t("receive_qr"), font_size='12sp')
         self.qr_btn.bind(on_press=self.show_receive_qr)
-        actions_row.add_widget(self.copy_btn)
+        actions_row.add_widget(self.share_btn)
+        actions_row.add_widget(self.save_btn)
         actions_row.add_widget(self.qr_btn)
         balance_card.add_widget(actions_row)
         layout.add_widget(balance_card)
@@ -685,19 +688,97 @@ class HomeScreen(Screen):
         layout.add_widget(nav)
         self.add_widget(layout)
     
-    def copy_address(self, *args):
-        """Copia l'indirizzo del wallet attivo negli appunti."""
+    def _qr_png_path(self):
+        """Genera (o rigenera) il PNG del QR del mio indirizzo e ritorna il percorso."""
+        import qrcode
+        from paths import data_file
+        p = str(data_file(f"qr_{self.address[-8:]}.png", migrate=False))
+        qrcode.make(self.address).save(p)
+        return p
+
+    def _qr_png_bytes(self):
+        try:
+            with open(self._qr_png_path(), 'rb') as f:
+                return f.read()
+        except Exception as exc:
+            print(f"[qr] png: {exc}")
+            return None
+
+    def _qr_feedback(self, msg):
+        """Mostra un breve messaggio al posto dell'indirizzo (poi ripristina)."""
+        try:
+            self.address_label.text = str(msg)
+            Clock.schedule_once(
+                lambda _dt: setattr(self.address_label, 'text', self.address), 2.5)
+        except Exception as exc:
+            print(f"[qr] feedback: {exc}")
+
+    def _qr_to_gallery(self):
+        """Salva il QR in MediaStore (Galleria, Pictures/PaxWallet). Ritorna l'URI o None."""
+        if not self.address:
+            return None
+        try:
+            from jnius import autoclass
+            from android import mActivity
+            png = self._qr_png_bytes()
+            if not png:
+                return None
+            ImagesMedia = autoclass('android.provider.MediaStore$Images$Media')
+            ContentValues = autoclass('android.content.ContentValues')
+            Environment = autoclass('android.os.Environment')
+            resolver = mActivity.getContentResolver()
+            values = ContentValues()
+            values.put(ImagesMedia.DISPLAY_NAME, f"paxwallet_qr_{self.address[-8:]}.png")
+            values.put(ImagesMedia.MIME_TYPE, "image/png")
+            values.put(ImagesMedia.RELATIVE_PATH,
+                       Environment.DIRECTORY_PICTURES + "/PaxWallet")
+            uri = resolver.insert(ImagesMedia.EXTERNAL_CONTENT_URI, values)
+            if uri is None:
+                return None
+            stream = resolver.openOutputStream(uri)
+            stream.write(png)
+            stream.flush()
+            stream.close()
+            return uri
+        except Exception as exc:
+            print(f"[qr] gallery: {exc}")
+            return None
+
+    def save_qr(self, *args):
+        """Salva il QR nella Galleria."""
+        if not self.address:
+            return
+        uri = self._qr_to_gallery()
+        if uri is not None:
+            self._qr_feedback(I18N.t("qr_saved", "Saved to Gallery"))
+        else:
+            try:
+                path = self._qr_png_path()
+                self._qr_feedback(I18N.t("qr_saved", "Saved") + f": {path}")
+            except Exception as exc:
+                self._qr_feedback(f"{I18N.t('error')}: {str(exc)[:30]}")
+
+    def share_qr(self, *args):
+        """Condividi il QR tramite lo share sheet Android."""
         if not self.address:
             return
         try:
-            from kivy.core.clipboard import Clipboard
-            Clipboard.copy(self.address)
-            self.copy_btn.text = "Copiato!"
+            from jnius import autoclass, cast
+            from android import mActivity
+            Intent = autoclass('android.content.Intent')
+            uri = self._qr_to_gallery()
+            if uri is None:
+                raise RuntimeError("media uri null")
+            intent = Intent()
+            intent.setAction(Intent.ACTION_SEND)
+            intent.setType("image/png")
+            intent.putExtra(Intent.EXTRA_STREAM, cast('android.os.Parcelable', uri))
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            chooser = Intent.createChooser(intent, I18N.t("share_qr", "Share QR"))
+            mActivity.startActivity(chooser)
         except Exception as exc:
-            print(f"[ui] copia non disponibile: {exc}")
-            self.copy_btn.text = "Copia non disponibile"
-        Clock.schedule_once(
-            lambda _dt: setattr(self.copy_btn, 'text', 'Copia indirizzo'), 2)
+            print(f"[qr] share: {exc}")
+            self._qr_feedback(f"{I18N.t('share_failed', I18N.t('error'))}: {str(exc)[:30]}")
 
     def show_receive_qr(self, *args):
         """Mostra il QR del mio indirizzo (per ricevere pagamenti)."""
@@ -708,10 +789,7 @@ class HomeScreen(Screen):
 
         qr_path = None
         try:
-            import qrcode
-            from paths import data_file
-            qr_path = str(data_file(f"qr_{self.address[-8:]}.png", migrate=False))
-            qrcode.make(self.address).save(qr_path)
+            qr_path = self._qr_png_path()
         except Exception as exc:
             print(f"[qr] generazione non disponibile: {exc}")
 
@@ -725,10 +803,13 @@ class HomeScreen(Screen):
         content.add_widget(Label(text=self.address, font_size='10sp',
                                  size_hint_y=None, height='36dp'))
         btn_box = BoxLayout(size_hint_y=None, height='48dp', spacing=4)
-        btn_copy = Button(text=I18N.t("copy"))
-        btn_copy.bind(on_press=lambda *_: self.copy_address())
+        btn_share = Button(text=I18N.t("share", "Share"))
+        btn_share.bind(on_press=lambda *_: self.share_qr())
+        btn_save = Button(text=I18N.t("save"))
+        btn_save.bind(on_press=lambda *_: self.save_qr())
         btn_close = Button(text=I18N.t("close"))
-        btn_box.add_widget(btn_copy)
+        btn_box.add_widget(btn_share)
+        btn_box.add_widget(btn_save)
         btn_box.add_widget(btn_close)
         content.add_widget(btn_box)
 
@@ -1392,7 +1473,11 @@ class HistoryScreen(Screen):
                 direction = "OUT"
             else:
                 direction = "   "
-            line = f"{direction} {date_str} {amount:.7f} {asset}"
+            if direction.strip() == "" and op_type and op_type != "payment":
+                prefix = op_type[:12]
+            else:
+                prefix = direction
+            line = f"{prefix} {date_str} {amount:.7f} {asset}"
             detail = (
                 f"Hash: {tx.get('hash', 'N/A')}\n"
                 f"Data: {date_str}\n"
@@ -1408,39 +1493,70 @@ class HistoryScreen(Screen):
 
         tx_json = tx.get('tx_json') or tx.get('tx') or {}
         meta = tx.get("meta") or {}
+        tx_type = tx_json.get("TransactionType", "Payment")
         delivered = meta.get("delivered_amount") if isinstance(meta, dict) else None
-        amount = delivered or tx_json.get("Amount") or tx_json.get("DeliverMax") or "0"
-        date_str = "N/A"
-        if "date" in tx_json:
+
+        def _amt_str(a):
+            if isinstance(a, dict):
+                try:
+                    return f"{float(a.get('value', 0)):.6f} {a.get('currency', '???')}"
+                except (TypeError, ValueError):
+                    return str(a)
             try:
-                ledger_time = tx_json.get("date", 0)
-                if ledger_time:
-                    from datetime import datetime
-                    date_str = datetime.fromtimestamp(
-                        ledger_time + 946684800).strftime("%Y-%m-%d %H:%M")
+                return f"{int(a) / 1_000_000:.6f} XRP"
+            except (TypeError, ValueError):
+                return str(a)
+
+        # Importo a seconda del tipo di transazione
+        if tx_type == "Payment":
+            amount = delivered or tx_json.get("Amount") or tx_json.get("DeliverMax") or "0"
+        elif tx_type in ("EscrowCreate", "EscrowFinish", "CheckCash",
+                         "PaymentChannelCreate", "PaymentChannelFund"):
+            amount = (tx_json.get("Amount") or tx_json.get("DeliverMin")
+                      or tx_json.get("Balance") or "0")
+        elif tx_type == "TrustSet":
+            amount = tx_json.get("LimitAmount") or "0"
+        elif tx_type == "OfferCreate":
+            amount = tx_json.get("TakerGets") or "0"
+        elif tx_type == "PaymentChannelClaim":
+            amount = tx_json.get("Balance") or "0"
+        else:
+            amount = "0"
+        amount_str = _amt_str(amount) if tx_type in (
+            "Payment", "EscrowCreate", "EscrowFinish", "CheckCash",
+            "PaymentChannelCreate", "PaymentChannelFund", "TrustSet",
+            "OfferCreate", "PaymentChannelClaim") else ""
+
+        date_str = "N/A"
+        ledger_time = tx_json.get("date", 0)
+        if ledger_time:
+            try:
+                from datetime import datetime
+                date_str = datetime.fromtimestamp(
+                    ledger_time + 946684800).strftime("%Y-%m-%d %H:%M")
             except Exception:
                 pass
-        if isinstance(amount, dict):
-            try:
-                amount_str = (f"{float(amount.get('value', 0)):.6f} "
-                              f"{amount.get('currency', '???')}")
-            except (TypeError, ValueError):
-                amount_str = str(amount)
-        else:
-            try:
-                amount_str = f"{int(amount) / 1_000_000:.6f} XRP"
-            except (TypeError, ValueError):
-                amount_str = str(amount)
 
         sender = tx_json.get("Account", "unknown")
-        destination = tx_json.get("Destination", "unknown")
-        if destination == my_address:
-            direction = "IN "
-        elif sender == my_address:
-            direction = "OUT"
+        destination = tx_json.get("Destination", "")
+        TYPE_LABELS = {
+            "CheckCreate": "Check+", "CheckCash": "Check$", "CheckCancel": "Check-",
+            "EscrowCreate": "Escrow+", "EscrowFinish": "Escrow$", "EscrowCancel": "Escrow-",
+            "TrustSet": "TrustSet", "OfferCreate": "Offer+", "OfferCancel": "Offer-",
+            "PaymentChannelCreate": "Chan+", "PaymentChannelFund": "Chan$",
+            "PaymentChannelClaim": "Chan$", "AccountSet": "AcctSet",
+            "SetRegularKey": "RegKey", "SignerListSet": "SignerList",
+        }
+        if tx_type == "Payment":
+            if destination == my_address:
+                prefix = "IN "
+            elif sender == my_address:
+                prefix = "OUT"
+            else:
+                prefix = "   "
         else:
-            direction = "   "
-        line = f"{direction} {date_str} {amount_str}"
+            prefix = TYPE_LABELS.get(tx_type, tx_type[:9])
+        line = f"{prefix} {date_str} {amount_str}".rstrip()
 
         fee = tx_json.get("Fee", "0")
         try:
@@ -1450,16 +1566,39 @@ class HistoryScreen(Screen):
         result_code = meta.get("TransactionResult", "N/A") if isinstance(meta, dict) else "N/A"
         detail = (
             f"Hash: {tx.get('hash', tx_json.get('hash', 'N/A'))}\n"
-            f"Tipo: {tx_json.get('TransactionType', 'Payment')}\n"
+            f"Tipo: {tx_type}\n"
             f"Data: {date_str}\n"
-            f"Importo: {amount_str}\n"
+            f"Importo: {amount_str or '-'}\n"
             f"Da: {sender}\n"
-            f"A: {destination}\n"
+            f"A: {destination or '-'}\n"
             f"Fee: {fee_str}\n"
             f"Sequence: {tx_json.get('Sequence', 'N/A')}\n"
             f"Ledger: {tx_json.get('ledger_index', 'N/A')}\n"
             f"Result: {result_code}"
         )
+        # Dettagli specifici per tipo
+        extra = []
+        try:
+            if tx_type == "TrustSet" and tx_json.get("LimitAmount"):
+                extra.append(f"Limite: {_amt_str(tx_json.get('LimitAmount'))}")
+            if tx_type == "OfferCreate":
+                if tx_json.get("TakerGets"):
+                    extra.append(f"Gets: {_amt_str(tx_json.get('TakerGets'))}")
+                if tx_json.get("TakerPays"):
+                    extra.append(f"Pays: {_amt_str(tx_json.get('TakerPays'))}")
+            if tx_type in ("CheckCreate", "EscrowCreate") and tx_json.get("SendMax"):
+                extra.append(f"SendMax: {_amt_str(tx_json.get('SendMax'))}")
+            if tx_json.get("Expiration"):
+                extra.append(f"Expiration: {tx_json.get('Expiration')}")
+            if tx_type in ("EscrowCreate", "EscrowFinish"):
+                if tx_json.get("FinishAfter"):
+                    extra.append(f"FinishAfter: {tx_json.get('FinishAfter')}")
+                if tx_json.get("CancelAfter"):
+                    extra.append(f"CancelAfter: {tx_json.get('CancelAfter')}")
+        except Exception:
+            pass
+        if extra:
+            detail += "\n" + "\n".join(extra)
         memos = tx_json.get("Memos") or []
         if memos:
             try:
