@@ -703,16 +703,10 @@ class HomeScreen(Screen):
         balance_card.add_widget(self.address_label)
 
         actions_row = BoxLayout(size_hint_y=None, height='36dp', spacing=4)
-        self.share_btn = Button(text=I18N.t("share", "Share"), font_size='12sp')
-        self.share_btn.bind(on_press=self.share_qr)
-        self.save_btn = Button(text=I18N.t("save"), font_size='12sp')
-        self.save_btn.bind(on_press=self.save_qr)
         self.qr_btn = Button(text=I18N.t("receive_qr"), font_size='12sp')
         self.qr_btn.bind(on_press=self.show_receive_qr)
         self.copy_btn = copy_button(lambda: self.address, height=None,
                                     label=I18N.t("copy", "Copia"))
-        actions_row.add_widget(self.share_btn)
-        actions_row.add_widget(self.save_btn)
         actions_row.add_widget(self.qr_btn)
         actions_row.add_widget(self.copy_btn)
         balance_card.add_widget(actions_row)
