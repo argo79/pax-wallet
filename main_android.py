@@ -89,6 +89,52 @@ def make_scrollable_label(text, font_size='11sp', size_hint_y=1.0):
     return _scroll
 
 
+def copy_to_clipboard(text):
+    """Copia ``text`` negli appunti (Android via pyjnius, fallback Kivy)."""
+    value = "" if text is None else str(text)
+    try:
+        from jnius import autoclass, cast
+        from android import mActivity
+        Context = autoclass('android.content.Context')
+        ClipData = autoclass('android.content.ClipData')
+        JString = autoclass('java.lang.String')
+        raw = mActivity.getSystemService(Context.CLIPBOARD_SERVICE)
+        service = cast('android.content.ClipboardManager', raw)
+        label = cast('java.lang.CharSequence', JString('paxwallet'))
+        clip = cast('java.lang.CharSequence', JString(value))
+        service.setPrimaryClip(ClipData.newPlainText(label, clip))
+        return True
+    except Exception as exc:
+        print(f"[clipboard] android: {exc}")
+    try:
+        from kivy.core.clipboard import Clipboard
+        Clipboard.copy(value)
+        return True
+    except Exception as exc:
+        print(f"[clipboard] fallback: {exc}")
+        return False
+
+
+def copy_button(text, height='44dp', label=None):
+    """Button "Copia": copia ``text`` (stringa o callable) e lampeggia "✓ Copiato"."""
+    base = label or I18N.t("copy", "Copy")
+    flashed = "✓ " + I18N.t("copied", "Copied")
+    kwargs = {"text": base, "font_size": '12sp'}
+    if height is not None:
+        kwargs["size_hint_y"] = None
+        kwargs["height"] = height
+    btn = Button(**kwargs)
+
+    def _do(*_a):
+        value = text() if callable(text) else text
+        ok = copy_to_clipboard(value)
+        btn.text = flashed if ok else I18N.t("error", "Error")
+        Clock.schedule_once(lambda _dt: setattr(btn, 'text', base), 1.5)
+
+    btn.bind(on_press=_do)
+    return btn
+
+
 def make_selectable_list(size_hint_y, data=None):
     """Crea una RecycleView con layout selezionabile.
 
@@ -663,9 +709,12 @@ class HomeScreen(Screen):
         self.save_btn.bind(on_press=self.save_qr)
         self.qr_btn = Button(text=I18N.t("receive_qr"), font_size='12sp')
         self.qr_btn.bind(on_press=self.show_receive_qr)
+        self.copy_btn = copy_button(lambda: self.address, height=None,
+                                    label=I18N.t("copy", "Copia"))
         actions_row.add_widget(self.share_btn)
         actions_row.add_widget(self.save_btn)
         actions_row.add_widget(self.qr_btn)
+        actions_row.add_widget(self.copy_btn)
         balance_card.add_widget(actions_row)
         layout.add_widget(balance_card)
         
@@ -852,9 +901,11 @@ class HomeScreen(Screen):
         btn_share.bind(on_press=lambda *_: self.share_qr())
         btn_save = Button(text=I18N.t("save"))
         btn_save.bind(on_press=lambda *_: self.save_qr())
+        btn_copy = copy_button(lambda: self.address, height=None)
         btn_close = Button(text=I18N.t("close"))
         btn_box.add_widget(btn_share)
         btn_box.add_widget(btn_save)
+        btn_box.add_widget(btn_copy)
         btn_box.add_widget(btn_close)
         content.add_widget(btn_box)
 
@@ -1164,8 +1215,12 @@ class WalletScreen(Screen):
         content.add_widget(Label(text=I18N.t("do_not_share"),
                                  size_hint_y=None, height='20dp', font_size='10sp',
                                  color=(1, 0.5, 0.4, 1)))
-        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
-        content.add_widget(btn_close)
+        btn_box = BoxLayout(size_hint_y=None, height='44dp', spacing=4)
+        btn_copy = copy_button(text, height=None)
+        btn_close = Button(text=I18N.t("close"))
+        btn_box.add_widget(btn_copy)
+        btn_box.add_widget(btn_close)
+        content.add_widget(btn_box)
         popup = Popup(title=I18N.t("wallet_info"), content=content, size_hint=(0.95, 0.92))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
@@ -1245,8 +1300,12 @@ class WalletScreen(Screen):
             size_hint_y=None, height='24dp', font_size='10sp',
             color=(1, 0.4, 0.4, 1)))
         content.add_widget(make_scrollable_label(text, '10sp'))
-        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
-        content.add_widget(btn_close)
+        btn_box = BoxLayout(size_hint_y=None, height='44dp', spacing=4)
+        btn_copy = copy_button(text, height=None)
+        btn_close = Button(text=I18N.t("close"))
+        btn_box.add_widget(btn_copy)
+        btn_box.add_widget(btn_close)
+        content.add_widget(btn_box)
         popup = Popup(title=I18N.t("export_wallet"), content=content, size_hint=(0.95, 0.92))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
@@ -1484,8 +1543,12 @@ class HistoryScreen(Screen):
 
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         content.add_widget(make_scrollable_label(text, '11sp'))
-        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
-        content.add_widget(btn_close)
+        btn_box = BoxLayout(size_hint_y=None, height='44dp', spacing=4)
+        btn_copy = copy_button(text, height=None)
+        btn_close = Button(text=I18N.t("close"))
+        btn_box.add_widget(btn_copy)
+        btn_box.add_widget(btn_close)
+        content.add_widget(btn_box)
         popup = Popup(title=I18N.t("details"), content=content,
                       size_hint=(0.95, 0.85))
         btn_close.bind(on_press=popup.dismiss)
@@ -1796,8 +1859,9 @@ class ReticulumScreen(Screen):
 
         btn_info = Button(text=I18N.t("info_gateway"), size_hint_y=None, height='46dp')
         btn_remove = Button(text=I18N.t("remove_gateway"), size_hint_y=None, height='46dp')
+        btn_copy_id = copy_button(gw_id, height='46dp')
         btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='46dp')
-        for b in (btn_info, btn_remove, btn_close):
+        for b in (btn_info, btn_copy_id, btn_remove, btn_close):
             content.add_widget(b)
         content.add_widget(Widget())
 
@@ -1848,8 +1912,12 @@ class ReticulumScreen(Screen):
 
         content = BoxLayout(orientation='vertical', spacing=6, padding=8)
         content.add_widget(make_scrollable_label(text, '11sp'))
-        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
-        content.add_widget(btn_close)
+        btn_box = BoxLayout(size_hint_y=None, height='44dp', spacing=4)
+        btn_copy = copy_button(text, height=None)
+        btn_close = Button(text=I18N.t("close"))
+        btn_box.add_widget(btn_copy)
+        btn_box.add_widget(btn_close)
+        content.add_widget(btn_box)
         popup = Popup(title=title, content=content, size_hint=(0.95, 0.8))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
@@ -2161,9 +2229,11 @@ class AddressBookScreen(Screen):
         content.add_widget(grid)
 
         row = BoxLayout(size_hint_y=None, height='44dp', spacing=5)
+        btn_copy = copy_button(address, height=None, label=I18N.t("copy_address"))
         btn_del = Button(text=I18N.t("delete"), font_size='11sp')
         btn_del.bind(on_press=act(lambda: self.delete_contact(address, name)))
         btn_close = Button(text=I18N.t("close"), font_size='11sp')
+        row.add_widget(btn_copy)
         row.add_widget(btn_del)
         row.add_widget(btn_close)
         content.add_widget(row)
@@ -2326,8 +2396,12 @@ class AddressBookScreen(Screen):
             text = str(result.get("message", "Info non disponibile"))
 
         content.add_widget(make_scrollable_label(text, '11sp'))
-        btn_close = Button(text=I18N.t("close"), size_hint_y=None, height='44dp')
-        content.add_widget(btn_close)
+        btn_box = BoxLayout(size_hint_y=None, height='44dp', spacing=4)
+        btn_copy = copy_button(text, height=None)
+        btn_close = Button(text=I18N.t("close"))
+        btn_box.add_widget(btn_copy)
+        btn_box.add_widget(btn_close)
+        content.add_widget(btn_box)
         popup = Popup(title=I18N.t("info_address"), content=content, size_hint=(0.95, 0.8))
         btn_close.bind(on_press=popup.dismiss)
         popup.open()
